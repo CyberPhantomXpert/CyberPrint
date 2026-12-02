@@ -2,10 +2,10 @@
 setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 
-title CyberPrint Pay - Stop Agent
+title CyberPrint - Stop Agent
 
 echo ========================================================
-echo  CyberPrint Pay Agent ko band kiya ja raha hai...
+echo  CyberPrint Agent ko band kiya ja raha hai...
 echo ========================================================
 
 REM 1. Terminate PID from agent.pid if exists
@@ -22,6 +22,6 @@ powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name LIK
 
 echo.
 echo ========================================================
-echo  CyberPrint Pay Agent safaltapoorvak band ho gaya hai.
+echo  CyberPrint Agent safaltapoorvak band ho gaya hai.
 echo ========================================================
 ping 127.0.0.1 -n 3 >nul

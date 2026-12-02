@@ -1,5 +1,5 @@
 """
-CyberPrint Pay - Print Agent (Windows Python Native)
+CyberPrint - Print Agent (Windows Python Native)
 Direct native Windows GDI printing for both PDFs and images (No SumatraPDF required).
 Supports: PDF, JPG, PNG, BMP with page range, copies, color/bw, and orientation.
 Background mode with Windows Action Center Toast and interactive floating notification cards.
@@ -20,7 +20,7 @@ import http.server
 import urllib.request
 import urllib.error
 import urllib.parse
-import random
+import secrets
 import base64
 import tkinter as tk
 import ctypes
@@ -173,7 +173,7 @@ def get_pc_shares_meta():
                     code = parts[0].upper()
                     raw_name = parts[1]
                 else:
-                    code = str(random.randint(100000, 999999))
+                    code = secrets.token_urlsafe(18)
                     raw_name = p.name
                     safe_name = re.sub(r'[^\w.\-]+', '_', raw_name)
                     new_path = PC_SHARES_DIR / f"{code}_{safe_name}"
@@ -308,10 +308,9 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
         pass  # Quiet HTTP handler logs
 
     def send_cors_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Origin", "http://127.0.0.1:8085")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With")
-        self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -623,7 +622,7 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                 code = qs.get("code", [""])[0].strip().upper()
                 local_only = qs.get("local_only", ["0"])[0] in ("1", "true", "True") or qs.get("no_cloud", ["0"])[0] in ("1", "true", "True")
             if not code:
-                code = str(random.randint(100000, 999999))
+                code = secrets.token_urlsafe(18)
 
             f = files[0]
             raw_name = f["filename"]
@@ -661,7 +660,7 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                         pass
 
                     sign_url = f"{self.agent_ref.sb_url}/storage/v1/object/sign/jobs/{storage_path}"
-                    sign_payload = json.dumps({"expiresIn": 86400 * 7}).encode("utf-8")
+                    sign_payload = json.dumps({"expiresIn": 600}).encode("utf-8")
                     sign_req = urllib.request.Request(
                         sign_url,
                         data=sign_payload,
@@ -755,7 +754,7 @@ def send_windows_toast(title, message):
             "$nodes.Item(0).AppendChild($template.CreateTextNode($t)) | Out-Null; "
             "$nodes.Item(1).AppendChild($template.CreateTextNode($m)) | Out-Null; "
             "$toast = [Windows.UI.Notifications.ToastNotification]::new($template); "
-            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('CyberPrint Pay').Show($toast);"
+            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('CyberPrint').Show($toast);"
         )
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         subprocess.Popen(
@@ -777,8 +776,13 @@ class PrintAgent:
 
         self.sb_url = cfg["supabase_url"].strip().rstrip("/")
         self.anon_key = cfg["anon_key"].strip().strip('"').strip("'")
-        self.email = cfg["email"].strip()
-        self.password = str(cfg["password"])
+        # Environment variables take precedence so a production password does
+        # not have to live in a file. Existing config.json installations keep
+        # working until the operator switches to the environment variables.
+        self.email = os.environ.get(cfg.get("email_env", "CYBERPRINT_AGENT_EMAIL"), cfg.get("email", "")).strip()
+        self.password = os.environ.get(cfg.get("password_env", "CYBERPRINT_AGENT_PASSWORD"), str(cfg.get("password", "")))
+        if not self.email or not self.password:
+            raise ValueError("Set agent email/password in config.json or CYBERPRINT_AGENT_EMAIL and CYBERPRINT_AGENT_PASSWORD.")
         self.poll_seconds = int(cfg.get("poll_seconds", 3))
         self.printer_name = cfg.get("printer", "").strip()
         self.agent_id = cfg.get("agent_id", "counter-pc").strip()
@@ -808,15 +812,11 @@ class PrintAgent:
         self.active_prompt = None
 
     def start_http_server(self):
-        try:
-            handler_class = DropHttpHandler
-            handler_class.agent_ref = self
-            self.httpd = http.server.ThreadingHTTPServer(("0.0.0.0", self.http_port), handler_class)
-            srv_thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
-            srv_thread.start()
-            log(f"Local Drop Server active: http://{self.lan_ip}:{self.http_port}/ (Mobile-to-PC File Drop)")
-        except Exception as e:
-            log(f"Local Drop Server failed to start on port {self.http_port}: {e}")
+        # Retained as a compatibility no-op for older launch scripts. The
+        # agent must not expose a customer-facing HTTP service, even on the
+        # shop LAN; all transfers go through authenticated Supabase storage.
+        self.httpd = None
+        log("Local HTTP helper disabled; using secure cloud transfers only")
 
     def sign_in(self):
         url = f"{self.sb_url}/auth/v1/token?grant_type=password"
@@ -922,7 +922,7 @@ class PrintAgent:
             "id": self.agent_id,
             "last_seen": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "printer": self.printer_name,
-            "note": f"{note} | http://{self.lan_ip}:{self.http_port}"
+            "note": note
         }
         try:
             self.api_request(
@@ -937,7 +937,7 @@ class PrintAgent:
     def get_pending_jobs(self):
         jobs = self.api_request(
             "GET",
-            "/rest/v1/jobs?status=in.(pending,approved)&or=(customer_name.is.null,customer_name.neq.PC_TO_MOBILE)&select=*&order=created_at.asc"
+            "/rest/v1/jobs?status=in.(pending,approved)&customer_name=is.null&select=*&order=created_at.asc"
         )
         return jobs or []
 
@@ -1007,9 +1007,9 @@ class PrintAgent:
         total_price_str = f"{int(total_price) if total_price.is_integer() else total_price}"
 
         if is_batch:
-            root.title(f"CyberPrint Pay - Batch #{code} ({len(jobs_list)} Files)")
+            root.title(f"CyberPrint - Batch #{code} ({len(jobs_list)} Files)")
         else:
-            root.title(f"CyberPrint Pay - Job #{code}")
+            root.title(f"CyberPrint - Job #{code}")
         root.attributes("-topmost", True)
         root.resizable(False, False)
 
@@ -1067,7 +1067,7 @@ class PrintAgent:
         hdr.pack(fill="x")
         hdr.pack_propagate(False)
 
-        header_title = f"🖨️ CyberPrint Pay — BATCH #{code} ({len(jobs_list)} Files)" if is_batch else f"🖨️ CyberPrint Pay — NAYA PRINT JOB #{code}"
+        header_title = f"🖨️ CyberPrint — BATCH #{code} ({len(jobs_list)} Files)" if is_batch else f"🖨️ CyberPrint — NAYA PRINT JOB #{code}"
         title_lbl = tk.Label(
             hdr, text=header_title,
             fg="#ffffff", bg="#0f172a", font=("Segoe UI", 11, "bold")
@@ -1269,12 +1269,12 @@ class PrintAgent:
         # 2. Windows 10/11 Action Center Toast Notification (sanitized)
         if is_batch:
             send_windows_toast(
-                f"🖨️ CyberPrint Pay — Naya Batch #{code} ({len(jobs_list)} Files)",
+                f"🖨️ CyberPrint — Naya Batch #{code} ({len(jobs_list)} Files)",
                 f"{len(jobs_list)} files · KUL COLLECT : Rs {total_price_str}"
             )
         else:
             send_windows_toast(
-                f"🖨️ CyberPrint Pay — Naya Job #{code}",
+                f"🖨️ CyberPrint — Naya Job #{code}",
                 f"{first_job.get('file_name', 'document')} · COLLECT : Rs {total_price_str}"
             )
 
@@ -1589,7 +1589,6 @@ class PrintAgent:
         log(f"agent '{self.agent_id}' running (PID: {os.getpid()}) - printer: '{self.printer_name}'")
         log("Notification mode active: screen popup and Windows Toast notifications will alert on new jobs.")
 
-        self.start_http_server()
         self.sign_in()
         self.check_tables()
 
@@ -1603,26 +1602,6 @@ class PrintAgent:
                 if pending:
                     first = pending[0]
                     note = first.get("note") or ""
-                    if first.get("customer_name") == "COMMAND":
-                        if "OPEN_DOWNLOADS" in note:
-                            try:
-                                os.startfile(str(self.downloads_dir))
-                                log("📂 Opened downloads folder via remote command")
-                            except Exception as ex:
-                                log(f"Error opening downloads folder: {ex}")
-                        try:
-                            self.api_request("PATCH", f"/rest/v1/jobs?id=eq.{first['id']}", body={"status": "cancelled", "note": "COMMAND_DONE"})
-                        except Exception:
-                            pass
-                        time.sleep(0.5)
-                        continue
-                    if "PC_SHARE" in note or first.get("customer_name") == "PC_TO_MOBILE":
-                        try:
-                            self.api_request("PATCH", f"/rest/v1/jobs?id=eq.{first['id']}", body={"status": "cancelled"})
-                        except Exception:
-                            pass
-                        time.sleep(0.5)
-                        continue
                     if "FILE_DROP" in note:
                         self.process_cloud_file_drop(first)
                         time.sleep(0.5)

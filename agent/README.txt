@@ -1,4 +1,4 @@
-CyberPrint Pay - print agent (Windows Python)
+CyberPrint - print agent (Windows Python)
 ==============================================
 
 WHAT IT DOES
@@ -29,3 +29,8 @@ FILES
   stop-agent.bat    stops the background agent
   run-agent.bat     runs in terminal window (console mode)
   agent.log         execution logs and print history
+
+SECURITY
+  For production, set CYBERPRINT_AGENT_EMAIL and CYBERPRINT_AGENT_PASSWORD as
+  Windows environment variables. They override config.json so the password does
+  not need to be stored in a file. config.json is local and ignored by Git.

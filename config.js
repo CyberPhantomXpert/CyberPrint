@@ -1,4 +1,4 @@
-// CyberPrint Pay - configuration
+// CyberPrint - configuration
 // Fill the two Supabase values from your project: Settings -> API
 window.CYBERPRINT_CONFIG = {
   SUPABASE_URL: "https://ejpepwflluoyqwfcheyn.supabase.co",
@@ -10,10 +10,8 @@ window.CYBERPRINT_CONFIG = {
   // Customers can scan counter QR codes with 4G/5G mobile internet without needing shop Wi-Fi.
   PUBLIC_URL: "https://cyberphantomxpert.github.io/CyberPrint",
 
-  // Pricing in rupees per printed side. Keep these the same as the
-  // numbers inside supabase-setup.sql (the total is calculated there too).
-  PRICE_BW: 5,
-  PRICE_COLOR: 10,
+  // Pricing is server-owned in Supabase (public.shop_pricing). The browser
+  // reads it for display only; the database calculates every job total.
 
   // Storage bucket that holds uploaded files
   BUCKET: "jobs",

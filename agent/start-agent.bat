@@ -2,7 +2,7 @@
 setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 
-title CyberPrint Pay - Agent Launcher
+title CyberPrint - Agent Launcher
 
 REM 1. Check if agent is already running
 if exist "agent.pid" (
@@ -11,7 +11,7 @@ if exist "agent.pid" (
         tasklist /FI "PID eq !CUR_PID!" 2>nul | findstr /i "!CUR_PID!" >nul
         if not errorlevel 1 (
             echo ========================================================
-            echo  CyberPrint Pay Agent pehle se background mein chal raha hai!
+            echo  CyberPrint Agent pehle se background mein chal raha hai!
             echo  Process ID: !CUR_PID!
             echo ========================================================
             echo.
@@ -38,7 +38,7 @@ if !ATTEMPTS! lss 4 goto :WAIT_LOOP
 
 REM If pythonw did not create agent.pid, fallback to minimized python console
 if not exist "agent.pid" (
-    start /min "CyberPrint Pay Agent" python "agent.py"
+    start /min "CyberPrint Agent" python "agent.py"
     ping 127.0.0.1 -n 3 >nul
 )
 
@@ -46,7 +46,7 @@ if not exist "agent.pid" (
 if exist "agent.pid" (
     set /p NEW_PID=<"agent.pid"
     echo ========================================================
-    echo  CyberPrint Pay - Agent Background Mein Chalu Ho Gaya!
+    echo  CyberPrint - Agent Background Mein Chalu Ho Gaya!
     echo ========================================================
     echo  Process ID       : !NEW_PID!
     echo  Mode             : Silent Background
