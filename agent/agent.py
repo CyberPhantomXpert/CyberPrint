@@ -77,6 +77,12 @@ def now_str():
     return datetime.datetime.now().strftime("%H:%M:%S")
 
 
+def utc_timestamp(value=None):
+    """Return an RFC 3339 UTC timestamp safe for JSON and URL query strings."""
+    value = value or datetime.datetime.now(datetime.timezone.utc)
+    return value.isoformat().replace("+00:00", "Z")
+
+
 def log(msg):
     line = f"{now_str()}  {msg}"
     try:
@@ -920,7 +926,7 @@ class PrintAgent:
     def heartbeat(self, note):
         payload = {
             "id": self.agent_id,
-            "last_seen": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "last_seen": utc_timestamp(),
             "printer": self.printer_name,
             "note": note
         }
@@ -959,7 +965,7 @@ class PrintAgent:
         if error:
             patch["print_error"] = str(error)
         else:
-            patch["printed_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            patch["printed_at"] = utc_timestamp()
             patch["print_error"] = None
 
         self.api_request("PATCH", f"/rest/v1/jobs?id=eq.{job_id}", body=patch)
@@ -1525,7 +1531,7 @@ class PrintAgent:
                 f"/rest/v1/jobs?id=eq.{job_id}",
                 body={
                     "status": "printed",
-                    "printed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "printed_at": utc_timestamp(),
                     "note": "FILE_DROP_SAVED"
                 }
             )
@@ -1548,8 +1554,8 @@ class PrintAgent:
                 pass
 
     def sweep_expired(self):
-        cutoff = (datetime.datetime.now(datetime.timezone.utc)
-                  - datetime.timedelta(minutes=self.retain_minutes)).isoformat()
+        cutoff = utc_timestamp(datetime.datetime.now(datetime.timezone.utc)
+                               - datetime.timedelta(minutes=self.retain_minutes))
         rows = self.api_request(
             "GET",
             f"/rest/v1/jobs?created_at=lt.{cutoff}&file_path=not.is.null"
