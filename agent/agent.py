@@ -745,7 +745,7 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
         return self.do_POST()
 
 
-LOCAL_SHARE_MAX_BYTES = 50 * 1024 * 1024
+LOCAL_SHARE_MAX_BYTES = 2 * 1024 * 1024 * 1024
 LOCAL_SHARE_TTL_SECONDS = 5 * 60
 
 
@@ -792,22 +792,23 @@ class LocalAdminShareHandler(http.server.BaseHTTPRequestHandler):
             return False
         return True
 
-    def _read_one_file(self):
+    def _read_files(self):
         try:
             content_length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             raise ValueError("Invalid upload length.")
-        if content_length <= 0 or content_length > LOCAL_SHARE_MAX_BYTES + 1024 * 1024:
-            raise ValueError("Choose one file up to 50 MB.")
+        if content_length <= 0 or content_length > LOCAL_SHARE_MAX_BYTES:
+            raise ValueError("Choose files within the 2 GB portal limit.")
         content_type = self.headers.get("Content-Type", "")
         if "multipart/form-data" not in content_type:
             raise ValueError("Use the file upload form.")
         files = parse_multipart(self.rfile.read(content_length), content_type)
-        if len(files) != 1 or not files[0].get("filename"):
-            raise ValueError("Choose exactly one file.")
-        if len(files[0]["data"]) > LOCAL_SHARE_MAX_BYTES:
-            raise ValueError("Choose a file up to 50 MB.")
-        return files[0]
+        files = [f for f in files if f.get("filename")]
+        if not files:
+            raise ValueError("Choose at least one file.")
+        if sum(len(f["data"]) for f in files) > LOCAL_SHARE_MAX_BYTES:
+            raise ValueError("Choose files within the 2 GB portal limit.")
+        return files
 
     def _safe_token(self, value):
         return value if re.fullmatch(r"[A-Za-z0-9_-]{20,80}", value or "") else ""
@@ -823,12 +824,12 @@ h1{margin:0 0 7px;color:#0f5cc0}h2{font-size:18px;margin-top:0}.grid{display:gri
 input,button{font:inherit}input[type=file]{width:100%;margin:10px 0}button{border:0;border-radius:10px;background:#1267d6;color:#fff;font-weight:700;padding:11px 15px;cursor:pointer}
 .note{font-size:14px;line-height:1.5;color:#40516d}.shield{color:#087443;font-weight:700}
 </style></head><body><main>
-<section class="hero"><h1>🛡️ Local Admin File Share</h1><p class="note">Counter PC aur phone ko same Wi-Fi par rakhein. QR link 5 minutes mein expire hota hai aur sirf ek file transfer karta hai.</p></section>
-<div class="grid"><section class="card"><h2>💻 → 📱 PC to Phone</h2><p class="note">PC ki file select karke phone ke liye download QR banayein.</p>
-<form action="/admin-share/send" method="post" enctype="multipart/form-data"><input name="file" type="file" required><button type="submit">Download QR Banayein</button></form></section>
-<section class="card"><h2>📱 → 💻 Phone to PC</h2><p class="note">Phone ke liye upload QR banayein. Received file <b>agent/downloads/mobile_from_phone</b> mein save hogi.</p>
-<form action="/admin-share/receive" method="post"><button type="submit">Upload QR Banayein</button></form></section></div>
-<section class="card"><p class="shield">✓ Phone link se print queue, files list, ya PC commands access nahi hoti.</p></section>
+<section class="hero"><h1>🔁 Local LAN File Share</h1><p class="note">Same Wi-Fi par permanent share portal. Multiple files select karein; portal link repeat use kiya ja sakta hai.</p></section>
+<div class="grid"><section class="card"><h2>💻 → 📱 PC to Phone</h2><p class="note">Ek saath multiple PC files shared folder mein add karein.</p>
+<form action="/admin-share/send" method="post" enctype="multipart/form-data"><input name="file" type="file" multiple required><button type="submit">Files Share Karein + QR Banayein</button></form></section>
+<section class="card"><h2>📱 → 💻 Phone to PC</h2><p class="note">Permanent upload portal ka QR banayein. Phone se multiple files upload ho sakti hain.</p>
+<form action="/admin-share/receive" method="post"><button type="submit">Permanent Upload QR Kholein</button></form></section></div>
+<section class="card"><p class="shield">Shared files: <b>agent/downloads/lan_shared_files</b> &nbsp;•&nbsp; Received files: <b>agent/downloads/mobile_from_phone</b></p></section>
 </main></body></html>"""
 
     def _share_ready_page(self, token, mode, file_name=""):
@@ -853,9 +854,43 @@ input,button{font:inherit}input[type=file]{width:100%;margin:10px 0}button{borde
 <style>body{{font-family:system-ui;background:#f4f7fb;color:#14213d;margin:0;padding:24px}}main{{max-width:440px;margin:auto;background:#fff;border:1px solid #dce4f0;border-radius:18px;padding:24px;text-align:center}}input{{width:100%;margin:18px 0}}button,.button{{display:inline-block;border:0;border-radius:10px;background:#1267d6;color:#fff;font-weight:700;padding:12px 16px;text-decoration:none;font:inherit}}.note{{font-size:14px;color:#516179}}</style>
 </head><body><main><h1>{heading}</h1><p>{detail}</p>{action}<p class='note'>Yeh private link 5 minutes ke liye valid hai.</p></main></body></html>"""
 
+    def _lan_url(self):
+        return f"http://{self.agent_ref.lan_ip}:{self.agent_ref.http_port}/lan-share"
+
+    def _lan_page(self):
+        rows = []
+        for item in sorted(self.agent_ref.lan_share_dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+            if item.is_file():
+                rows.append(f"<li><a href='/lan-share/download/{urllib.parse.quote(item.name)}'>{html.escape(item.name)}</a> <small>({item.stat().st_size / 1024 / 1024:.1f} MB)</small></li>")
+        listing = "<ul>" + "".join(rows) + "</ul>" if rows else "<p>No PC shared files yet.</p>"
+        return f"""<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>CyberPrint LAN Share</title>
+<style>body{{font-family:system-ui;background:#f4f7fb;color:#14213d;padding:20px}}main{{max-width:600px;margin:auto;background:#fff;border:1px solid #dce4f0;border-radius:16px;padding:22px}}input{{width:100%;margin:12px 0}}button{{background:#1267d6;color:#fff;border:0;border-radius:10px;padding:11px 15px;font-weight:700}}li{{margin:9px 0}}small{{color:#64748b}}</style>
+<main><h1>🔁 CyberPrint LAN Share</h1><p>PC shared files download karein ya phone se multiple files PC par bhejein.</p><h2>📥 PC se Phone</h2>{listing}<h2>📤 Phone se PC</h2><form action='/lan-share/upload' method='post' enctype='multipart/form-data'><input name='file' type='file' multiple required><button type='submit'>Files Upload Karein</button></form><p><small>Uploaded files: agent/downloads/mobile_from_phone</small></p></main>"""
+
+    def _lan_ready_page(self, count):
+        url = self._lan_url()
+        return f"""<!doctype html><meta charset='utf-8'><title>LAN Share Ready</title><style>body{{font-family:system-ui;text-align:center;padding:24px}}#qr{{display:inline-block;padding:12px}}</style><h1>✅ {count} file(s) shared on LAN</h1><div id='qr'></div><p><a href='{html.escape(url, quote=True)}'>{html.escape(url)}</a></p><script src='/admin-share/qrcode.min.js'></script><script>window.onload=function(){{new QRCode(document.getElementById('qr'),{{text:{json.dumps(url)},width:220,height:220}})}}</script>"""
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(parsed.path)
+        if path in ("/", "/lan-share"):
+            self._send_html(self._lan_page())
+            return
+        if path.startswith("/lan-share/download/"):
+            name = Path(path.rsplit("/", 1)[-1]).name
+            source = self.agent_ref.lan_share_dir / name
+            if not name or not source.is_file():
+                self._send_error_page(404, "Shared file not found.")
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(source.stat().st_size))
+            self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{urllib.parse.quote(name)}")
+            self.end_headers()
+            with open(source, "rb") as f:
+                shutil.copyfileobj(f, self.wfile)
+            return
         if path == "/admin-share":
             if self._admin_only():
                 self._send_html(self._admin_page())
@@ -918,21 +953,37 @@ input,button{font:inherit}input[type=file]{width:100%;margin:10px 0}button{borde
 
     def do_POST(self):
         path = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
+        if path == "/lan-share/upload":
+            try:
+                uploads = self._read_files()
+                stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+                for index, uploaded in enumerate(uploads, start=1):
+                    raw_name = Path(uploaded["filename"]).name
+                    safe_name = re.sub(r"[^\w.\-]+", "_", raw_name) or f"mobile_file_{index}"
+                    target = self.agent_ref.received_share_dir / f"{stamp}_{index}_{safe_name}"
+                    target.write_bytes(uploaded["data"])
+                self._send_html(f"<!doctype html><meta charset='utf-8'><title>Uploaded</title><style>body{{font-family:system-ui;text-align:center;padding:2rem}}</style><h1>✅ {len(uploads)} file(s) received</h1><p>Files counter PC par save ho gayi hain.</p><p><a href='/lan-share'>Back</a></p>")
+            except ValueError as e:
+                self._send_error_page(400, str(e))
+            except Exception as e:
+                log(f"LAN share upload failed: {e}")
+                self._send_error_page(500, "Could not receive the files.")
+            return
         if path in ("/admin-share/send", "/admin-share/receive"):
             if not self._admin_only():
                 return
             if path == "/admin-share/receive":
-                token = self.agent_ref.create_local_share("receive")
-                self._send_html(self._share_ready_page(token, "receive"))
+                self._send_html(self._lan_ready_page(0))
                 return
             try:
-                uploaded = self._read_one_file()
-                raw_name = Path(uploaded["filename"]).name
-                safe_name = re.sub(r"[^\w.\-]+", "_", raw_name) or "shared_file"
-                stored = self.agent_ref.local_share_dir / f"{secrets.token_hex(12)}_{safe_name}"
-                stored.write_bytes(uploaded["data"])
-                token = self.agent_ref.create_local_share("send", stored, raw_name)
-                self._send_html(self._share_ready_page(token, "send", raw_name))
+                uploads = self._read_files()
+                stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+                for index, uploaded in enumerate(uploads, start=1):
+                    raw_name = Path(uploaded["filename"]).name
+                    safe_name = re.sub(r"[^\w.\-]+", "_", raw_name) or f"shared_file_{index}"
+                    stored = self.agent_ref.lan_share_dir / f"{stamp}_{index}_{safe_name}"
+                    stored.write_bytes(uploaded["data"])
+                self._send_html(self._lan_ready_page(len(uploads)))
             except ValueError as e:
                 self._send_error_page(400, str(e))
             except Exception as e:
@@ -948,7 +999,7 @@ input,button{font:inherit}input[type=file]{width:100%;margin:10px 0}button{borde
                 self._send_error_page(410, "This upload link has expired or was already used.")
                 return
             try:
-                uploaded = self._read_one_file()
+                uploaded = self._read_files()[0]
                 raw_name = Path(uploaded["filename"]).name
                 safe_name = re.sub(r"[^\w.\-]+", "_", raw_name) or "mobile_file"
                 stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -1031,6 +1082,8 @@ class PrintAgent:
         self.local_share_dir.mkdir(exist_ok=True)
         self.received_share_dir = self.downloads_dir / "mobile_from_phone"
         self.received_share_dir.mkdir(exist_ok=True)
+        self.lan_share_dir = self.downloads_dir / "lan_shared_files"
+        self.lan_share_dir.mkdir(exist_ok=True)
         self.web_root = self.config_path.parent.parent
         self.local_share_sessions = {}
         self.local_share_lock = threading.Lock()

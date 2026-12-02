@@ -6,7 +6,7 @@ Fast, private, self-service counter printing system designed for Indian cyber ca
 - **Customer Mobile Portal (`index.html`)**: Customers scan a counter QR code, select files (PDF, JPG, PNG), configure print settings (Copies, B&W vs Color, Page Range), view the price, and receive a print token.
 - **Operator Desk (`admin.html`)**: Shopkeeper dashboard with real-time queue management, audio alerts, daily revenue & page count counters, and direct 1-tap mobile printing.
 - **Native GDI Print Agent (`agent/agent.py`)**: Runs silently in the background on the counter PC with zero terminal windows, native Windows Action Center Toast notifications, and automatic high-speed pigment black hardware optimization for Canon MegaTank printers.
-- **Local Admin File Share**: On the counter PC, open `http://127.0.0.1:8085/admin-share` to create separate PC→phone download or phone→PC upload QR links. Each link is single-transfer and expires after five minutes.
+- **Local Admin File Share**: On the counter PC, open `http://127.0.0.1:8085/admin-share` to add multiple files to the permanent trusted-LAN sharing portal or display its QR for phone uploads.
 - **PWA Mobile Install**: Can be installed on Android & iOS home screens as a standalone native app.
 
 ## Quick Start

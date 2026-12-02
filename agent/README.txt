@@ -33,11 +33,11 @@ FILES
 LOCAL ADMIN FILE SHARE
   After the agent starts, open this URL only on the counter PC:
     http://127.0.0.1:8085/admin-share
-  - PC → Phone: select a file and scan the generated download QR with the phone.
-  - Phone → PC: generate an upload QR; received files are saved in
+  - PC → Phone: select multiple files; they stay available in the LAN portal.
+  - Phone → PC: use the permanent LAN portal QR; received files are saved in
     downloads\mobile_from_phone.
-  Keep both devices on the same Wi-Fi. Each QR is a single-transfer link that
-  expires after 5 minutes. It does not expose printing, jobs, or the dashboard.
+  Keep both devices on the same Wi-Fi. The portal accepts batches up to 2 GB.
+  Shared PC files are saved in downloads\lan_shared_files.
 
 SECURITY
   For production, set CYBERPRINT_AGENT_EMAIL and CYBERPRINT_AGENT_PASSWORD as
