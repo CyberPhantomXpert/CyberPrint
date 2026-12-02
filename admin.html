@@ -359,6 +359,22 @@ tailwind.config = {
           </div>
 
         </div>
+
+        <!-- Separate local-only administrator transfer desk. This never shares
+             the customer print portal or its queue controls with the LAN. -->
+        <div class="mt-4 p-4 bg-violet-950/30 border border-violet-800/60 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-lg">🔁</span>
+              <h3 class="text-sm font-extrabold text-violet-100">Local Admin File Share</h3>
+              <span class="text-[9px] font-bold text-violet-200 bg-violet-900/70 border border-violet-700 px-1.5 py-0.5 rounded">Counter PC only</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">PC ↔ phone transfers ke liye alag QR desk. Same Wi-Fi par temporary 5-minute links use hote hain; print queue access nahi hoti.</p>
+          </div>
+          <a href="http://127.0.0.1:8085/admin-share" target="_blank" rel="noopener" class="shrink-0 text-center px-3.5 py-2 bg-violet-600 hover:bg-violet-500 text-white text-xs font-extrabold rounded-xl transition">
+            🔁 Local Share Desk Kholein
+          </a>
+        </div>
       </div>
 
       <!-- Filter Tabs Navigation -->
