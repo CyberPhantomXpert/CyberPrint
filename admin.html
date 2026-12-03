@@ -4,7 +4,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#0f172a"/>
-<title>CyberPrint — Counter Operator Desk</title>
+<title>CyberPrint Pay — Counter Operator Desk</title>
 <link rel="manifest" href="manifest-admin.json" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -158,8 +158,8 @@ tailwind.config = {
               <button id="storeCloudBtn" class="bg-brand-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition">
                 ☁️ Supabase
               </button>
-              <button id="storeLocalBtn" class="text-slate-500 font-semibold px-2.5 py-1.5 rounded-lg transition" title="Disabled for security">
-                🔒 Local disabled
+              <button id="storeLocalBtn" class="text-slate-400 hover:text-white font-semibold px-2.5 py-1.5 rounded-lg transition">
+                💻 Local PC
               </button>
             </div>
 
@@ -186,8 +186,8 @@ tailwind.config = {
               <button id="qrModePublicBtn" class="bg-brand-600 text-white font-bold px-3 py-1.5 rounded-lg shadow-xs transition">
                 🌐 Mobile Data (4G/5G)
               </button>
-              <button id="qrModeLanBtn" class="text-slate-500 font-semibold px-3 py-1.5 rounded-lg transition" title="Disabled for security">
-                🔒 Local links disabled
+              <button id="qrModeLanBtn" class="text-slate-400 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition">
+                📶 Shop Wi-Fi (LAN)
               </button>
             </div>
           </div>
@@ -211,12 +211,12 @@ tailwind.config = {
         <!-- Dual & PC Share QR Codes Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
           
-          <!-- Tool 1: Customer print tool -->
+          <!-- Tool 1: Print & Pay Tool -->
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
             <div class="flex items-center gap-2.5 text-left mb-3">
               <span class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-base">🖨️</span>
               <div>
-                <div class="text-xs font-extrabold text-white">1. Customer Print Counter</div>
+                <div class="text-xs font-extrabold text-white">1. Customer Print &amp; Pay Counter</div>
                 <div class="text-[11px] text-slate-400">Grahak phone se document upload karega</div>
               </div>
             </div>
@@ -293,7 +293,7 @@ tailwind.config = {
                 <span id="pcShareBadgeCount" class="bg-slate-700 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full font-mono">0</span>
               </button>
 
-              <!-- Secure cloud transfer mode -->
+              <!-- Transfer Mode Selector: Local Wi-Fi (No Cloud) vs Cloud + Wi-Fi -->
               <div class="mb-3 p-1.5 bg-slate-950/90 rounded-xl border border-slate-800 text-left">
                 <div class="flex items-center justify-between px-1 mb-1.5">
                   <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Share Mode</span>
@@ -301,7 +301,7 @@ tailwind.config = {
                 </div>
                 <div class="grid grid-cols-2 gap-1.5">
                   <button type="button" id="pcShareLocalModeBtn" class="py-1.5 px-2 rounded-lg bg-emerald-600 text-white font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1">
-                    <span>🔒</span> <span>Local disabled</span>
+                    <span>⚡</span> <span>Local Wi-Fi (No Cloud)</span>
                   </button>
                   <button type="button" id="pcShareCloudModeBtn" class="py-1.5 px-2 rounded-lg bg-slate-850 hover:bg-slate-800 text-slate-300 font-semibold text-[11px] transition flex items-center justify-center gap-1">
                     <span>☁️</span> <span>Cloud + Wi-Fi</span>
@@ -333,7 +333,7 @@ tailwind.config = {
                 <div id="pcShareActiveDownloads" class="text-[10px] font-bold text-emerald-400 my-1 bg-emerald-950/80 border border-emerald-800/80 rounded-md py-0.5 px-2 inline-block">📥 0 Downloads</div>
                 <div id="pcShareModeTags" class="flex flex-wrap items-center justify-center gap-1.5 my-1.5 text-[10px] font-semibold">
                   <span id="pcShareCloudTag" class="bg-blue-900/60 text-blue-300 border border-blue-700/60 px-2 py-0.5 rounded-md" style="display:none">☁️ बिना Wi-Fi (4G/5G) चलेगा</span>
-                  <span id="pcShareLanTag" class="bg-emerald-900/60 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded-md" style="display:none">Local transfer disabled</span>
+                  <span id="pcShareLanTag" class="bg-emerald-900/60 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded-md">⚡ Local Wi-Fi (0 KB Cloud)</span>
                 </div>
                 <!-- QR Type Toggle: Direct File Download vs Web Page -->
                 <div id="pcShareQrTypeBar" class="flex items-center justify-center gap-1 my-1">
@@ -358,22 +358,6 @@ tailwind.config = {
             <div class="text-[10px] text-slate-500 mt-2">Grahak QR scan karega ya code dalega</div>
           </div>
 
-        </div>
-
-        <!-- Separate local-only administrator transfer desk. This never shares
-             the customer print portal or its queue controls with the LAN. -->
-        <div class="mt-4 p-4 bg-violet-950/30 border border-violet-800/60 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="text-lg">🔁</span>
-              <h3 class="text-sm font-extrabold text-violet-100">Local Admin File Share</h3>
-              <span class="text-[9px] font-bold text-violet-200 bg-violet-900/70 border border-violet-700 px-1.5 py-0.5 rounded">Counter PC only</span>
-            </div>
-            <p class="text-[11px] text-slate-400 mt-1">PC ↔ phone transfers ke liye alag QR desk. Same Wi-Fi par temporary 5-minute links use hote hain; print queue access nahi hoti.</p>
-          </div>
-          <a href="http://127.0.0.1:8085/admin-share" target="_blank" rel="noopener" class="shrink-0 text-center px-3.5 py-2 bg-violet-600 hover:bg-violet-500 text-white text-xs font-extrabold rounded-xl transition">
-            🔁 Local Share Desk Kholein
-          </a>
         </div>
       </div>
 
@@ -498,14 +482,31 @@ tailwind.config = {
     } catch(e) {}
   }
 
-  // Customer-facing links deliberately use the public HTTPS portal and cloud
-  // storage only. The local agent is not a public web service.
-  var storageMode = 'cloud';
-  var qrAccessMode = 'public';
+  function agentBase(){
+    return window.location.port === '8085' ? window.location.host : '127.0.0.1:8085';
+  }
+
+  // Storage Mode & QR Management
+  var storageMode = localStorage.getItem('cyberprint_storage_mode') || 'cloud';
+  var qrAccessMode = localStorage.getItem('cyberprint_qr_access') || 'public';
   var savedUrl = localStorage.getItem('cyberprint_public_url');
   var publicBaseUrl = savedUrl || C.PUBLIC_URL || (window.location.protocol.startsWith('http') && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' ? window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '') : 'https://cyberphantomxpert.github.io/CyberPrint');
-  localStorage.setItem('cyberprint_storage_mode', 'cloud');
-  localStorage.setItem('cyberprint_qr_access', 'public');
+  var lanIp = '127.0.0.1';
+  var lanPort = 8085;
+
+  async function autoDetectAgentLanIp(){
+    try {
+      var r = await fetch('http://' + agentBase() + '/api/info');
+      var d = await r.json();
+      if(d && d.ip && d.ip !== '127.0.0.1'){
+        lanIp = d.ip;
+        lanPort = d.port || 8085;
+        if($('lanIpInput')) $('lanIpInput').value = lanIp;
+        updateQRs();
+      }
+    } catch(e){}
+  }
+  autoDetectAgentLanIp();
 
   if($('publicUrlInput')) $('publicUrlInput').value = publicBaseUrl;
 
@@ -516,11 +517,17 @@ tailwind.config = {
   };
 
   function updateQrModeUI(){
-    qrAccessMode = 'public';
-    $('qrModePublicBtn').className = 'bg-brand-600 text-white font-bold px-3 py-1.5 rounded-lg shadow-xs transition';
-    $('qrModeLanBtn').className = 'text-slate-500 font-semibold px-3 py-1.5 rounded-lg transition';
-    $('publicUrlBox').style.display = 'flex';
-    $('lanIpBox').style.display = 'none';
+    if(qrAccessMode === 'lan'){
+      $('qrModeLanBtn').className = 'bg-brand-600 text-white font-bold px-3 py-1.5 rounded-lg shadow-xs transition';
+      $('qrModePublicBtn').className = 'text-slate-400 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition';
+      $('publicUrlBox').style.display = 'none';
+      $('lanIpBox').style.display = 'flex';
+    } else {
+      $('qrModePublicBtn').className = 'bg-brand-600 text-white font-bold px-3 py-1.5 rounded-lg shadow-xs transition';
+      $('qrModeLanBtn').className = 'text-slate-400 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition';
+      $('publicUrlBox').style.display = 'flex';
+      $('lanIpBox').style.display = 'none';
+    }
     updateQRs();
   }
 
@@ -531,15 +538,23 @@ tailwind.config = {
   };
 
   $('qrModeLanBtn').onclick = function(){
-    alert('Local Wi-Fi QR links are disabled for security. Use the public HTTPS QR code.');
+    qrAccessMode = 'lan';
+    localStorage.setItem('cyberprint_qr_access', 'lan');
+    updateQrModeUI();
   };
 
   function updateStorageUI(){
-    storageMode = 'cloud';
-    $('storeCloudBtn').className = 'bg-brand-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition';
-    $('storeLocalBtn').className = 'text-slate-500 font-semibold px-2.5 py-1.5 rounded-lg transition';
-    $('storageNotice').innerHTML = '<b>Active Bucket:</b> ☁️ <b>Supabase Cloud Bucket (\'' + B + '\')</b> &mdash; Customer kahi se bhi upload kar sakta hai. Files ' + RETAIN + ' min baad auto-delete hongi.';
-    $('storageNotice').className = 'text-xs px-3.5 py-2.5 rounded-xl bg-blue-950/40 border border-blue-800/60 text-blue-300 mt-4 font-medium';
+    if(storageMode === 'local'){
+      $('storeLocalBtn').className = 'bg-emerald-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition';
+      $('storeCloudBtn').className = 'text-slate-400 hover:text-white font-semibold px-2.5 py-1.5 rounded-lg transition';
+      $('storageNotice').innerHTML = '<b>Active Bucket:</b> 💻 <b>Local PC Storage (Wi-Fi)</b> &mdash; Files direct PC disk par save hongi, zero Supabase quota kharch hoga.';
+      $('storageNotice').className = 'text-xs px-3.5 py-2.5 rounded-xl bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 mt-4 font-medium';
+    } else {
+      $('storeCloudBtn').className = 'bg-brand-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition';
+      $('storeLocalBtn').className = 'text-slate-400 hover:text-white font-semibold px-2.5 py-1.5 rounded-lg transition';
+      $('storageNotice').innerHTML = '<b>Active Bucket:</b> ☁️ <b>Supabase Cloud Bucket (\'' + B + '\')</b> &mdash; Customer kahi se bhi upload kar sakta hai. Files ' + RETAIN + ' min baad auto-delete hongi.';
+      $('storageNotice').className = 'text-xs px-3.5 py-2.5 rounded-xl bg-blue-950/40 border border-blue-800/60 text-blue-300 mt-4 font-medium';
+    }
     updateQrModeUI();
   }
 
@@ -550,15 +565,85 @@ tailwind.config = {
   };
 
   $('storeLocalBtn').onclick = function(){
-    alert('Local PC storage is disabled for security. Customer files use the protected cloud bucket.');
+    storageMode = 'local';
+    localStorage.setItem('cyberprint_storage_mode', 'local');
+    updateStorageUI();
+  };
+
+  $('detectIpBtn').onclick = async function(){
+    $('detectIpBtn').disabled = true;
+    $('detectIpBtn').textContent = '⏳ Detecting...';
+    try {
+      var foundIp = '';
+
+      // 1. Check local agent directly if on HTTP
+      if(window.location.protocol !== 'https:'){
+        try {
+          var agentHost = agentBase();
+          var ctrl = new AbortController();
+          var tId = setTimeout(function(){ ctrl.abort(); }, 1500);
+          var r = await fetch('http://' + agentHost + '/api/info', { signal: ctrl.signal });
+          clearTimeout(tId);
+          if(r.ok){
+            var d = await r.json();
+            if(d && d.ip && d.ip !== '127.0.0.1') foundIp = d.ip;
+          }
+        } catch(e){}
+      }
+
+      // 2. Check Supabase agent_status (Works on HTTPS and all devices!)
+      if(!foundIp && sb){
+        try {
+          var ra = await sb.from('agent_status').select('*').order('last_seen', { ascending: false }).limit(1);
+          if(ra && ra.data && ra.data.length > 0){
+            var ag = ra.data[0];
+            var m = (ag.note || '').match(/http:\/\/([0-9.]+):([0-9]+)/);
+            if(m && m[1] && m[1] !== '127.0.0.1'){
+              foundIp = m[1];
+              lanPort = parseInt(m[2], 10) || 8085;
+            }
+          }
+        } catch(sbEx){}
+      }
+
+      if(foundIp){
+        lanIp = foundIp;
+        if($('lanIpInput')) $('lanIpInput').value = lanIp;
+        updateQRs();
+        alert('IP Detect ho gayi: ' + lanIp);
+      } else {
+        alert('Agent IP detect nahi ho saki.\n\nKripya check karein ki counter PC par "start-agent.bat" chal raha hai.');
+      }
+    } finally {
+      $('detectIpBtn').disabled = false;
+      $('detectIpBtn').textContent = '🔄 Auto-Detect IP';
+    }
+  };
+
+  $('lanIpInput').oninput = function(){
+    lanIp = $('lanIpInput').value.trim() || '127.0.0.1';
+    updateQRs();
   };
 
   function getPrintToolUrl(){
-    return publicBaseUrl.replace(/\/+$/, '') + '/index.html';
+    if(qrAccessMode === 'lan'){
+      var base = 'http://' + lanIp + ':' + lanPort + '/index.html';
+      if(storageMode === 'local'){
+        base += '?storage=local&agent=' + lanIp + ':' + lanPort;
+      }
+      return base;
+    }
+    var pBase = publicBaseUrl.replace(/\/+$/, '');
+    var query = storageMode === 'local' ? ('?storage=local&agent=' + lanIp + ':' + lanPort) : ('?agent=' + lanIp + ':' + lanPort);
+    return pBase + '/index.html' + query;
   }
 
   function getDropToolUrl(){
-    return publicBaseUrl.replace(/\/+$/, '') + '/index.html?tool=drop';
+    if(qrAccessMode === 'lan'){
+      return 'http://' + lanIp + ':' + lanPort + '/index.html?tool=drop';
+    }
+    var pBase = publicBaseUrl.replace(/\/+$/, '');
+    return pBase + '/index.html?tool=drop&agent=' + lanIp + ':' + lanPort;
   }
 
   function updateQRs(){
@@ -580,7 +665,7 @@ tailwind.config = {
 
   $('copyPrintUrlBtn').onclick = function(){
     navigator.clipboard.writeText(getPrintToolUrl()).then(function(){
-      alert('Customer print tool ka link copy ho gaya!');
+      alert('Print & Pay Tool ka link copy ho gaya!');
     }).catch(function(){});
   };
 
@@ -602,8 +687,54 @@ tailwind.config = {
     };
   }
 
-  window.openDownloadsFolder = function(){
-    alert('Counter PC par Downloads folder File Explorer se kholen. Remote dashboard se PC commands disabled hain.');
+  window.openDownloadsFolder = async function(){
+    var opened = false;
+    // 1. Try local HTTP endpoint directly if on localhost or HTTP
+    if(window.location.protocol !== 'https:'){
+      try {
+        var agentHost = agentBase();
+        var ctrl = new AbortController();
+        var tId = setTimeout(function(){ ctrl.abort(); }, 1200);
+        var r = await fetch('http://' + agentHost + '/api/open-downloads', { signal: ctrl.signal });
+        clearTimeout(tId);
+        if(r.ok){
+          var d = await r.json();
+          if(d && d.ok) opened = true;
+        }
+      } catch(e){}
+    }
+
+    // 2. If on HTTPS or localhost call failed, trigger via Supabase command (Agent polls every 3s and opens it!)
+    if(!opened && sb){
+      try {
+        await sb.from('jobs').insert({
+          id: genUUID(),
+          file_name: 'open_downloads_command',
+          file_path: 'local://command',
+          file_type: 'text/plain',
+          page_count: 1,
+          copies: 1,
+          color_mode: 'bw',
+          status: 'pending',
+          customer_name: 'COMMAND',
+          note: 'OPEN_DOWNLOADS'
+        });
+        opened = true;
+        var btn = $('openDropFolderBtn');
+        if(btn){
+          var origText = btn.innerHTML;
+          btn.innerHTML = '📂 Counter PC par Folder khul raha hai...';
+          setTimeout(function(){ btn.innerHTML = origText; }, 3500);
+        }
+        return;
+      } catch(sbEx){
+        console.warn('Supabase command insert error:', sbEx);
+      }
+    }
+
+    if(!opened){
+      alert('Downloads folder kholne ke liye Counter PC par Agent ka chalna zaroori hai.\n\nAgar aap GitHub Pages (HTTPS) par hain, toh agent chalu hone par 2-3 second mein folder khul jayega.');
+    }
   };
 
   $('openDropFolderBtn').onclick = window.openDownloadsFolder;
@@ -658,9 +789,26 @@ tailwind.config = {
   }
 
   async function loadPcSharesStats(){
-    // Shares are loaded from the authenticated Supabase dashboard only; the
-    // counter agent never exposes a LAN file-sharing API to customer devices.
-    if(sb){
+    var agentHost = agentBase();
+    var fetchedFromAgent = false;
+    if(window.location.protocol !== 'https:'){
+      try {
+        var ctrl = new AbortController();
+        var tId = setTimeout(function(){ ctrl.abort(); }, 1500);
+        var res = await fetch('http://' + agentHost + '/api/pc-shares', { signal: ctrl.signal });
+        clearTimeout(tId);
+        if(res.ok){
+          var data = await res.json();
+          if(data && data.ok){
+            activeSharesData = data.shares || [];
+            fetchedFromAgent = true;
+          }
+        }
+      } catch(e){}
+    }
+
+    // Fallback: If local agent is offline or page is HTTPS, load directly from Supabase jobs table
+    if(!fetchedFromAgent && sb){
       try {
         var sbRes = await sb.from('jobs')
           .select('*')
@@ -674,7 +822,6 @@ tailwind.config = {
             var code = parts[1] || '';
             var cloudUrl = parts.slice(2).join('#') || '';
             return {
-              id: j.id,
               code: code,
               name: j.file_name,
               size: 0,
@@ -714,18 +861,6 @@ tailwind.config = {
     }
   }
 
-  async function refreshPcShareUrl(item){
-    if(!item || !item.path || !sb) throw new Error('Share file unavailable.');
-    var signed = await sb.storage.from(B).createSignedUrl(item.path, 600, { download: item.name });
-    if(!signed || signed.error || !signed.data || !signed.data.signedUrl) throw (signed && signed.error) || new Error('Secure download link unavailable.');
-    item.cloud_url = signed.data.signedUrl;
-    if(item.id){
-      var saved = await sb.from('jobs').update({ note: 'PC_SHARE#' + item.code + '#' + item.cloud_url }).eq('id', item.id);
-      if(saved && saved.error) throw saved.error;
-    }
-    return item.cloud_url;
-  }
-
   function renderPcShareModalList(){
     if(!pcShareModalList) return;
     if(!activeSharesData || activeSharesData.length === 0){
@@ -742,34 +877,42 @@ tailwind.config = {
       var icon = getFileIcon(item.name);
       var sz = formatBytes(item.size);
       var dls = item.downloads || 0;
-      var modeBadge = '<span class="bg-blue-950/80 text-blue-300 border border-blue-800/80 px-1.5 py-0.2 rounded text-[9px] font-bold">☁️ Secure cloud link</span>';
+      var isLocalOnly = !item.cloud_url || item.storage === 'local';
+      var modeBadge = isLocalOnly
+        ? '<span class="bg-emerald-950/80 text-emerald-300 border border-emerald-800/80 px-1.5 py-0.2 rounded text-[9px] font-bold">⚡ Local (0 KB Cloud)</span>'
+        : '<span class="bg-blue-950/80 text-blue-300 border border-blue-800/80 px-1.5 py-0.2 rounded text-[9px] font-bold">☁️ Cloud</span>';
+      var pBase = publicBaseUrl.replace(/\/+$/, '');
+      var shareLink = isLocalOnly
+        ? (item.local_url || ('http://' + lanIp + ':' + lanPort + '/api/pc-share-download/' + item.code))
+        : (pBase + '/index.html?receive=' + item.code + '&name=' + encodeURIComponent(item.name) + '&size=' + item.size + (item.cloud_url ? '&url=' + encodeURIComponent(item.cloud_url) : ''));
+
       html += '<div class="p-3 bg-slate-950/70 border border-slate-800 rounded-xl flex items-center justify-between gap-3 hover:border-slate-700 transition">' +
         '<div class="flex items-center gap-2.5 min-w-0 flex-1">' +
           '<span class="text-2xl flex-shrink-0">' + icon + '</span>' +
           '<div class="min-w-0">' +
             '<div class="flex items-center gap-2">' +
-              '<span class="font-mono text-xs font-black text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-1.5 py-0.5 rounded">#' + esc(item.code) + '</span>' +
-              '<span class="text-xs font-bold text-slate-200 truncate" title="' + esc(item.name) + '">' + esc(item.name) + '</span>' +
+              '<span class="font-mono text-xs font-black text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-1.5 py-0.5 rounded">#' + item.code + '</span>' +
+              '<span class="text-xs font-bold text-slate-200 truncate" title="' + item.name + '">' + item.name + '</span>' +
             '</div>' +
             '<div class="flex flex-wrap items-center gap-2 text-[10px] text-slate-400 mt-0.5">' +
               modeBadge +
               '<span>•</span>' +
               '<span>' + sz + '</span>' +
               '<span>•</span>' +
-              '<span>' + esc(item.created_at || 'Recently') + '</span>' +
+              '<span>' + (item.created_at || 'Recently') + '</span>' +
               '<span>•</span>' +
               '<span class="' + (dls > 0 ? 'text-emerald-400 font-bold' : 'text-slate-500') + '">📥 ' + dls + (dls === 1 ? ' download' : ' downloads') + '</span>' +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div class="flex items-center gap-1.5 flex-shrink-0">' +
-          '<button type="button" class="btn-pc-copy p-1.5 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-lg transition" data-code="' + esc(item.code) + '" title="Copy Link">' +
+          '<button type="button" class="btn-pc-copy p-1.5 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-lg transition" data-link="' + encodeURIComponent(shareLink) + '" title="Copy Link">' +
             '📋' +
           '</button>' +
-          '<button type="button" class="btn-pc-show-qr p-1.5 bg-emerald-900/40 hover:bg-emerald-800/60 border border-emerald-700/60 text-emerald-300 text-xs font-bold rounded-lg transition" data-code="' + esc(item.code) + '" title="QR Dekhein">' +
+          '<button type="button" class="btn-pc-show-qr p-1.5 bg-emerald-900/40 hover:bg-emerald-800/60 border border-emerald-700/60 text-emerald-300 text-xs font-bold rounded-lg transition" data-code="' + item.code + '" title="QR Dekhein">' +
             '🔍 QR' +
           '</button>' +
-          '<button type="button" class="btn-pc-delete p-1.5 bg-rose-950/50 hover:bg-rose-900/80 border border-rose-800/60 text-rose-300 text-xs font-bold rounded-lg transition" data-code="' + esc(item.code) + '" data-name="' + encodeURIComponent(item.name) + '" title="File Delete Karein">' +
+          '<button type="button" class="btn-pc-delete p-1.5 bg-rose-950/50 hover:bg-rose-900/80 border border-rose-800/60 text-rose-300 text-xs font-bold rounded-lg transition" data-code="' + item.code + '" data-name="' + encodeURIComponent(item.name) + '" title="File Delete Karein">' +
             '🗑️' +
           '</button>' +
         '</div>' +
@@ -779,14 +922,11 @@ tailwind.config = {
     pcShareModalList.innerHTML = html;
 
     pcShareModalList.querySelectorAll('.btn-pc-copy').forEach(function(btn){
-      btn.onclick = async function(){
-        try {
-          var item = activeSharesData.find(function(s){ return s.code === btn.getAttribute('data-code'); });
-          var url = await refreshPcShareUrl(item);
-          var link = publicBaseUrl.replace(/\/+$/, '') + '/index.html?receive=' + encodeURIComponent(item.code) + '&name=' + encodeURIComponent(item.name) + '&size=' + item.size + '&url=' + encodeURIComponent(url);
-          await navigator.clipboard.writeText(link);
+      btn.onclick = function(){
+        var link = decodeURIComponent(this.getAttribute('data-link'));
+        navigator.clipboard.writeText(link).then(function(){
           alert('Download Link copy ho gaya!');
-        } catch(e){ alert('Secure link refresh nahi ho saka: ' + (e.message || e)); }
+        }).catch(function(){});
       };
     });
 
@@ -807,31 +947,48 @@ tailwind.config = {
     });
   }
 
-  var pcShareMode = 'cloud';
+  var pcShareMode = localStorage.getItem('cyberprint_pc_share_mode') || 'local';
   var pcShareQrType = 'direct'; // 'direct' or 'web'
 
   function updatePcShareModeUI(){
+    var isLocal = pcShareMode === 'local';
     var localBtn = $('pcShareLocalModeBtn');
     var cloudBtn = $('pcShareCloudModeBtn');
     var badge = $('pcShareModeBadge');
     var desc = $('pcShareModeDesc');
 
     if(localBtn && cloudBtn){
-      cloudBtn.className = 'py-1.5 px-2 rounded-lg bg-blue-600 text-white font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1';
-      localBtn.className = 'py-1.5 px-2 rounded-lg bg-slate-850 text-slate-500 font-semibold text-[11px] transition flex items-center justify-center gap-1';
+      if(isLocal){
+        localBtn.className = 'py-1.5 px-2 rounded-lg bg-emerald-600 text-white font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1';
+        cloudBtn.className = 'py-1.5 px-2 rounded-lg bg-slate-850 hover:bg-slate-800 text-slate-300 font-semibold text-[11px] transition flex items-center justify-center gap-1';
+      } else {
+        cloudBtn.className = 'py-1.5 px-2 rounded-lg bg-blue-600 text-white font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1';
+        localBtn.className = 'py-1.5 px-2 rounded-lg bg-slate-850 hover:bg-slate-800 text-slate-300 font-semibold text-[11px] transition flex items-center justify-center gap-1';
+      }
     }
     if(badge){
-      badge.textContent = '☁️ Secure cloud link';
-      badge.className = 'text-[9px] font-bold text-blue-400 bg-blue-950/80 border border-blue-800/80 px-1.5 py-0.2 rounded';
+      if(isLocal){
+        badge.textContent = '⚡ Zero Cloud Storage';
+        badge.className = 'text-[9px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800/80 px-1.5 py-0.2 rounded';
+      } else {
+        badge.textContent = '☁️ Supabase Cloud';
+        badge.className = 'text-[9px] font-bold text-blue-400 bg-blue-950/80 border border-blue-800/80 px-1.5 py-0.2 rounded';
+      }
     }
     if(desc){
-      desc.innerHTML = '☁️ <b>Secure cloud mode:</b> Short-lived signed link se file phone par download hogi. Local Wi-Fi sharing disabled hai.';
+      if(isLocal){
+        desc.innerHTML = '⚡ <b>Local Mode:</b> File PC disk par rahegi, direct Wi-Fi se phone mein transfer hogi. Cloud quota <b>0 KB</b> kharch hoga.';
+      } else {
+        desc.innerHTML = '☁️ <b>Cloud Mode:</b> File Supabase Cloud Storage mein upload hogi, grahak 4G/5G mobile data se bhi download kar sakta hai.';
+      }
     }
   }
 
   if($('pcShareLocalModeBtn')){
     $('pcShareLocalModeBtn').onclick = function(){
-      alert('Local Wi-Fi sharing is disabled for security. Use the secure cloud link.');
+      pcShareMode = 'local';
+      localStorage.setItem('cyberprint_pc_share_mode', 'local');
+      updatePcShareModeUI();
     };
   }
   if($('pcShareCloudModeBtn')){
@@ -843,18 +1000,18 @@ tailwind.config = {
   }
   updatePcShareModeUI();
 
-  async function showShareInResultCard(code){
+  function showShareInResultCard(code){
     var item = activeSharesData.find(function(s){ return s.code === code; });
     if(!item) return;
-    try { await refreshPcShareUrl(item); } catch(e){ item.cloud_url = ''; }
-    if(!item.cloud_url){
-      alert('This share link has expired or is unavailable. Upload the file again.');
-      return;
-    }
     activeShareCode = code;
 
+    var isLocalOnly = !item.cloud_url || item.storage === 'local';
     var pBase = publicBaseUrl.replace(/\/+$/, '');
-    var cloudWebUrl = pBase + '/index.html?receive=' + encodeURIComponent(item.code) + '&name=' + encodeURIComponent(item.name) + '&size=' + item.size + '&url=' + encodeURIComponent(item.cloud_url);
+    var localDirectUrl = item.local_url || ('http://' + lanIp + ':' + lanPort + '/api/pc-share-download/' + item.code);
+    var localWebUrl = 'http://' + lanIp + ':' + lanPort + '/index.html?receive=' + item.code;
+    var cloudWebUrl = pBase + '/index.html?receive=' + item.code + '&name=' + encodeURIComponent(item.name) + '&size=' + item.size;
+    if(item.cloud_url) cloudWebUrl += '&url=' + encodeURIComponent(item.cloud_url);
+    if(item.local_url) cloudWebUrl += '&local=' + encodeURIComponent(item.local_url);
 
     if(pcShareBox) pcShareBox.style.display = 'none';
     if(pcShareResultCard) pcShareResultCard.style.display = 'block';
@@ -865,18 +1022,24 @@ tailwind.config = {
       pcShareActiveDownloads.textContent = '📥 ' + dls + (dls === 1 ? ' Download' : ' Downloads');
     }
 
-    if($('pcShareCloudTag')) $('pcShareCloudTag').style.display = 'inline-block';
+    if($('pcShareCloudTag')) $('pcShareCloudTag').style.display = item.cloud_url ? 'inline-block' : 'none';
     if($('pcShareLanTag')){
-      $('pcShareLanTag').style.display = 'none';
+      $('pcShareLanTag').style.display = 'inline-block';
+      $('pcShareLanTag').textContent = isLocalOnly ? '⚡ Local Wi-Fi (0 KB Cloud Storage)' : '⚡ Wi-Fi डायरेक्ट चलेगा';
     }
 
     function renderActiveQR(){
-      var textToEncode = pcShareQrType === 'direct' ? item.cloud_url : cloudWebUrl;
-      if(pcShareQrType === 'direct'){
+      var textToEncode = '';
+      // local share ka direct URL plain http hai; https portal se browser usse block karta hai.
+      // Isliye local share ke liye hamesha agent ka apna page (same origin) bhejo.
+      var effectiveType = isLocalOnly ? 'web' : pcShareQrType;
+      if(effectiveType === 'direct'){
+        textToEncode = item.cloud_url || localDirectUrl;
         if($('pcShareQrTypeDirectBtn')) $('pcShareQrTypeDirectBtn').className = 'text-[10px] font-bold py-1 px-2.5 rounded-lg bg-emerald-600 text-white shadow-xs transition';
         if($('pcShareQrTypeWebBtn')) $('pcShareQrTypeWebBtn').className = 'text-[10px] font-semibold py-1 px-2.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition';
-        if($('pcShareQrHint')) $('pcShareQrHint').textContent = 'Secure direct download link (expires shortly)';
+        if($('pcShareQrHint')) $('pcShareQrHint').textContent = isLocalOnly ? '⚡ Camera scan karte hi direct phone me download hogi' : '⚡ Direct download link (No Portal needed)';
       } else {
+        textToEncode = isLocalOnly ? localWebUrl : cloudWebUrl;
         if($('pcShareQrTypeWebBtn')) $('pcShareQrTypeWebBtn').className = 'text-[10px] font-bold py-1 px-2.5 rounded-lg bg-emerald-600 text-white shadow-xs transition';
         if($('pcShareQrTypeDirectBtn')) $('pcShareQrTypeDirectBtn').className = 'text-[10px] font-semibold py-1 px-2.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition';
         if($('pcShareQrHint')) $('pcShareQrHint').textContent = '📱 Phone par CyberPrint portal khulega (Code pre-filled)';
@@ -910,12 +1073,23 @@ tailwind.config = {
     if(!confirm('Kya aap #' + code + ' (' + (name || 'file') + ') ko delete karna chahte hain?\nYe list aur cloud dono se hat jayegi.')){
       return;
     }
+    var agentHost = agentBase();
     try {
+      if(window.location.protocol !== 'https:'){
+        try {
+          var ctrl = new AbortController();
+          var tId = setTimeout(function(){ ctrl.abort(); }, 1500);
+          await fetch('http://' + agentHost + '/api/pc-share-delete?code=' + encodeURIComponent(code), {
+            method: 'POST',
+            signal: ctrl.signal
+          });
+          clearTimeout(tId);
+        } catch(e){}
+      }
       if(sb){
-        var item = activeSharesData.find(function(s){ return s.code === code; });
-        if(item && item.path) await sb.storage.from(B).remove([item.path]);
-        var update = await sb.from('jobs').update({ file_deleted: true, status: 'cancelled' }).ilike('note', 'PC_SHARE#' + code + '%');
-        if(update && update.error) throw update.error;
+        try {
+          await sb.from('jobs').update({ file_deleted: true, status: 'cancelled' }).ilike('note', 'PC_SHARE#' + code + '%');
+        } catch(e){}
       }
       if(activeShareCode === code){
         activeShareCode = '';
@@ -932,12 +1106,15 @@ tailwind.config = {
     if(!confirm('Kya aap sach me SABHI uploaded PC files ko delete karna chahte hain?\nSabhi files permanently delete ho jayengi.')){
       return;
     }
+    var agentHost = agentBase();
     try {
+      var res = await fetch('http://' + agentHost + '/api/pc-shares-delete-all', {
+        method: 'POST'
+      });
       if(sb){
-        var paths = activeSharesData.map(function(s){ return s.path; }).filter(Boolean);
-        if(paths.length) await sb.storage.from(B).remove(paths);
-        var update = await sb.from('jobs').update({ file_deleted: true, status: 'cancelled' }).eq('customer_name', 'PC_TO_MOBILE');
-        if(update && update.error) throw update.error;
+        try {
+          await sb.from('jobs').update({ file_deleted: true, status: 'cancelled' }).eq('customer_name', 'PC_TO_MOBILE');
+        } catch(e){}
       }
       activeShareCode = '';
       if(pcShareResultCard) pcShareResultCard.style.display = 'none';
@@ -1008,17 +1185,25 @@ tailwind.config = {
 
   async function handlePcShareFile(f){
     if(!f) return;
-    if(f.size > 50 * 1024 * 1024){
-      alert('फाइल बहुत बड़ी है (अधिकतम 50MB)');
+    if(f.size > 200 * 1024 * 1024){
+      alert('फाइल बहुत बड़ी है (अधिकतम 200MB)');
       return;
     }
-    if(!/^(application\/pdf|image\/(jpeg|png))$/.test(f.type || '')){
-      alert('Sirf PDF, JPG aur PNG files share ki ja sakti hain.');
-      return;
-    }
-    if(!sb || !sb.storage) {
-      alert('Secure cloud connection unavailable. Please sign in again and retry.');
-      return;
+
+    var isLocalMode = pcShareMode === 'local';
+    var isHttps = window.location.protocol === 'https:';
+
+    // If operator chose Local Wi-Fi mode while viewing dashboard on HTTPS (e.g. GitHub pages)
+    if(isLocalMode && isHttps){
+      var goLocal = confirm('⚠️ Local Wi-Fi Sharing (Without Cloud) ke liye browser security ki wajah se Admin Dashboard ko Local PC par kholna zaroori hai:\n\n👉 http://localhost:8085/admin.html\n\nKya aap abhi http://localhost:8085/admin.html kholna chahte hain?\n\n(OK = Local Dashboard Kholein, Cancel = Cloud Mode se bhejein)');
+      if(goLocal){
+        window.open('http://localhost:8085/admin.html', '_blank');
+        return;
+      } else {
+        pcShareMode = 'cloud';
+        updatePcShareModeUI();
+        isLocalMode = false;
+      }
     }
 
     var shareBox = $('pcShareBox');
@@ -1032,40 +1217,128 @@ tailwind.config = {
     if(progTxt) progTxt.textContent = 'फाइल तैयार हो रही है...';
 
     try {
-      var shareCode = genUUID().replace(/-/g, '');
+      var shareCode = Math.floor(100000 + Math.random() * 900000).toString();
       var id = genUUID();
       var safeName = f.name.replace(/[^\w.\-]+/g, '_');
-      var path = 'pc_shares/' + id + '/' + safeName;
-      if(progTxt) progTxt.textContent = 'Secure cloud me upload ho raha hai...';
-      var up = await sb.storage.from(B).upload(path, f, { contentType: f.type, upsert: false });
-      if(up && up.error) throw up.error;
+      var path = 'pc_shares/' + shareCode + '/' + safeName;
+      var cloudUrl = '';
+      var localUrl = '';
 
-      var signRes = await sb.storage.from(B).createSignedUrl(path, 600, { download: f.name });
-      var cloudUrl = signRes && signRes.data && signRes.data.signedUrl;
-      if(!cloudUrl) throw new Error('Secure download link generate nahi ho saka.');
+      if(isLocalMode){
+        // ================= 100% LOCAL WI-FI (ZERO CLOUD STORAGE) =================
+        if(progTxt) progTxt.textContent = '⚡ Local PC disk par save ho raha hai (Zero Cloud)...';
+        var agentHost = agentBase();
+        var fd = new FormData();
+        fd.append('file', f, f.name);
+        var ctrl = new AbortController();
+        var tId = setTimeout(function(){ ctrl.abort(); }, 45000);
+        var upRes = await fetch('http://' + agentHost + '/api/pc-share-upload?local_only=1&code=' + shareCode, {
+          method: 'POST',
+          body: fd,
+          signal: ctrl.signal
+        });
+        clearTimeout(tId);
+        if(!upRes.ok) throw new Error('Local agent upload error: ' + upRes.status);
+        var upData = await upRes.json();
+        localUrl = upData.local_url || ('http://' + lanIp + ':' + lanPort + '/api/pc-share-download/' + shareCode);
+        cloudUrl = '';
 
-      var inserted = await sb.from('jobs').insert({
-        id: id,
-        file_name: f.name,
-        file_path: path,
-        file_type: f.type,
-        page_count: 1,
-        copies: 1,
-        color_mode: 'bw',
-        status: 'pending',
-        customer_name: 'PC_TO_MOBILE',
-        note: 'PC_SHARE#' + shareCode + '#' + cloudUrl
-      });
-      if(inserted && inserted.error){
-        await sb.storage.from(B).remove([path]);
-        throw inserted.error;
+        // Register lightweight DB record in Supabase (NO storage upload - 0 bytes in bucket)
+        if(sb){
+          try {
+            await sb.from('jobs').insert({
+              id: id,
+              file_name: f.name,
+              file_path: 'local://' + shareCode + '_' + safeName,
+              file_type: f.type || 'application/octet-stream',
+              page_count: 1,
+              copies: 1,
+              color_mode: 'bw',
+              status: 'pending',
+              customer_name: 'PC_TO_MOBILE',
+              note: 'PC_SHARE#' + shareCode + '#local://' + localUrl
+            });
+          } catch(sbErr){}
+        }
+      } else {
+        // ================= CLOUD MODE (SUPABASE STORAGE) =================
+        if(sb && sb.storage){
+          if(progTxt) progTxt.textContent = 'Cloud me upload ho raha hai...';
+          var up = await sb.storage.from(B).upload(path, f, {
+            contentType: f.type || 'application/octet-stream',
+            upsert: false
+          });
+          if(up && up.error){
+            console.warn('Direct Supabase storage upload warning:', up.error);
+          } else {
+            try {
+              var signRes = await sb.storage.from(B).createSignedUrl(path, 86400 * 7, { download: f.name });
+              if(signRes && signRes.data && signRes.data.signedUrl){
+                cloudUrl = signRes.data.signedUrl;
+              }
+            } catch(signErr){}
+            if(!cloudUrl){
+              try {
+                var pubData = sb.storage.from(B).getPublicUrl(path, { download: f.name });
+                if(pubData && pubData.data && pubData.data.publicUrl){
+                  cloudUrl = pubData.data.publicUrl;
+                }
+              } catch(pubErr){}
+            }
+            if(cloudUrl && !cloudUrl.includes('download=')){
+              cloudUrl += (cloudUrl.includes('?') ? '&' : '?') + 'download=' + encodeURIComponent(f.name);
+            }
+          }
+        }
+
+        // Also sync local copy if on HTTP
+        if(!isHttps){
+          try {
+            var agentHost = agentBase();
+            var fd = new FormData();
+            fd.append('file', f, f.name);
+            var ctrl = new AbortController();
+            var tId = setTimeout(function(){ ctrl.abort(); }, 4000);
+            var upRes = await fetch('http://' + agentHost + '/api/pc-share-upload?code=' + shareCode, {
+              method: 'POST',
+              body: fd,
+              signal: ctrl.signal
+            });
+            clearTimeout(tId);
+            if(upRes.ok){
+              var upData = await upRes.json();
+              localUrl = upData.local_url || upData.url || '';
+            }
+          } catch(agentErr){}
+        }
+
+        if(sb && (cloudUrl || path)){
+          try {
+            await sb.from('jobs').insert({
+              id: id,
+              file_name: f.name,
+              file_path: path,
+              file_type: f.type || 'application/octet-stream',
+              page_count: 1,
+              copies: 1,
+              color_mode: 'bw',
+              status: 'pending',
+              customer_name: 'PC_TO_MOBILE',
+              note: 'PC_SHARE#' + shareCode + '#' + (cloudUrl || '')
+            });
+          } catch(sbErr){}
+        }
+      }
+
+      if(!cloudUrl && !localUrl){
+        throw new Error('फाइल अपलोड नहीं हो सकी। कृपया लोकल एजेंट या Supabase सेटिंग्स चेक करें।');
       }
 
       activeShareCode = shareCode;
       await loadPcSharesStats();
 
       if(prog) prog.style.display = 'none';
-      await showShareInResultCard(shareCode);
+      showShareInResultCard(shareCode);
 
     } catch(err){
       if(prog) prog.style.display = 'none';
@@ -1084,7 +1357,7 @@ tailwind.config = {
   }
 
   $('printStandeeBtn').onclick = function(){
-    var shop = esc(C.SHOP_NAME || 'CyberPrint');
+    var shop = C.SHOP_NAME || 'CyberPrint Pay';
     var qrImg = $('printToolQR').querySelector('img') || $('printToolQR').querySelector('canvas');
     var qrSrc = qrImg ? (qrImg.src || qrImg.toDataURL()) : '';
 
@@ -1104,15 +1377,15 @@ tailwind.config = {
       '</style></head><body>' +
       '<div class="box">' +
         '<h1>🖨️ ' + shop + '</h1>' +
-        '<p class="sub">Self-Service Mobile Print Counter</p>' +
+        '<p class="sub">Self-Service Mobile Print &amp; Pay Counter</p>' +
         '<div class="qr"><img src="' + qrSrc + '" /></div>' +
         '<div class="steps">' +
           '<b>Kaise Print Karein?</b><br/>' +
           '1. Apne phone camera / Google Lens se QR scan karein.<br/>' +
           '2. Document upload karke B&W ya Color chunein.<br/>' +
-          '3. Counter operator se print collect karein.' +
+          '3. Counter se print le kar payment karein.' +
         '</div>' +
-        '<div class="price">Current price counter par confirm karein.</div>' +
+        '<div class="price">B&W: \u20b9' + (C.PRICE_BW || 5) + '/page &nbsp;|&nbsp; Color: \u20b9' + (C.PRICE_COLOR || 10) + '/page</div>' +
       '</div>' +
       '<button onclick="window.print()" style="margin-top:20px;padding:12px 28px;background:#2563eb;color:#fff;border:0;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer">🖨️ Print Standee Page</button>' +
       '</body></html>'
@@ -1200,6 +1473,16 @@ tailwind.config = {
       $('agenttxt').textContent = online
         ? ('Online' + (agent.printer ? ' \u00b7 ' + agent.printer : ''))
         : 'Offline';
+
+      if(agent && agent.note){
+        var m = agent.note.match(/http:\/\/([0-9.]+):([0-9]+)/);
+        if(m && m[1] && m[1] !== lanIp){
+          lanIp = m[1];
+          lanPort = parseInt(m[2], 10) || 8085;
+          if($('lanIpInput')) $('lanIpInput').value = lanIp;
+          updateQRs();
+        }
+      }
 
       // Play chime on new pending arrivals
       var currentPending = jobs.filter(function(j){ return j.status === 'pending'; });
@@ -1463,7 +1746,9 @@ tailwind.config = {
   }
 
   async function signedUrl(j, download){
-    if(!j.file_path || j.file_path.startsWith('local://')) throw new Error('This file is not available in secure cloud storage.');
+    if(j.file_path && j.file_path.startsWith('local://')){
+      return 'http://' + lanIp + ':' + lanPort + '/api/open-downloads';
+    }
     var opts = download ? { download: j.file_name } : undefined;
     var res = await sb.storage.from(B).createSignedUrl(j.file_path, 300, opts);
     if(res.error) throw res.error;
@@ -1554,7 +1839,7 @@ tailwind.config = {
     
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 36px system-ui, sans-serif';
-    ctx.fillText('CYBERPRINT — HARDWARE TEST PAGE', 70, 110);
+    ctx.fillText('CYBERPRINT PAY — HARDWARE TEST PAGE', 70, 110);
     
     ctx.fillStyle = '#64748b';
     ctx.font = '18px system-ui, sans-serif';
@@ -1628,7 +1913,7 @@ tailwind.config = {
     ctx.font = '16px monospace';
     ctx.fillStyle = '#334155';
     var lines = [
-      'Engine       : CyberPrint Native Windows GDI (pypdfium2 + Pillow + win32print)',
+      'Engine       : CyberPrint Pay Native Windows GDI (pypdfium2 + Pillow + win32print)',
       'Subsystem    : Direct Win32 Spooler (Zero Hangs, Pigment Fast-Black)',
       'Job Type     : Synthetic Diagnostic Pattern (PNG format direct raster)',
       'Color Mode   : Full Color (Dye Inks CMY Active)',
@@ -1651,9 +1936,23 @@ tailwind.config = {
     try {
       var blob = await createTestJobBlob();
       var id = genUUID();
-      var filePath = id + '/test-hardware-diagnostic.png';
-      var upRes = await sb.storage.from(B).upload(filePath, blob, { contentType: 'image/png' });
-      if(upRes.error) throw upRes.error;
+      var filePath = '';
+
+      if(storageMode === 'local'){
+        var fd = new FormData();
+        fd.append('file', blob, 'test-hardware-diagnostic.png');
+        var resLocal = await fetch('http://' + lanIp + ':' + lanPort + '/local-print-upload?id=' + id, {
+          method: 'POST',
+          body: fd
+        });
+        if(!resLocal.ok) throw new Error('Local upload failed (HTTP ' + resLocal.status + ')');
+        var jsonLocal = await resLocal.json();
+        filePath = jsonLocal.file_path;
+      } else {
+        filePath = id + '.png';
+        var upRes = await sb.storage.from(B).upload(filePath, blob, { contentType: 'image/png' });
+        if(upRes.error) throw upRes.error;
+      }
 
       var row = {
         id: id,
@@ -1671,7 +1970,7 @@ tailwind.config = {
       var inRes = await sb.from('jobs').insert(row);
       if(inRes.error) throw inRes.error;
 
-      alert('Diagnostic test job (Supabase Cloud) queue mein jud gaya hai!\n\nAgent notification card mein Y dabayein.');
+      alert('Diagnostic test job (' + (storageMode === 'local' ? 'Local PC Disk' : 'Supabase Cloud') + ') queue mein jud gaya hai!\n\nAgent notification card mein Y dabayein.');
       await load();
     } catch(err) {
       alert('Test job bhejne mein dikkat hui: ' + (err.message || err));

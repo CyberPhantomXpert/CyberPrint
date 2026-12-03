@@ -1,5 +1,5 @@
 """
-CyberPrint - Print Agent (Windows Python Native)
+CyberPrint Pay - Print Agent (Windows Python Native)
 Direct native Windows GDI printing for both PDFs and images (No SumatraPDF required).
 Supports: PDF, JPG, PNG, BMP with page range, copies, color/bw, and orientation.
 Background mode with Windows Action Center Toast and interactive floating notification cards.
@@ -9,7 +9,6 @@ import os
 import sys
 import time
 import json
-import html
 import re
 import socket
 import atexit
@@ -21,7 +20,7 @@ import http.server
 import urllib.request
 import urllib.error
 import urllib.parse
-import secrets
+import random
 import base64
 import tkinter as tk
 import ctypes
@@ -76,12 +75,6 @@ atexit.register(_cleanup_pid)
 
 def now_str():
     return datetime.datetime.now().strftime("%H:%M:%S")
-
-
-def utc_timestamp(value=None):
-    """Return an RFC 3339 UTC timestamp safe for JSON and URL query strings."""
-    value = value or datetime.datetime.now(datetime.timezone.utc)
-    return value.isoformat().replace("+00:00", "Z")
 
 
 def log(msg):
@@ -180,7 +173,7 @@ def get_pc_shares_meta():
                     code = parts[0].upper()
                     raw_name = parts[1]
                 else:
-                    code = secrets.token_urlsafe(18)
+                    code = str(random.randint(100000, 999999))
                     raw_name = p.name
                     safe_name = re.sub(r'[^\w.\-]+', '_', raw_name)
                     new_path = PC_SHARES_DIR / f"{code}_{safe_name}"
@@ -315,9 +308,10 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
         pass  # Quiet HTTP handler logs
 
     def send_cors_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "http://127.0.0.1:8085")
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -629,7 +623,7 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                 code = qs.get("code", [""])[0].strip().upper()
                 local_only = qs.get("local_only", ["0"])[0] in ("1", "true", "True") or qs.get("no_cloud", ["0"])[0] in ("1", "true", "True")
             if not code:
-                code = secrets.token_urlsafe(18)
+                code = str(random.randint(100000, 999999))
 
             f = files[0]
             raw_name = f["filename"]
@@ -667,7 +661,7 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                         pass
 
                     sign_url = f"{self.agent_ref.sb_url}/storage/v1/object/sign/jobs/{storage_path}"
-                    sign_payload = json.dumps({"expiresIn": 600}).encode("utf-8")
+                    sign_payload = json.dumps({"expiresIn": 86400 * 7}).encode("utf-8")
                     sign_req = urllib.request.Request(
                         sign_url,
                         data=sign_payload,
@@ -745,276 +739,6 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
         return self.do_POST()
 
 
-LOCAL_SHARE_MAX_BYTES = 2 * 1024 * 1024 * 1024
-LOCAL_SHARE_TTL_SECONDS = 5 * 60
-
-
-class LocalAdminShareHandler(http.server.BaseHTTPRequestHandler):
-    """Narrow LAN file-transfer surface for a counter PC administrator.
-
-    Only a browser on the counter PC may create a session. Phone endpoints
-    know only an unguessable, short-lived token and can transfer one file; they
-    cannot inspect jobs, invoke commands, or access the operator dashboard.
-    """
-    agent_ref = None
-    server_version = "CyberPrintLocalShare/1.0"
-
-    def log_message(self, format, *args):
-        pass
-
-    def _is_loopback(self):
-        return self.client_address[0] in ("127.0.0.1", "::1")
-
-    def _send_html(self, content, status=200):
-        body = content.encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "no-referrer")
-        self.end_headers()
-        self.wfile.write(body)
-
-    def _send_error_page(self, status, message):
-        self._send_html(
-            "<!doctype html><meta charset='utf-8'><title>CyberPrint Local Share</title>"
-            "<style>body{font-family:system-ui;margin:2rem;max-width:38rem;color:#172033}"
-            ".box{padding:1.25rem;border:1px solid #d6dce8;border-radius:14px;background:#f8fafc}</style>"
-            f"<div class='box'><h1>Local share unavailable</h1><p>{html.escape(message)}</p></div>",
-            status,
-        )
-
-    def _admin_only(self):
-        if not self._is_loopback():
-            self._send_error_page(403, "This administration page is available only on the counter PC.")
-            return False
-        return True
-
-    def _read_files(self):
-        try:
-            content_length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            raise ValueError("Invalid upload length.")
-        if content_length <= 0 or content_length > LOCAL_SHARE_MAX_BYTES:
-            raise ValueError("Choose files within the 2 GB portal limit.")
-        content_type = self.headers.get("Content-Type", "")
-        if "multipart/form-data" not in content_type:
-            raise ValueError("Use the file upload form.")
-        files = parse_multipart(self.rfile.read(content_length), content_type)
-        files = [f for f in files if f.get("filename")]
-        if not files:
-            raise ValueError("Choose at least one file.")
-        if sum(len(f["data"]) for f in files) > LOCAL_SHARE_MAX_BYTES:
-            raise ValueError("Choose files within the 2 GB portal limit.")
-        return files
-
-    def _safe_token(self, value):
-        return value if re.fullmatch(r"[A-Za-z0-9_-]{20,80}", value or "") else ""
-
-    def _admin_page(self):
-        return """<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CyberPrint Local Admin Share</title>
-<style>
-body{font-family:system-ui,-apple-system,sans-serif;background:#f4f7fb;color:#14213d;margin:0;padding:24px}
-main{max-width:760px;margin:auto}.hero,.card{background:#fff;border:1px solid #dce4f0;border-radius:18px;padding:22px;margin-bottom:16px;box-shadow:0 8px 24px #1831530d}
-h1{margin:0 0 7px;color:#0f5cc0}h2{font-size:18px;margin-top:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-input,button{font:inherit}input[type=file]{width:100%;margin:10px 0}button{border:0;border-radius:10px;background:#1267d6;color:#fff;font-weight:700;padding:11px 15px;cursor:pointer}
-.note{font-size:14px;line-height:1.5;color:#40516d}.shield{color:#087443;font-weight:700}
-</style></head><body><main>
-<section class="hero"><h1>🔁 Local LAN File Share</h1><p class="note">Same Wi-Fi par permanent share portal. Multiple files select karein; portal link repeat use kiya ja sakta hai.</p></section>
-<div class="grid"><section class="card"><h2>💻 → 📱 PC to Phone</h2><p class="note">Ek saath multiple PC files shared folder mein add karein.</p>
-<form action="/admin-share/send" method="post" enctype="multipart/form-data"><input name="file" type="file" multiple required><button type="submit">Files Share Karein + QR Banayein</button></form></section>
-<section class="card"><h2>📱 → 💻 Phone to PC</h2><p class="note">Permanent upload portal ka QR banayein. Phone se multiple files upload ho sakti hain.</p>
-<form action="/admin-share/receive" method="post"><button type="submit">Permanent Upload QR Kholein</button></form></section></div>
-<section class="card"><p class="shield">Shared files: <b>agent/downloads/lan_shared_files</b> &nbsp;•&nbsp; Received files: <b>agent/downloads/mobile_from_phone</b></p></section>
-</main></body></html>"""
-
-    def _share_ready_page(self, token, mode, file_name=""):
-        url = f"http://{self.agent_ref.lan_ip}:{self.agent_ref.http_port}/share/{token}"
-        action = "Download" if mode == "send" else "Upload"
-        detail = html.escape(file_name) if file_name else "Phone se ek file choose karein"
-        return f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CyberPrint Local Share Ready</title><style>body{{font-family:system-ui;text-align:center;background:#f4f7fb;color:#14213d;padding:24px}}main{{max-width:460px;margin:auto;background:#fff;border:1px solid #dce4f0;border-radius:18px;padding:24px}}#qr{{display:inline-block;background:#fff;padding:12px;margin:12px}}a{{color:#075fc9;word-break:break-all}}.note{{font-size:14px;color:#516179}}</style>
-</head><body><main><h1>✅ {action} QR Ready</h1><p><b>{detail}</b></p><div id="qr"></div><p class="note">Phone camera se scan karein. Link 5 minutes mein expire hoga.</p><a href="{html.escape(url, quote=True)}">{html.escape(url)}</a><p><a href="/admin-share">← Back to local share desk</a></p></main>
-<script src="/admin-share/qrcode.min.js"></script><script>window.addEventListener('load',function(){{if(window.QRCode){{new QRCode(document.getElementById('qr'),{{text:{json.dumps(url)},width:220,height:220,correctLevel:QRCode.CorrectLevel.M}});}}}});</script></body></html>"""
-
-    def _phone_share_page(self, token, share):
-        if share["mode"] == "send":
-            action = f"<a class='button' href='/share/{token}/download'>Download file</a>"
-            heading = "📥 File from counter PC"
-            detail = html.escape(share["name"])
-        else:
-            action = f"<form action='/share/{token}/upload' method='post' enctype='multipart/form-data'><input name='file' type='file' required><button type='submit'>PC par bhejein</button></form>"
-            heading = "📤 Phone se counter PC par bhejein"
-            detail = "Ek file, maximum 50 MB"
-        return f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CyberPrint Local Share</title>
-<style>body{{font-family:system-ui;background:#f4f7fb;color:#14213d;margin:0;padding:24px}}main{{max-width:440px;margin:auto;background:#fff;border:1px solid #dce4f0;border-radius:18px;padding:24px;text-align:center}}input{{width:100%;margin:18px 0}}button,.button{{display:inline-block;border:0;border-radius:10px;background:#1267d6;color:#fff;font-weight:700;padding:12px 16px;text-decoration:none;font:inherit}}.note{{font-size:14px;color:#516179}}</style>
-</head><body><main><h1>{heading}</h1><p>{detail}</p>{action}<p class='note'>Yeh private link 5 minutes ke liye valid hai.</p></main></body></html>"""
-
-    def _lan_url(self):
-        return f"http://{self.agent_ref.lan_ip}:{self.agent_ref.http_port}/lan-share"
-
-    def _lan_page(self):
-        rows = []
-        for item in sorted(self.agent_ref.lan_share_dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
-            if item.is_file():
-                rows.append(f"<li><a href='/lan-share/download/{urllib.parse.quote(item.name)}'>{html.escape(item.name)}</a> <small>({item.stat().st_size / 1024 / 1024:.1f} MB)</small></li>")
-        listing = "<ul>" + "".join(rows) + "</ul>" if rows else "<p>No PC shared files yet.</p>"
-        return f"""<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>CyberPrint LAN Share</title>
-<style>body{{font-family:system-ui;background:#f4f7fb;color:#14213d;padding:20px}}main{{max-width:600px;margin:auto;background:#fff;border:1px solid #dce4f0;border-radius:16px;padding:22px}}input{{width:100%;margin:12px 0}}button{{background:#1267d6;color:#fff;border:0;border-radius:10px;padding:11px 15px;font-weight:700}}li{{margin:9px 0}}small{{color:#64748b}}</style>
-<main><h1>🔁 CyberPrint LAN Share</h1><p>PC shared files download karein ya phone se multiple files PC par bhejein.</p><h2>📥 PC se Phone</h2>{listing}<h2>📤 Phone se PC</h2><form action='/lan-share/upload' method='post' enctype='multipart/form-data'><input name='file' type='file' multiple required><button type='submit'>Files Upload Karein</button></form><p><small>Uploaded files: agent/downloads/mobile_from_phone</small></p></main>"""
-
-    def _lan_ready_page(self, count):
-        url = self._lan_url()
-        return f"""<!doctype html><meta charset='utf-8'><title>LAN Share Ready</title><style>body{{font-family:system-ui;text-align:center;padding:24px}}#qr{{display:inline-block;padding:12px}}</style><h1>✅ {count} file(s) shared on LAN</h1><div id='qr'></div><p><a href='{html.escape(url, quote=True)}'>{html.escape(url)}</a></p><script src='/admin-share/qrcode.min.js'></script><script>window.onload=function(){{new QRCode(document.getElementById('qr'),{{text:{json.dumps(url)},width:220,height:220}})}}</script>"""
-
-    def do_GET(self):
-        parsed = urllib.parse.urlparse(self.path)
-        path = urllib.parse.unquote(parsed.path)
-        if path in ("/", "/lan-share"):
-            self._send_html(self._lan_page())
-            return
-        if path.startswith("/lan-share/download/"):
-            name = Path(path.rsplit("/", 1)[-1]).name
-            source = self.agent_ref.lan_share_dir / name
-            if not name or not source.is_file():
-                self._send_error_page(404, "Shared file not found.")
-                return
-            self.send_response(200)
-            self.send_header("Content-Type", "application/octet-stream")
-            self.send_header("Content-Length", str(source.stat().st_size))
-            self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{urllib.parse.quote(name)}")
-            self.end_headers()
-            with open(source, "rb") as f:
-                shutil.copyfileobj(f, self.wfile)
-            return
-        if path == "/admin-share":
-            if self._admin_only():
-                self._send_html(self._admin_page())
-            return
-        if path == "/admin-share/qrcode.min.js":
-            if not self._admin_only():
-                return
-            script_path = self.agent_ref.web_root / "qrcode.min.js"
-            if not script_path.is_file():
-                self._send_error_page(404, "QR library is not available.")
-                return
-            data = script_path.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/javascript; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.end_headers()
-            self.wfile.write(data)
-            return
-        parts = path.strip("/").split("/")
-        if len(parts) not in (2, 3) or parts[0] != "share":
-            self._send_error_page(404, "Page not found.")
-            return
-        token = self._safe_token(parts[1])
-        share = self.agent_ref.get_local_share(token)
-        if not share:
-            self._send_error_page(410, "This sharing link has expired or was already used.")
-            return
-        if len(parts) == 2:
-            self._send_html(self._phone_share_page(token, share))
-            return
-        if parts[2] != "download" or share["mode"] != "send":
-            self._send_error_page(404, "Transfer endpoint not found.")
-            return
-        share = self.agent_ref.claim_local_share(token, "send")
-        if not share:
-            self._send_error_page(410, "This download link has expired or was already used.")
-            return
-        source = Path(share["path"])
-        if not source.is_file():
-            self.agent_ref.delete_local_share_file(share)
-            self._send_error_page(410, "The shared file is no longer available.")
-            return
-        try:
-            filename = urllib.parse.quote(share["name"], safe="")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/octet-stream")
-            self.send_header("Content-Length", str(source.stat().st_size))
-            self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{filename}")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.end_headers()
-            with open(source, "rb") as f:
-                shutil.copyfileobj(f, self.wfile)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
-        finally:
-            self.agent_ref.delete_local_share_file(share)
-
-    def do_POST(self):
-        path = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
-        if path == "/lan-share/upload":
-            try:
-                uploads = self._read_files()
-                stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-                for index, uploaded in enumerate(uploads, start=1):
-                    raw_name = Path(uploaded["filename"]).name
-                    safe_name = re.sub(r"[^\w.\-]+", "_", raw_name) or f"mobile_file_{index}"
-                    target = self.agent_ref.received_share_dir / f"{stamp}_{index}_{safe_name}"
-                    target.write_bytes(uploaded["data"])
-                self._send_html(f"<!doctype html><meta charset='utf-8'><title>Uploaded</title><style>body{{font-family:system-ui;text-align:center;padding:2rem}}</style><h1>✅ {len(uploads)} file(s) received</h1><p>Files counter PC par save ho gayi hain.</p><p><a href='/lan-share'>Back</a></p>")
-            except ValueError as e:
-                self._send_error_page(400, str(e))
-            except Exception as e:
-                log(f"LAN share upload failed: {e}")
-                self._send_error_page(500, "Could not receive the files.")
-            return
-        if path in ("/admin-share/send", "/admin-share/receive"):
-            if not self._admin_only():
-                return
-            if path == "/admin-share/receive":
-                self._send_html(self._lan_ready_page(0))
-                return
-            try:
-                uploads = self._read_files()
-                stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-                for index, uploaded in enumerate(uploads, start=1):
-                    raw_name = Path(uploaded["filename"]).name
-                    safe_name = re.sub(r"[^\w.\-]+", "_", raw_name) or f"shared_file_{index}"
-                    stored = self.agent_ref.lan_share_dir / f"{stamp}_{index}_{safe_name}"
-                    stored.write_bytes(uploaded["data"])
-                self._send_html(self._lan_ready_page(len(uploads)))
-            except ValueError as e:
-                self._send_error_page(400, str(e))
-            except Exception as e:
-                log(f"local share send create failed: {e}")
-                self._send_error_page(500, "Could not prepare the file share.")
-            return
-
-        parts = path.strip("/").split("/")
-        if len(parts) == 3 and parts[0] == "share" and parts[2] == "upload":
-            token = self._safe_token(parts[1])
-            share = self.agent_ref.claim_local_share(token, "receive")
-            if not share:
-                self._send_error_page(410, "This upload link has expired or was already used.")
-                return
-            try:
-                uploaded = self._read_files()[0]
-                raw_name = Path(uploaded["filename"]).name
-                safe_name = re.sub(r"[^\w.\-]+", "_", raw_name) or "mobile_file"
-                stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-                target = self.agent_ref.received_share_dir / f"{stamp}_{safe_name}"
-                target.write_bytes(uploaded["data"])
-                self._send_html("<!doctype html><meta charset='utf-8'><title>Uploaded</title><style>body{font-family:system-ui;text-align:center;padding:2rem;color:#14213d}</style><h1>✅ File received</h1><p>Counter PC par file save ho gayi hai.</p>")
-            except ValueError as e:
-                self._send_error_page(400, str(e))
-            except Exception as e:
-                log(f"local share receive failed: {e}")
-                self._send_error_page(500, "Could not receive the file.")
-            return
-        self._send_error_page(404, "Transfer endpoint not found.")
-
-
 def send_windows_toast(title, message):
     """Sends a native Windows 10/11 Toast notification asynchronously and securely."""
     try:
@@ -1031,7 +755,7 @@ def send_windows_toast(title, message):
             "$nodes.Item(0).AppendChild($template.CreateTextNode($t)) | Out-Null; "
             "$nodes.Item(1).AppendChild($template.CreateTextNode($m)) | Out-Null; "
             "$toast = [Windows.UI.Notifications.ToastNotification]::new($template); "
-            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('CyberPrint').Show($toast);"
+            "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('CyberPrint Pay').Show($toast);"
         )
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         subprocess.Popen(
@@ -1053,13 +777,8 @@ class PrintAgent:
 
         self.sb_url = cfg["supabase_url"].strip().rstrip("/")
         self.anon_key = cfg["anon_key"].strip().strip('"').strip("'")
-        # Environment variables take precedence so a production password does
-        # not have to live in a file. Existing config.json installations keep
-        # working until the operator switches to the environment variables.
-        self.email = os.environ.get(cfg.get("email_env", "CYBERPRINT_AGENT_EMAIL"), cfg.get("email", "")).strip()
-        self.password = os.environ.get(cfg.get("password_env", "CYBERPRINT_AGENT_PASSWORD"), str(cfg.get("password", "")))
-        if not self.email or not self.password:
-            raise ValueError("Set agent email/password in config.json or CYBERPRINT_AGENT_EMAIL and CYBERPRINT_AGENT_PASSWORD.")
+        self.email = cfg["email"].strip()
+        self.password = str(cfg["password"])
         self.poll_seconds = int(cfg.get("poll_seconds", 3))
         self.printer_name = cfg.get("printer", "").strip()
         self.agent_id = cfg.get("agent_id", "counter-pc").strip()
@@ -1078,15 +797,6 @@ class PrintAgent:
         self.tmp_dir.mkdir(exist_ok=True)
         self.downloads_dir = self.config_path.parent / "downloads"
         self.downloads_dir.mkdir(exist_ok=True)
-        self.local_share_dir = self.config_path.parent / "local_shares"
-        self.local_share_dir.mkdir(exist_ok=True)
-        self.received_share_dir = self.downloads_dir / "mobile_from_phone"
-        self.received_share_dir.mkdir(exist_ok=True)
-        self.lan_share_dir = self.downloads_dir / "lan_shared_files"
-        self.lan_share_dir.mkdir(exist_ok=True)
-        self.web_root = self.config_path.parent.parent
-        self.local_share_sessions = {}
-        self.local_share_lock = threading.Lock()
 
         self.http_port = int(cfg.get("http_port", 8085))
         self.lan_ip = get_lan_ip()
@@ -1098,76 +808,15 @@ class PrintAgent:
         self.active_prompt = None
 
     def start_http_server(self):
-        """Start only the constrained local-admin transfer surface.
-
-        The server listens on the LAN so a phone can use a QR link, but the
-        session-creation pages are loopback-only and every phone operation is
-        constrained to one temporary, high-entropy transfer token.
-        """
         try:
-            handler_class = LocalAdminShareHandler
+            handler_class = DropHttpHandler
             handler_class.agent_ref = self
             self.httpd = http.server.ThreadingHTTPServer(("0.0.0.0", self.http_port), handler_class)
-            self.httpd.daemon_threads = True
-            threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-            log(f"Local admin share ready: http://127.0.0.1:{self.http_port}/admin-share")
+            srv_thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+            srv_thread.start()
+            log(f"Local Drop Server active: http://{self.lan_ip}:{self.http_port}/ (Mobile-to-PC File Drop)")
         except Exception as e:
-            self.httpd = None
-            log(f"Local admin share did not start on port {self.http_port}: {e}")
-
-    def cleanup_local_shares(self):
-        """Remove expired temporary PC-to-phone files and their session IDs."""
-        now = time.time()
-        with self.local_share_lock:
-            expired = [token for token, share in self.local_share_sessions.items()
-                       if share.get("expires_at", 0) <= now]
-            entries = [self.local_share_sessions.pop(token) for token in expired]
-        for share in entries:
-            self.delete_local_share_file(share)
-
-    def delete_local_share_file(self, share):
-        """Delete only a temporary PC-to-phone copy created by this agent."""
-        source = share.get("path") if share else ""
-        if not source:
-            return
-        try:
-            path = Path(source).resolve()
-            if path.parent == self.local_share_dir.resolve() and path.is_file():
-                path.unlink()
-        except Exception:
-            pass
-
-    def create_local_share(self, mode, path=None, name=""):
-        self.cleanup_local_shares()
-        token = secrets.token_urlsafe(24)
-        with self.local_share_lock:
-            self.local_share_sessions[token] = {
-                "mode": mode,
-                "path": str(path) if path else "",
-                "name": str(name)[:255],
-                "expires_at": time.time() + LOCAL_SHARE_TTL_SECONDS,
-            }
-        return token
-
-    def get_local_share(self, token):
-        self.cleanup_local_shares()
-        with self.local_share_lock:
-            share = self.local_share_sessions.get(token)
-            return dict(share) if share else None
-
-    def claim_local_share(self, token, expected_mode):
-        """Atomically consume a one-time phone transfer link."""
-        self.cleanup_local_shares()
-        with self.local_share_lock:
-            share = self.local_share_sessions.get(token)
-            if not share or share.get("mode") != expected_mode:
-                return None
-            return self.local_share_sessions.pop(token)
-
-    def remove_local_share(self, token):
-        with self.local_share_lock:
-            share = self.local_share_sessions.pop(token, None)
-        self.delete_local_share_file(share)
+            log(f"Local Drop Server failed to start on port {self.http_port}: {e}")
 
     def sign_in(self):
         url = f"{self.sb_url}/auth/v1/token?grant_type=password"
@@ -1271,9 +920,9 @@ class PrintAgent:
     def heartbeat(self, note):
         payload = {
             "id": self.agent_id,
-            "last_seen": utc_timestamp(),
+            "last_seen": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "printer": self.printer_name,
-            "note": note
+            "note": f"{note} | http://{self.lan_ip}:{self.http_port}"
         }
         try:
             self.api_request(
@@ -1288,7 +937,7 @@ class PrintAgent:
     def get_pending_jobs(self):
         jobs = self.api_request(
             "GET",
-            "/rest/v1/jobs?status=in.(pending,approved)&customer_name=is.null&select=*&order=created_at.asc"
+            "/rest/v1/jobs?status=in.(pending,approved)&or=(customer_name.is.null,customer_name.neq.PC_TO_MOBILE)&select=*&order=created_at.asc"
         )
         return jobs or []
 
@@ -1310,7 +959,7 @@ class PrintAgent:
         if error:
             patch["print_error"] = str(error)
         else:
-            patch["printed_at"] = utc_timestamp()
+            patch["printed_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
             patch["print_error"] = None
 
         self.api_request("PATCH", f"/rest/v1/jobs?id=eq.{job_id}", body=patch)
@@ -1358,9 +1007,9 @@ class PrintAgent:
         total_price_str = f"{int(total_price) if total_price.is_integer() else total_price}"
 
         if is_batch:
-            root.title(f"CyberPrint - Batch #{code} ({len(jobs_list)} Files)")
+            root.title(f"CyberPrint Pay - Batch #{code} ({len(jobs_list)} Files)")
         else:
-            root.title(f"CyberPrint - Job #{code}")
+            root.title(f"CyberPrint Pay - Job #{code}")
         root.attributes("-topmost", True)
         root.resizable(False, False)
 
@@ -1418,7 +1067,7 @@ class PrintAgent:
         hdr.pack(fill="x")
         hdr.pack_propagate(False)
 
-        header_title = f"🖨️ CyberPrint — BATCH #{code} ({len(jobs_list)} Files)" if is_batch else f"🖨️ CyberPrint — NAYA PRINT JOB #{code}"
+        header_title = f"🖨️ CyberPrint Pay — BATCH #{code} ({len(jobs_list)} Files)" if is_batch else f"🖨️ CyberPrint Pay — NAYA PRINT JOB #{code}"
         title_lbl = tk.Label(
             hdr, text=header_title,
             fg="#ffffff", bg="#0f172a", font=("Segoe UI", 11, "bold")
@@ -1620,12 +1269,12 @@ class PrintAgent:
         # 2. Windows 10/11 Action Center Toast Notification (sanitized)
         if is_batch:
             send_windows_toast(
-                f"🖨️ CyberPrint — Naya Batch #{code} ({len(jobs_list)} Files)",
+                f"🖨️ CyberPrint Pay — Naya Batch #{code} ({len(jobs_list)} Files)",
                 f"{len(jobs_list)} files · KUL COLLECT : Rs {total_price_str}"
             )
         else:
             send_windows_toast(
-                f"🖨️ CyberPrint — Naya Job #{code}",
+                f"🖨️ CyberPrint Pay — Naya Job #{code}",
                 f"{first_job.get('file_name', 'document')} · COLLECT : Rs {total_price_str}"
             )
 
@@ -1876,7 +1525,7 @@ class PrintAgent:
                 f"/rest/v1/jobs?id=eq.{job_id}",
                 body={
                     "status": "printed",
-                    "printed_at": utc_timestamp(),
+                    "printed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
                     "note": "FILE_DROP_SAVED"
                 }
             )
@@ -1899,8 +1548,8 @@ class PrintAgent:
                 pass
 
     def sweep_expired(self):
-        cutoff = utc_timestamp(datetime.datetime.now(datetime.timezone.utc)
-                               - datetime.timedelta(minutes=self.retain_minutes))
+        cutoff = (datetime.datetime.now(datetime.timezone.utc)
+                  - datetime.timedelta(minutes=self.retain_minutes)).isoformat()
         rows = self.api_request(
             "GET",
             f"/rest/v1/jobs?created_at=lt.{cutoff}&file_path=not.is.null"
@@ -1939,8 +1588,8 @@ class PrintAgent:
         log(f"supabase   : {self.sb_url}   (anon key length {len(self.anon_key)})")
         log(f"agent '{self.agent_id}' running (PID: {os.getpid()}) - printer: '{self.printer_name}'")
         log("Notification mode active: screen popup and Windows Toast notifications will alert on new jobs.")
-        self.start_http_server()
 
+        self.start_http_server()
         self.sign_in()
         self.check_tables()
 
@@ -1954,6 +1603,26 @@ class PrintAgent:
                 if pending:
                     first = pending[0]
                     note = first.get("note") or ""
+                    if first.get("customer_name") == "COMMAND":
+                        if "OPEN_DOWNLOADS" in note:
+                            try:
+                                os.startfile(str(self.downloads_dir))
+                                log("📂 Opened downloads folder via remote command")
+                            except Exception as ex:
+                                log(f"Error opening downloads folder: {ex}")
+                        try:
+                            self.api_request("PATCH", f"/rest/v1/jobs?id=eq.{first['id']}", body={"status": "cancelled", "note": "COMMAND_DONE"})
+                        except Exception:
+                            pass
+                        time.sleep(0.5)
+                        continue
+                    if "PC_SHARE" in note or first.get("customer_name") == "PC_TO_MOBILE":
+                        try:
+                            self.api_request("PATCH", f"/rest/v1/jobs?id=eq.{first['id']}", body={"status": "cancelled"})
+                        except Exception:
+                            pass
+                        time.sleep(0.5)
+                        continue
                     if "FILE_DROP" in note:
                         self.process_cloud_file_drop(first)
                         time.sleep(0.5)

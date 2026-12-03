@@ -1,7 +1,7 @@
 {
-  "name": "CyberPrint — Instant Print Counter",
+  "name": "CyberPrint Pay — Instant Print Counter",
   "short_name": "CyberPrint",
-  "description": "Upload a document, view the price, and collect your print at the counter",
+  "description": "Upload document, pay via UPI, and collect print instantly",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#0f172a",

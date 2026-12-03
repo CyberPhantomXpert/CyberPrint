@@ -4,11 +4,11 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0f172a" />
-<title>CyberPrint — Instant Self-Service Print Counter</title>
+<title>CyberPrint Pay — Instant Self-Service Print Counter</title>
 <link rel="manifest" href="manifest.json" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="CyberPrint" />
+<meta name="apple-mobile-web-app-title" content="CyberPrint Pay" />
 <link rel="apple-touch-icon" href="icon-192.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -211,7 +211,7 @@ tailwind.config = {
         </div>
         <div>
           <div>
-            <h1 id="shop" class="text-base font-extrabold tracking-tight">CyberPrint</h1>
+            <h1 id="shop" class="text-base font-extrabold tracking-tight">CyberPrint Pay</h1>
             <p class="text-[11px] text-slate-400 font-medium">दुकान का डिजिटल प्रिंट व फाइल काउंटर</p>
           </div>
       </div>
@@ -247,7 +247,7 @@ tailwind.config = {
       </button>
     </div>
 
-    <!-- ================= TOOL 1: PRINT REQUEST VIEW ================= -->
+    <!-- ================= TOOL 1: PRINT & PAY VIEW ================= -->
     <div id="toolPrintView">
 
     <!-- ================= STEP 1: UPLOAD (Minimal & Direct) ================= -->
@@ -396,7 +396,7 @@ tailwind.config = {
             <input type="radio" name="mode" value="bw" checked class="hidden" />
             <div class="flex items-center justify-between">
               <span class="text-base">🖤</span>
-              <span id="priceBwLabel" class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-xs">₹5 / pg</span>
+              <span class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-xs">₹5 / pg</span>
             </div>
             <span class="text-xs font-bold text-slate-900 mt-2">Black &amp; White</span>
             <span class="text-[10px] text-slate-500">Regular document print</span>
@@ -406,7 +406,7 @@ tailwind.config = {
             <input type="radio" name="mode" value="color" class="hidden" />
             <div class="flex items-center justify-between">
               <span class="text-base">🎨</span>
-              <span id="priceColorLabel" class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-xs">₹10 / pg</span>
+              <span class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-xs">₹10 / pg</span>
             </div>
             <span class="text-xs font-bold text-slate-900 mt-2">Colour Print</span>
             <span class="text-[10px] text-slate-500">Photo ya color sheets</span>
@@ -514,7 +514,7 @@ tailwind.config = {
       </div>
     </section>
 
-    <!-- ================= STEP 3: TOKEN & COUNTER COLLECTION ================= -->
+    <!-- ================= STEP 3: TOKEN & PAYMENT ================= -->
     <section id="s3" class="space-y-4" hidden>
       
       <!-- Big Token Banner -->
@@ -559,10 +559,10 @@ tailwind.config = {
         <div id="batchProgressItems" class="space-y-2"></div>
       </div>
 
-      <!-- Price Info -->
+      <!-- Payment Info: show amount only -->
       <div class="bg-white border border-slate-200 rounded-3xl p-5 text-center shadow-xs">
         <div class="text-xs font-extrabold text-slate-800 mb-1">Print Ka Kharcha</div>
-        <div class="text-[11px] text-slate-500 mb-3">Counter par operator ko token dikhayein</div>
+        <div class="text-[11px] text-slate-500 mb-3">Counter par operator ko bata dein — cash ya koi bhi tarika</div>
 
         <div class="flex items-center justify-center gap-2">
           <span class="text-xs text-slate-500 font-medium">Total Amount:</span>
@@ -570,11 +570,11 @@ tailwind.config = {
         </div>
       </div>
 
-      <!-- Counter instructions -->
+      <!-- Cash / Counter Fallback Card -->
       <div class="bg-slate-100/80 border border-slate-200 rounded-2xl p-3.5 flex items-start gap-3">
         <span class="text-xl">🏪</span>
         <div class="text-xs text-slate-600">
-          <b class="text-slate-900 block mb-0.5">Counter par token dikhayein</b>
+          <b class="text-slate-900 block mb-0.5">Counter par amount batayein</b>
           Token <b id="tokenRef" class="text-brand-600">#------</b> counter operator ko dikhayein.
         </div>
       </div>
@@ -608,7 +608,7 @@ tailwind.config = {
           </svg>
         </div>
         <div class="text-base font-black text-slate-800">फोटो या डॉक्यूमेंट चुनें</div>
-        <p class="text-xs text-slate-500 mt-1">PDF, JPG ya PNG (हर file अधिकतम 50 MB)</p>
+        <p class="text-xs text-slate-500 mt-1">Photo, PDF, Resume ya Documents</p>
         <span class="mt-3.5 inline-flex items-center gap-1.5 bg-purple-600 group-hover:bg-purple-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition">
           <span>📁</span> फाइल चुनें (Browse)
         </span>
@@ -683,7 +683,22 @@ tailwind.config = {
         </button>
         <p class="text-[11px] text-slate-500 text-center font-medium">दुकानदार के PC स्क्रीन पर दिख रहे QR कोड को स्कैन करें</p>
 
-        <p class="text-[11px] text-slate-500 text-center font-medium">सुरक्षा के लिए फाइल केवल QR या दुकान से मिले सुरक्षित लिंक से खुलती है।</p>
+        <!-- Divider -->
+        <div class="flex items-center gap-3 my-1">
+          <div class="h-px bg-slate-200 flex-1"></div>
+          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">या 6 अंकों का कोड डालें</span>
+          <div class="h-px bg-slate-200 flex-1"></div>
+        </div>
+
+        <!-- Manual 6-Digit Code Input -->
+        <div class="relative flex items-center justify-center">
+          <span class="absolute left-4 font-mono font-black text-lg text-slate-400">#</span>
+          <input id="receiveCodeInput" type="text" maxlength="6" placeholder="जैसे 482910" class="w-full pl-9 pr-4 py-3 bg-slate-50 border-2 border-slate-200 focus:border-emerald-500 rounded-xl text-center font-mono font-black text-xl tracking-widest text-slate-900 focus:outline-none transition uppercase" />
+        </div>
+
+        <button id="receiveSearchBtn" type="button" class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2 tap-tactile">
+          <span>🔍 कोड से फाइल खोजें</span>
+        </button>
 
         <div id="receiveErr" class="bg-rose-50 border border-rose-200 text-rose-700 p-3 rounded-xl text-xs font-medium text-center" hidden></div>
       </div>
@@ -714,6 +729,9 @@ tailwind.config = {
           <span>⬇️ मोबाइल में डाउनलोड करें</span>
         </button>
 
+        <button type="button" id="receiveWifiDownloadBtn" class="mt-2 w-full py-2.5 px-3 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 text-center tap-tactile" style="display:none">
+          <span>⚡ दुकान के Wi-Fi से डायरेक्ट डाउनलोड</span>
+        </button>
       </div>
 
       <!-- Quick Helper info -->
@@ -782,16 +800,34 @@ tailwind.config = {
 (function(){
   var C = window.CYBERPRINT_CONFIG || {};
   var shopEl = document.getElementById('shop');
-  if(shopEl) shopEl.textContent = C.SHOP_NAME || 'CyberPrint';
+  if(shopEl) shopEl.textContent = C.SHOP_NAME || 'CyberPrint Pay';
 
   var sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
   });
   if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 
-  // The public page talks only to Supabase. It never probes or controls a
-  // counter PC on the customer's network.
-  var prices = { bw: 5, color: 10 };
+  var cachedAgentHost = null;
+  async function resolveAgentHost(){
+    if(cachedAgentHost) return cachedAgentHost;
+    var searchParams = new URLSearchParams(window.location.search);
+    var host = searchParams.get('agent');
+    if(!host && window.location.port === '8085'){
+      host = window.location.host;
+    }
+    if(!host && sb){
+      try {
+        var ra = await sb.from('agent_status').select('note, last_seen').order('last_seen', { ascending: false }).limit(1);
+        if(ra && ra.data && ra.data.length && ra.data[0].note){
+          var m = ra.data[0].note.match(/http:\/\/([0-9.]+):([0-9]+)/);
+          if(m && m[1]) host = m[1] + ':' + (m[2] || '8085');
+        }
+      } catch(e){}
+    }
+    if(!host) host = window.location.hostname ? (window.location.hostname + ':8085') : '127.0.0.1:8085';
+    cachedAgentHost = host;
+    return host;
+  }
 
   var selectedFiles = []; // Array of { id, file, name, size, type, pages, copies, mode, paper, orient, from, to, pageRange, effPages }
   var activeFileIndex = 0;
@@ -804,15 +840,6 @@ tailwind.config = {
       return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
     });
   }
-  function isTrustedDownloadUrl(value){
-    try {
-      var url = new URL(value);
-      var storageOrigin = new URL(C.SUPABASE_URL).origin;
-      return url.origin === storageOrigin && url.pathname.indexOf('/storage/v1/object/sign/') === 0;
-    } catch(e){
-      return false;
-    }
-  }
   function reveal(el, cls){
     if(!el) return;
     cls = cls || 'token-reveal';
@@ -820,19 +847,6 @@ tailwind.config = {
     void el.offsetWidth;
     el.classList.add(cls);
   }
-  async function loadPricing(){
-    try {
-      var result = await sb.from('shop_pricing').select('price_bw, price_color').eq('id', true).single();
-      if(result.data){
-        prices.bw = result.data.price_bw;
-        prices.color = result.data.price_color;
-      }
-    } catch(e){}
-    if($('priceBwLabel')) $('priceBwLabel').textContent = money(prices.bw) + ' / pg';
-    if($('priceColorLabel')) $('priceColorLabel').textContent = money(prices.color) + ' / pg';
-    if(selectedFiles.length) recalc();
-  }
-  loadPricing();
   function ensureQrLib(){
     if(window.Html5Qrcode) return Promise.resolve();
     return new Promise(function(resolve, reject){
@@ -931,6 +945,7 @@ tailwind.config = {
   if($('receiveFooterPrintLink')) $('receiveFooterPrintLink').onclick = function(){ switchTool('print'); };
 
   // ================= RECEIVE FROM PC LOGIC & CAMERA QR SCANNER =================
+  var activeReceiveLocalUrl = '';
   var activeReceiveCloudUrl = '';
   var html5QrCode = null;
 
@@ -1004,30 +1019,47 @@ tailwind.config = {
     if(!text) return;
 
     // Check if full URL
-    if(text.startsWith('https://')){
+    if(text.startsWith('http://') || text.startsWith('https://')){
       try {
         var u = new URL(text);
         var code = u.searchParams.get('receive') || u.searchParams.get('code');
         var name = u.searchParams.get('name') || '';
         var size = parseInt(u.searchParams.get('size') || '0', 10);
         var cloudUrl = u.searchParams.get('url') || '';
-        var localUrl = '';
+        var localUrl = u.searchParams.get('local') || '';
 
-        if(isTrustedDownloadUrl(cloudUrl)){
+        if(code || cloudUrl || localUrl){
           switchTool('receive', true);
+          if(code) $('receiveCodeInput').value = code;
           searchReceiveFile(code, cloudUrl, name, size, localUrl);
           return;
         }
       } catch(e){}
 
+      if(text.includes('/api/pc-share-download/')){
+        var match = text.match(/\/api\/pc-share-download\/([A-Za-z0-9]+)/);
+        var c = match ? match[1] : '';
+        switchTool('receive', true);
+        searchReceiveFile(c, '', 'Shared File', 0, text);
+        return;
+      }
     }
 
-    alert('यह सुरक्षित CyberPrint download QR नहीं है।');
+    var cleanCode = text.replace(/[^0-9]/g, '');
+    if(cleanCode.length >= 4){
+      switchTool('receive', true);
+      $('receiveCodeInput').value = cleanCode;
+      searchReceiveFile(cleanCode);
+      return;
+    }
+
+    alert('QR कोड से फाइल नहीं पहचान सके: ' + text);
   }
 
   if($('openScannerBtn')) $('openScannerBtn').onclick = startQrScanner;
   if($('closeScannerBtn')) $('closeScannerBtn').onclick = stopQrScanner;
 
+  var currentReceiveCode = '';
   var activeReceiveFileName = '';
 
   async function searchReceiveFile(code, preloadedUrl, preloadedName, preloadedSize, localUrl){
@@ -1039,22 +1071,39 @@ tailwind.config = {
     var metaEl = $('receiveFileMeta');
     var dlBtn = $('receiveDownloadBtn');
 
+    currentReceiveCode = (code || '').trim().replace(/^#/, '').toUpperCase();
+
     err.hidden = true;
     card.style.display = 'none';
 
-    activeReceiveCloudUrl = isTrustedDownloadUrl(preloadedUrl) ? preloadedUrl : '';
-    var primaryUrl = activeReceiveCloudUrl;
+    activeReceiveCloudUrl = preloadedUrl || '';
+    activeReceiveLocalUrl = localUrl || '';
+
+    var isPageHttps = window.location.protocol === 'https:';
+    var primaryUrl = isPageHttps ? (activeReceiveCloudUrl || activeReceiveLocalUrl) : (activeReceiveLocalUrl || activeReceiveCloudUrl);
 
     // Direct URL available via QR scan or URL params
     if(primaryUrl){
       var fn = preloadedName || 'shared_file';
       activeReceiveFileName = fn;
       nameEl.textContent = fn;
+      var isDirectLocal = primaryUrl.includes('/api/pc-share-download/') || (!activeReceiveCloudUrl && !!activeReceiveLocalUrl);
       var szStr = preloadedSize ? formatBytes(preloadedSize) : 'तैयार है';
-      metaEl.textContent = szStr + ' • सुरक्षित लिंक से डाउनलोड करें';
+      metaEl.textContent = szStr + (isDirectLocal ? ' • ⚡ Wi-Fi डायरेक्ट से तैयार है (बिना क्लाउड)' : ' • सीधे डाउनलोड करें');
       dlBtn.setAttribute('data-url', primaryUrl);
       dlBtn.setAttribute('data-name', fn);
       iconEl.textContent = getDropFileIcon(fn);
+
+      var wifiBtn = $('receiveWifiDownloadBtn');
+      if(wifiBtn){
+        if(activeReceiveLocalUrl && activeReceiveLocalUrl !== primaryUrl){
+          wifiBtn.setAttribute('data-url', activeReceiveLocalUrl);
+          wifiBtn.setAttribute('data-name', fn);
+          wifiBtn.style.display = 'flex';
+        } else {
+          wifiBtn.style.display = 'none';
+        }
+      }
 
       card.style.display = 'block';
       card.classList.remove('token-reveal');
@@ -1063,14 +1112,123 @@ tailwind.config = {
       return;
     }
 
-    err.hidden = false;
-    err.textContent = 'सुरक्षित download link नहीं मिला। दुकान से QR दोबारा स्कैन करें।';
+    if(!code){
+      err.hidden = false;
+      err.textContent = 'कृपया 6 अंकों का कोड डालें या QR स्कैन करें';
+      return;
+    }
+
+    // Otherwise search via agent or supabase
+    load.style.display = 'block';
+    code = (code || '').trim().replace(/^#/, '').toUpperCase();
+
+    try {
+      var agentHost = await resolveAgentHost();
+
+      // 1. Try local agent first (Wi-Fi)
+      var agentFound = false;
+      try {
+        var ctrl = new AbortController();
+        var tId = setTimeout(function(){ ctrl.abort(); }, 1200);
+        var aRes = await fetch('http://' + agentHost + '/api/pc-share-info?code=' + encodeURIComponent(code), { signal: ctrl.signal });
+        clearTimeout(tId);
+        if(aRes.ok){
+          var aData = await aRes.json();
+          if(aData && aData.ok && aData.file){
+            load.style.display = 'none';
+            nameEl.textContent = aData.file.name;
+            activeReceiveFileName = aData.file.name;
+            metaEl.textContent = formatBytes(aData.file.size) + ' • ⚡ Wi-Fi डायरेक्ट से तैयार है (बिना क्लाउड)';
+            activeReceiveLocalUrl = aData.file.url;
+            dlBtn.setAttribute('data-url', aData.file.url);
+            dlBtn.setAttribute('data-name', aData.file.name);
+            iconEl.textContent = getDropFileIcon(aData.file.name);
+            card.style.display = 'block';
+            reveal(card, 'token-reveal');
+            agentFound = true;
+            return;
+          }
+        }
+      } catch(e){}
+
+      // 2. Try Supabase cloud search (Works on 4G/5G mobile data)
+      if(!agentFound && sb){
+        var query = await sb.from('jobs')
+          .select('*')
+          .ilike('note', 'PC_SHARE#' + code + '%')
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if(query.data && query.data.length > 0){
+          var j = query.data[0];
+          var parts = (j.note || '').split('#');
+          var cloudDlUrl = parts.slice(2).join('#') || '';
+          var isLocalRecord = cloudDlUrl.startsWith('local://') || (j.file_path && j.file_path.startsWith('local://'));
+
+          if(isLocalRecord){
+            var localTarget = cloudDlUrl.replace(/^local:\/\//, '') || ('http://' + agentHost + '/api/pc-share-download/' + code);
+            load.style.display = 'none';
+            nameEl.textContent = j.file_name;
+            activeReceiveFileName = j.file_name;
+            metaEl.textContent = 'तैयार है • ⚡ दुकान के Wi-Fi से डायरेक्ट डाउनलोड (बिना क्लाउड)';
+            activeReceiveLocalUrl = localTarget;
+            dlBtn.setAttribute('data-url', localTarget);
+            dlBtn.setAttribute('data-name', j.file_name);
+            iconEl.textContent = getDropFileIcon(j.file_name);
+            card.style.display = 'block';
+            reveal(card, 'token-reveal');
+            return;
+          }
+
+          if(!cloudDlUrl){
+            try {
+              var signRes = await sb.storage.from(C.BUCKET || 'jobs').createSignedUrl(j.file_path, 86400 * 7, { download: j.file_name });
+              if(signRes && signRes.data) cloudDlUrl = signRes.data.signedUrl;
+            } catch(e){}
+          }
+          if(cloudDlUrl && !cloudDlUrl.includes('download=')){
+            cloudDlUrl += (cloudDlUrl.includes('?') ? '&' : '?') + 'download=' + encodeURIComponent(j.file_name);
+          }
+          if(cloudDlUrl){
+            load.style.display = 'none';
+            nameEl.textContent = j.file_name;
+            activeReceiveFileName = j.file_name;
+            metaEl.textContent = 'तैयार है • 4G/5G इंटरनेट से डाउनलोड करें';
+            activeReceiveCloudUrl = cloudDlUrl;
+            dlBtn.setAttribute('data-url', cloudDlUrl);
+            dlBtn.setAttribute('data-name', j.file_name);
+            iconEl.textContent = getDropFileIcon(j.file_name);
+            card.style.display = 'block';
+            reveal(card, 'token-reveal');
+            return;
+          }
+        }
+      }
+
+      load.style.display = 'none';
+      err.hidden = false;
+      err.textContent = 'कोड #' + code + ' के लिए कोई फाइल नहीं मिली। कृपया कोड चेक करें या QR स्कैन करें।';
+
+    } catch(errEx){
+      load.style.display = 'none';
+      err.hidden = false;
+      err.textContent = 'ढूंढने में गड़बड़ हुई: ' + (errEx.message || errEx);
+    }
   }
 
-  // Download button click handling for a short-lived signed URL.
+  // Download button click handling: allow natural direct download without popup/mixed-content blockage
+  function pingShareDownload(){
+    if(!currentReceiveCode) return;
+    try {
+      var agentHost = cachedAgentHost || (window.location.port === '8085' ? window.location.host : '127.0.0.1:8085');
+      fetch('http://' + agentHost + '/api/pc-share-download-ping?code=' + encodeURIComponent(currentReceiveCode), { mode: 'no-cors' }).catch(function(){});
+    } catch(e){}
+  }
 
   async function forceDownloadFile(url, fileName, btnEl){
     if(!url || url === '#' || url === '') return;
+    pingShareDownload();
+
     var targetBtn = btnEl || $('receiveDownloadBtn');
     var origHTML = targetBtn ? targetBtn.innerHTML : '';
     if(targetBtn){
@@ -1146,7 +1304,7 @@ tailwind.config = {
   if($('receiveDownloadBtn')){
     $('receiveDownloadBtn').onclick = function(e){
       e.preventDefault();
-      var url = $('receiveDownloadBtn').getAttribute('data-url') || activeReceiveCloudUrl;
+      var url = $('receiveDownloadBtn').getAttribute('data-url') || activeReceiveCloudUrl || activeReceiveLocalUrl;
       var fn = $('receiveDownloadBtn').getAttribute('data-name') || activeReceiveFileName || 'downloaded_file';
       if(!url){
         alert('डाउनलोड लिंक उपलब्ध नहीं है, कृपया दोबारा QR कोड स्कैन करें।');
@@ -1156,6 +1314,27 @@ tailwind.config = {
     };
   }
 
+  if($('receiveWifiDownloadBtn')){
+    $('receiveWifiDownloadBtn').onclick = function(e){
+      e.preventDefault();
+      var url = $('receiveWifiDownloadBtn').getAttribute('data-url') || activeReceiveLocalUrl;
+      var fn = $('receiveWifiDownloadBtn').getAttribute('data-name') || activeReceiveFileName || 'downloaded_file';
+      if(!url) return;
+      forceDownloadFile(url, fn, $('receiveWifiDownloadBtn'));
+    };
+  }
+
+  $('receiveSearchBtn').onclick = function(){
+    var code = ($('receiveCodeInput').value || '').trim();
+    searchReceiveFile(code);
+  };
+
+  $('receiveCodeInput').onkeyup = function(e){
+    if(e.key === 'Enter'){
+      var code = ($('receiveCodeInput').value || '').trim();
+      searchReceiveFile(code);
+    }
+  };
 
   // ================= MOBILE TO PC DROP TOOL LOGIC =================
   var dropSelectedFiles = [];
@@ -1179,7 +1358,21 @@ tailwind.config = {
     return '📁';
   }
 
-  function detectDropNetworkMode(){ dropUploadMode = 'cloud'; }
+  async function detectDropNetworkMode(){
+    try {
+      var agentHost = await resolveAgentHost();
+      var testUrl = (window.location.port === '8085') ? '/api/info' : ('http://' + agentHost + '/api/info');
+      var controller = new AbortController();
+      var timeoutId = setTimeout(function(){ controller.abort(); }, 1500);
+      var res = await fetch(testUrl, { signal: controller.signal, mode: 'cors' });
+      clearTimeout(timeoutId);
+      if(res.ok){
+        dropUploadMode = 'wifi';
+        return;
+      }
+    } catch(e){}
+    dropUploadMode = 'cloud';
+  }
 
   var dropzoneEl = $('dropzoneEl');
   var dropFileInput = $('dropFileInput');
@@ -1220,11 +1413,6 @@ tailwind.config = {
 
   function addDropFiles(files){
     for(var i = 0; i < files.length; i++){
-      var fileError = allowed(files[i]);
-      if(fileError){
-        alert(files[i].name + ': ' + fileError);
-        continue;
-      }
       dropSelectedFiles.push(files[i]);
     }
     renderDropFiles();
@@ -1243,7 +1431,7 @@ tailwind.config = {
         '<div class="flex items-center gap-2.5 min-w-0">' +
           '<div class="w-9 h-9 rounded-lg bg-purple-50 border border-purple-200 flex items-center justify-center text-base shrink-0">' + getDropFileIcon(f.name) + '</div>' +
           '<div class="min-w-0">' +
-            '<div class="text-xs font-bold text-slate-800 truncate">' + esc(f.name) + '</div>' +
+            '<div class="text-xs font-bold text-slate-800 truncate">' + f.name + '</div>' +
             '<div class="text-[11px] text-slate-500 font-medium">' + formatBytes(f.size) + '</div>' +
           '</div>' +
         '</div>' +
@@ -1269,13 +1457,66 @@ tailwind.config = {
   if(dropUploadBtn){
     dropUploadBtn.onclick = function(){
       if(dropSelectedFiles.length === 0) return;
+      if(dropUploadMode === 'wifi'){
+        uploadDropViaWifi();
+      } else {
+        uploadDropViaCloud();
+      }
+    };
+  }
+
+  async function uploadDropViaWifi(){
+    dropUploadBtn.disabled = true;
+    dropProgressBox.style.display = 'block';
+    dropProgressFill.style.width = '0%';
+    dropProgressPct.textContent = '0%';
+    dropProgressTxt.textContent = 'Local Wi-Fi se PC par transfer ho raha hai...';
+
+    var fd = new FormData();
+    dropSelectedFiles.forEach(function(f){
+      fd.append('file', f, f.name);
+    });
+
+    var agentHost = await resolveAgentHost();
+    var uploadUrl = (window.location.port === '8085') ? '/upload' : ('http://' + agentHost + '/upload');
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', uploadUrl, true);
+    xhr.timeout = 300000; // 5 min for large files
+
+    xhr.upload.onprogress = function(e){
+      if(e.lengthComputable){
+        var pct = Math.round((e.loaded / e.total) * 100);
+        dropProgressFill.style.width = pct + '%';
+        dropProgressPct.textContent = pct + '%';
+        dropProgressTxt.textContent = pct < 100 ? 'Transfer ho raha hai (' + pct + '%)...' : 'PC par save ho raha hai...';
+      }
+    };
+
+    xhr.onload = function(){
+      dropUploadBtn.disabled = false;
+      dropProgressBox.style.display = 'none';
+      if(xhr.status === 200){
+        showDropSuccess('Direct Local Wi-Fi se Operator PC ke Downloads folder mein save ho gayi!');
+      } else {
+        uploadDropViaCloud();
+      }
+    };
+
+    xhr.onerror = function(){
       uploadDropViaCloud();
     };
+
+    xhr.ontimeout = function(){
+      uploadDropViaCloud();
+    };
+
+    xhr.send(fd);
   }
 
   async function uploadDropViaCloud(){
     if(!sb){
-      alert('Cloud service configure nahi hai. Kripya operator se sampark karein.');
+      alert('Cloud service configure nahi hai. Kripya counter Wi-Fi se connect karein.');
       dropUploadBtn.disabled = false;
       return;
     }
@@ -1292,7 +1533,7 @@ tailwind.config = {
         var f = dropSelectedFiles[i];
         var id = genUUID();
         var safe = f.name.replace(/[^\w.\-]+/g, '_');
-        var path = id + '/' + safe;
+        var path = 'drops/' + id + '/' + safe;
 
         dropProgressTxt.textContent = 'Uploading (' + (i + 1) + '/' + total + '): ' + f.name;
         var up = await sb.storage.from(C.BUCKET || 'jobs').upload(path, f, {
@@ -1351,14 +1592,18 @@ tailwind.config = {
 
   // Check URL param ?tool=drop or ?receive=CODE on initial load
   var initUrlParams = new URLSearchParams(window.location.search);
-  var receiveParam = initUrlParams.get('receive') || '';
+  var receiveParam = initUrlParams.get('receive') || initUrlParams.get('code');
   var fileParam = initUrlParams.get('name') || initUrlParams.get('file');
   var urlParam = initUrlParams.get('url');
+  var localParam = initUrlParams.get('local');
   var sizeParam = parseInt(initUrlParams.get('size') || '0', 10);
 
-  if(receiveParam || initUrlParams.get('tool') === 'receive' || urlParam){
+  if(receiveParam || initUrlParams.get('tool') === 'receive' || urlParam || localParam){
     switchTool('receive', true);
-    searchReceiveFile(receiveParam, urlParam, fileParam, sizeParam, '');
+    if(receiveParam){
+      $('receiveCodeInput').value = receiveParam;
+    }
+    searchReceiveFile(receiveParam, urlParam, fileParam, sizeParam, localParam);
   } else if(initUrlParams.get('tool') === 'drop'){
     switchTool('drop', true);
   }
@@ -1483,8 +1728,7 @@ tailwind.config = {
     }
   }
 
-  async function showPreview(item){
-    var f = item.file;
+  async function showPreview(f){
     $('previewLoading').style.display = 'flex';
     $('paperSheet').style.display = 'none';
     $('imgPreviewEl').style.display = 'none';
@@ -1642,7 +1886,7 @@ tailwind.config = {
     $('ptot').textContent = '(' + item.pages + ' Pages)';
 
     renderFileQueue();
-    showPreview(item);
+    showPreview(item.file);
     recalc();
   }
 
@@ -1758,7 +2002,7 @@ tailwind.config = {
     var totalAmount = 0;
     var totalSheets = 0;
     selectedFiles.forEach(function(item){
-      var r = item.mode === 'color' ? prices.color : prices.bw;
+      var r = item.mode === 'color' ? (C.PRICE_COLOR || 10) : (C.PRICE_BW || 5);
       var itemAmt = item.effPages * item.copies * r;
       item.amount = itemAmt;
       totalAmount += itemAmt;
@@ -1769,7 +2013,7 @@ tailwind.config = {
     if(selectedFiles.length > 1){
       $('billFormula').textContent = selectedFiles.length + ' documents \u00b7 Total ' + totalSheets + ' sheets to print';
     } else if(curr){
-      var sRate = curr.mode === 'color' ? prices.color : prices.bw;
+      var sRate = curr.mode === 'color' ? (C.PRICE_COLOR || 10) : (C.PRICE_BW || 5);
       $('billFormula').textContent = curr.effPages + ' page' + (curr.effPages > 1 ? 's' : '') + ' \u00d7 ' + curr.copies + ' copy \u00d7 \u20b9' + sRate + (curr.mode === 'color' ? ' (Color)' : ' (B&W)');
     }
 
@@ -1830,6 +2074,8 @@ tailwind.config = {
   };
   $('from').oninput = recalc; $('to').oninput = recalc;
   $('paper').onchange = recalc; $('orient').onchange = recalc;
+
+  function upiLink(amount, note, forIntent){ return ''; }  // UPI removed
 
   // ---- Printer animation: two segments driven by job status ----
   var printAnim = null, printAnimLoading = false;
@@ -2137,20 +2383,42 @@ tailwind.config = {
     $('s2err').hidden = true;
 
     try {
+      var params = new URLSearchParams(window.location.search);
+      var isLocalStorage = params.get('storage') === 'local';
+      var agentHost = await resolveAgentHost();
+
       var batchId = genUUID();
       var code = batchId.replace(/-/g, '').slice(0, 6).toUpperCase();
       var uploadedList = [];
       var uploadedPaths = [];
+      var dbTotalAmount = 0;
 
       for(var i = 0; i < selectedFiles.length; i++){
         var item = selectedFiles[i];
         btn.innerHTML = '<span class="spin mr-2"></span> File ' + (i + 1) + '/' + selectedFiles.length + ' upload ho rahi hai\u2026';
         var fileId = genUUID();
         var safe = item.name.replace(/[^\w.\-]+/g, '_');
-        var path = fileId + '/' + safe;
-        var up = await sb.storage.from(C.BUCKET || 'jobs').upload(path, item.file, { contentType: item.type, upsert: false });
-        if(up.error) throw up.error;
-        uploadedPaths.push(path);
+        var path = '';
+
+        if(isLocalStorage){
+          var fd = new FormData();
+          fd.append('file', item.file, safe);
+          var upUrl = (window.location.port === '8085')
+            ? ('/local-print-upload?id=' + fileId)
+            : ('http://' + agentHost + '/local-print-upload?id=' + fileId);
+          var upRes = await fetch(upUrl, {
+            method: 'POST',
+            body: fd
+          });
+          if(!upRes.ok) throw new Error('Local PC transfer fail hua (' + item.name + ').');
+          var upJson = await upRes.json();
+          path = upJson.file_path || ('local://' + fileId + '_' + safe);
+        } else {
+          path = fileId + '/' + safe;
+          var up = await sb.storage.from(C.BUCKET || 'jobs').upload(path, item.file, { contentType: item.type, upsert: false });
+          if(up.error) throw up.error;
+          uploadedPaths.push(path);
+        }
 
         var ins = await sb.from('jobs').insert({
           id: fileId,
@@ -2167,8 +2435,11 @@ tailwind.config = {
           orientation: item.orient,
           page_range: item.pageRange,
           status: 'pending'
-        });
+        }).select('total_price').single();
         if(ins.error) throw ins.error;
+        if(ins.data && typeof ins.data.total_price === 'number'){
+          dbTotalAmount += ins.data.total_price;
+        }
 
         uploadedList.push({
           id: fileId,
@@ -2177,9 +2448,11 @@ tailwind.config = {
         });
       }
 
+      currentBatchId = batchId;
+      currentJobId = uploadedList[0].id;
       currentBatchJobs = uploadedList;
 
-      var finalAmount = s.amount;
+      var finalAmount = dbTotalAmount > 0 ? dbTotalAmount : s.amount;
       $('jobno').textContent = '#' + code;
       $('tokenRef').textContent = '#' + code;
       $('payamt').textContent = money(finalAmount);
@@ -2195,9 +2468,10 @@ tailwind.config = {
       if(tokenBanner) reveal(tokenBanner, 'token-reveal');
       window.scrollTo({ top: 0, behavior: 'smooth' });
 
-      // Job status is private to the operator. The customer gets the token and
-      // confirms progress at the counter instead of polling another customer's queue.
+      // Start live polling status + load the printer animation
       loadPrintAnim();
+      if(pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(pollStatus, 2500);
 
     } catch(e){
       for(var k = 0; k < uploadedPaths.length; k++){
@@ -2210,6 +2484,8 @@ tailwind.config = {
     }
   };
 
+  // UPI handlers removed — payment collection via QR/ID no longer used.
+
   if($('again')) $('again').onclick = function(){ location.reload(); };
   if($('resetQueueBtn')) $('resetQueueBtn').onclick = function(){ location.reload(); };
   if($('cancelToStep1Btn')) $('cancelToStep1Btn').onclick = function(){ location.reload(); };
@@ -2217,7 +2493,7 @@ tailwind.config = {
   // PWA Service Worker & Install Prompt
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('sw.js?v=5').catch(function(){});
+      navigator.serviceWorker.register('sw.js?v=4').catch(function(){});
     });
   }
 
