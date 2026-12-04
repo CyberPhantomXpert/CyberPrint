@@ -823,20 +823,29 @@ tailwind.config = {
 
   <!-- ================= DOCUMENT PERSPECTIVE CROP & SCAN MODAL ================= -->
   <div id="docCropModal" class="fixed inset-0 z-50 bg-slate-950/95 flex flex-col justify-between p-3 sm:p-4 backdrop-blur-md" style="display:none">
-    <div class="w-full max-w-lg mx-auto flex items-center justify-between text-white">
-      <div class="min-w-0">
-        <div id="docCropTitle" class="text-sm font-black truncate">डॉक्यूमेंट क्रॉप व स्कैन</div>
+    <div class="w-full max-w-lg mx-auto flex items-center justify-between gap-2 text-white">
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <div id="docCropTitle" class="text-sm font-black truncate">डॉक्यूमेंट क्रॉप व स्कैन</div>
+          <span id="docCropConfBadge" class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">✨ Auto-Detected</span>
+        </div>
         <div class="text-[10px] text-slate-400">कोने (●) खींचकर तिरछा ठीक करें • किनारे (▬) से सरकाएं</div>
       </div>
       <button type="button" id="docCropCloseBtn" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-base flex items-center justify-center shrink-0">✕</button>
     </div>
 
-    <div class="w-full max-w-lg mx-auto flex flex-wrap items-center justify-center gap-1.5 py-2">
+    <div class="w-full max-w-lg mx-auto flex flex-wrap items-center justify-center gap-1.5 py-1.5">
       <button type="button" id="docCropScanPreviewBtn" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1"><span>✨</span><span>Scan Preview</span></button>
       <button type="button" id="docCropAutoBtn" class="px-2.5 py-1.5 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition">🎯 Auto</button>
       <button type="button" id="docCropRotLeftBtn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition">↺ 90°</button>
       <button type="button" id="docCropRotRightBtn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition">↻ 90°</button>
       <button type="button" id="docCropFullBtn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition">⬜ Full</button>
+      <div id="docCropAspectGroup" class="inline-flex items-center gap-0.5 bg-slate-900 border border-slate-700/80 rounded-lg p-0.5">
+        <button type="button" data-aspect="auto" class="px-2 py-1 rounded text-[11px] font-bold bg-indigo-600 text-white transition">Auto</button>
+        <button type="button" data-aspect="a4" class="px-2 py-1 rounded text-[11px] font-bold text-slate-300 hover:text-white transition">A4</button>
+        <button type="button" data-aspect="id_card" class="px-2 py-1 rounded text-[11px] font-bold text-slate-300 hover:text-white transition">ID Card</button>
+        <button type="button" data-aspect="free" class="px-2 py-1 rounded text-[11px] font-bold text-slate-300 hover:text-white transition">Free</button>
+      </div>
     </div>
 
     <div class="w-full max-w-lg mx-auto flex-1 flex items-center justify-center relative overflow-hidden bg-slate-900 rounded-2xl border border-slate-800 p-2">
@@ -857,8 +866,8 @@ tailwind.config = {
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="config.js?v=4"></script>
-<script src="doc-engine.js?v=5"></script>
-<script src="doc-tools-ui.js?v=5"></script>
+<script src="doc-engine.js?v=6"></script>
+<script src="doc-tools-ui.js?v=6"></script>
 <script>
 (function(){
   var C = window.CYBERPRINT_CONFIG || {};
@@ -2617,7 +2626,7 @@ tailwind.config = {
   // PWA Service Worker & Install Prompt
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('sw.js?v=5').catch(function(){});
+      navigator.serviceWorker.register('sw.js?v=6').catch(function(){});
     });
   }
 

@@ -56,6 +56,8 @@
   // ---------------------------------------------------------------------------
   // Shared Interactive 4-Corner Perspective Crop Modal
   // ---------------------------------------------------------------------------
+  var CROP_PAD = 20;
+
   var cropModalState = {
     open: false,
     baseCanvas: null,
@@ -63,6 +65,9 @@
     corners: E.cloneCorners(E.FULL_FRAME_CORNERS),
     rotation: 0,
     enhanceMode: 'magic_color',
+    aspectHint: 'auto',
+    autoDetected: false,
+    confidence: 0,
     scanPreview: false,
     drag: null,
     onSave: null,
@@ -72,6 +77,43 @@
   function rebuildCropRotatedCanvas() {
     if (!cropModalState.baseCanvas) { cropModalState.rotatedCanvas = null; return; }
     cropModalState.rotatedCanvas = E.rotateCanvasClockwise(cropModalState.baseCanvas, cropModalState.rotation);
+  }
+
+  function updateCropConfidenceBadge() {
+    var badge = $('docCropConfBadge');
+    if (!badge) return;
+    if (!E.isFullFrame(cropModalState.corners) && cropModalState.autoDetected && cropModalState.confidence >= 0.55) {
+      badge.className = 'inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0';
+      badge.textContent = '✨ Auto-Detected';
+    } else {
+      badge.className = 'inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/40 shrink-0';
+      badge.textContent = '✋ कोने एडजस्ट करें';
+    }
+  }
+
+  function updateCropAspectButtons() {
+    var grp = $('docCropAspectGroup');
+    if (!grp) return;
+    grp.querySelectorAll('[data-aspect]').forEach(function (btn) {
+      var active = btn.dataset.aspect === (cropModalState.aspectHint || 'auto');
+      btn.className = active
+        ? 'px-2 py-1 rounded text-[11px] font-bold bg-indigo-600 text-white transition'
+        : 'px-2 py-1 rounded text-[11px] font-bold text-slate-300 hover:text-white transition';
+    });
+  }
+
+  function renderCropEnhancedPreview() {
+    if (!cropModalState.baseCanvas) return;
+    var cropped = E.applyCropAndRotate(cropModalState.baseCanvas, cropModalState.corners, cropModalState.rotation, {
+      aspectHint: cropModalState.aspectHint || 'auto'
+    });
+    var previewCanvas = E.stepResizeCanvas(
+      cropped,
+      Math.min(cropped.width, 1100),
+      Math.round(cropped.height * Math.min(1, 1100 / Math.max(1, cropped.width)))
+    );
+    var enhanced = E.enhanceDocument(previewCanvas, cropModalState.enhanceMode);
+    $('docCropEnhancedImg').src = enhanced.toDataURL('image/jpeg', 0.92);
   }
 
   function renderCropModalCanvas() {
@@ -94,11 +136,14 @@
     var src = cropModalState.rotatedCanvas || cropModalState.baseCanvas;
     if (!src) return;
 
-    var maxW = Math.min(540, Math.max(260, window.innerWidth - 48));
-    var maxH = Math.min(440, Math.max(240, window.innerHeight - 240));
+    var PAD = CROP_PAD;
+    var maxW = Math.min(540, Math.max(220, window.innerWidth - 52 - PAD * 2));
+    var maxH = Math.min(430, Math.max(200, window.innerHeight - 270 - PAD * 2));
     var scale = Math.min(maxW / src.width, maxH / src.height, 1.5);
-    var cw = Math.max(120, Math.round(src.width * scale));
-    var ch = Math.max(120, Math.round(src.height * scale));
+    var imgW = Math.max(100, Math.round(src.width * scale));
+    var imgH = Math.max(100, Math.round(src.height * scale));
+    var cw = imgW + PAD * 2;
+    var ch = imgH + PAD * 2;
     if (canvas.width !== cw || canvas.height !== ch) {
       canvas.width = cw;
       canvas.height = ch;
@@ -106,17 +151,19 @@
 
     var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, cw, ch);
-    ctx.drawImage(src, 0, 0, cw, ch);
-
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.60)';
+    ctx.fillStyle = '#020617';
     ctx.fillRect(0, 0, cw, ch);
+    ctx.drawImage(src, PAD, PAD, imgW, imgH);
+
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.58)';
+    ctx.fillRect(PAD, PAD, imgW, imgH);
 
     var c = cropModalState.corners;
     var pts = [
-      { k: 'tl', x: c.tl[0] * cw, y: c.tl[1] * ch },
-      { k: 'tr', x: c.tr[0] * cw, y: c.tr[1] * ch },
-      { k: 'br', x: c.br[0] * cw, y: c.br[1] * ch },
-      { k: 'bl', x: c.bl[0] * cw, y: c.bl[1] * ch }
+      { k: 'tl', x: PAD + c.tl[0] * imgW, y: PAD + c.tl[1] * imgH },
+      { k: 'tr', x: PAD + c.tr[0] * imgW, y: PAD + c.tr[1] * imgH },
+      { k: 'br', x: PAD + c.br[0] * imgW, y: PAD + c.br[1] * imgH },
+      { k: 'bl', x: PAD + c.bl[0] * imgW, y: PAD + c.bl[1] * imgH }
     ];
 
     ctx.save();
@@ -127,7 +174,7 @@
     ctx.lineTo(pts[3].x, pts[3].y);
     ctx.closePath();
     ctx.clip();
-    ctx.drawImage(src, 0, 0, cw, ch);
+    ctx.drawImage(src, PAD, PAD, imgW, imgH);
 
     ctx.strokeStyle = 'rgba(255,255,255,0.32)';
     ctx.lineWidth = 1;
@@ -171,7 +218,7 @@
       ctx.restore();
     });
 
-    // Corner handles
+    // Corner handles (fit comfortably inside padded border)
     pts.forEach(function (pt) {
       var active = cropModalState.drag && cropModalState.drag.type === 'corner' && cropModalState.drag.key === pt.k;
       ctx.fillStyle = '#ffffff';
@@ -225,6 +272,9 @@
     cropModalState.corners = E.cloneCorners(opts.corners || E.FULL_FRAME_CORNERS);
     cropModalState.rotation = opts.rotation || 0;
     cropModalState.enhanceMode = opts.enhanceMode || 'magic_color';
+    cropModalState.aspectHint = opts.aspectHint || 'auto';
+    cropModalState.autoDetected = !!opts.autoDetected;
+    cropModalState.confidence = typeof opts.confidence === 'number' ? opts.confidence : 0;
     cropModalState.scanPreview = false;
     cropModalState.drag = null;
     cropModalState.onSave = opts.onSave;
@@ -233,6 +283,8 @@
     var modal = $('docCropModal');
     if (!modal) return;
     $('docCropTitle').textContent = cropModalState.title;
+    updateCropConfidenceBadge();
+    updateCropAspectButtons();
     updateCropScanToggleBtn();
     rebuildCropRotatedCanvas();
     modal.style.display = 'flex';
@@ -262,11 +314,21 @@
     var canvas = $('docCropCanvas');
     if (!canvas) return;
 
-    function normPos(e) {
+    function canvasCoords(e) {
       var rect = canvas.getBoundingClientRect();
       return [
-        Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width))),
-        Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)))
+        (e.clientX - rect.left) * (canvas.width / Math.max(1, rect.width)),
+        (e.clientY - rect.top) * (canvas.height / Math.max(1, rect.height))
+      ];
+    }
+
+    function normPos(e) {
+      var pt = canvasCoords(e);
+      var imgW = Math.max(1, canvas.width - CROP_PAD * 2);
+      var imgH = Math.max(1, canvas.height - CROP_PAD * 2);
+      return [
+        Math.max(0, Math.min(1, (pt[0] - CROP_PAD) / imgW)),
+        Math.max(0, Math.min(1, (pt[1] - CROP_PAD) / imgH))
       ];
     }
 
@@ -285,20 +347,21 @@
 
     canvas.addEventListener('pointerdown', function (e) {
       if (!cropModalState.baseCanvas || cropModalState.scanPreview) return;
-      var rect = canvas.getBoundingClientRect();
-      var px = (e.clientX - rect.left) * (canvas.width / Math.max(1, rect.width));
-      var py = (e.clientY - rect.top) * (canvas.height / Math.max(1, rect.height));
+      var pt = canvasCoords(e);
+      var px = pt[0], py = pt[1];
+      var imgW = Math.max(1, canvas.width - CROP_PAD * 2);
+      var imgH = Math.max(1, canvas.height - CROP_PAD * 2);
       var pos = normPos(e);
       var c = cropModalState.corners;
 
-      var bestK = null, bestDist = 30;
+      var bestK = null, bestDist = 34;
       ['tl', 'tr', 'br', 'bl'].forEach(function (k) {
-        var d = Math.hypot(c[k][0] * canvas.width - px, c[k][1] * canvas.height - py);
+        var d = Math.hypot(CROP_PAD + c[k][0] * imgW - px, CROP_PAD + c[k][1] * imgH - py);
         if (d <= bestDist) { bestDist = d; bestK = k; }
       });
       if (bestK) {
         cropModalState.drag = { type: 'corner', key: bestK };
-        canvas.setPointerCapture(e.pointerId);
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
         renderCropModalCanvas();
         return;
       }
@@ -311,18 +374,18 @@
       ];
       for (var i = 0; i < edges.length; i++) {
         var ed = edges[i];
-        var mx = ((ed.a[0] + ed.b[0]) * 0.5) * canvas.width;
-        var my = ((ed.a[1] + ed.b[1]) * 0.5) * canvas.height;
-        if (Math.hypot(mx - px, my - py) <= 24) {
+        var mx = CROP_PAD + ((ed.a[0] + ed.b[0]) * 0.5) * imgW;
+        var my = CROP_PAD + ((ed.a[1] + ed.b[1]) * 0.5) * imgH;
+        if (Math.hypot(mx - px, my - py) <= 28) {
           cropModalState.drag = { type: 'edge', edge: ed.edge, startPos: pos, startCorners: E.cloneCorners(c) };
-          canvas.setPointerCapture(e.pointerId);
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
           return;
         }
       }
 
       if (inQuad(pos[0], pos[1], c)) {
         cropModalState.drag = { type: 'move', startPos: pos, startCorners: E.cloneCorners(c) };
-        canvas.setPointerCapture(e.pointerId);
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       }
     });
 
@@ -397,6 +460,7 @@
       cropModalState.scanPreview = false;
       updateCropScanToggleBtn();
       cropModalState.corners = E.cloneCorners(E.FULL_FRAME_CORNERS);
+      updateCropConfidenceBadge();
       renderCropModalCanvas();
     };
     $('docCropAutoBtn').onclick = function () {
@@ -405,8 +469,21 @@
       updateCropScanToggleBtn();
       var det = E.detectDocumentCorners(cropModalState.rotatedCanvas);
       cropModalState.corners = E.cloneCorners(det.corners);
+      cropModalState.autoDetected = !!det.detected;
+      cropModalState.confidence = det.confidence || 0;
+      updateCropConfidenceBadge();
       renderCropModalCanvas();
     };
+    var aspectGrp = $('docCropAspectGroup');
+    if (aspectGrp) {
+      aspectGrp.querySelectorAll('[data-aspect]').forEach(function (btn) {
+        btn.onclick = function () {
+          cropModalState.aspectHint = btn.dataset.aspect || 'auto';
+          updateCropAspectButtons();
+          if (cropModalState.scanPreview) renderCropEnhancedPreview();
+        };
+      });
+    }
     $('docCropScanPreviewBtn').onclick = function () {
       if (!cropModalState.baseCanvas) return;
       if (cropModalState.scanPreview) {
@@ -415,14 +492,7 @@
         renderCropModalCanvas();
         return;
       }
-      var cropped = E.applyCropAndRotate(cropModalState.baseCanvas, cropModalState.corners, cropModalState.rotation);
-      var previewCanvas = E.stepResizeCanvas(
-        cropped,
-        Math.min(cropped.width, 1100),
-        Math.round(cropped.height * Math.min(1, 1100 / Math.max(1, cropped.width)))
-      );
-      var enhanced = E.enhanceDocument(previewCanvas, cropModalState.enhanceMode);
-      $('docCropEnhancedImg').src = enhanced.toDataURL('image/jpeg', 0.92);
+      renderCropEnhancedPreview();
       cropModalState.scanPreview = true;
       updateCropScanToggleBtn();
       renderCropModalCanvas();
@@ -431,8 +501,9 @@
       var cb = cropModalState.onSave;
       var resCorners = E.cloneCorners(cropModalState.corners);
       var resRot = cropModalState.rotation;
+      var resAspect = cropModalState.aspectHint || 'auto';
       closeCropModal();
-      if (cb) cb(resCorners, resRot);
+      if (cb) cb(resCorners, resRot, resAspect);
     };
   }
 
@@ -456,7 +527,9 @@
   }
 
   function processScanPagePreview(page) {
-    var cropped = E.applyCropAndRotate(page.baseCanvas, page.corners, page.rotation);
+    var cropped = E.applyCropAndRotate(page.baseCanvas, page.corners, page.rotation, {
+      aspectHint: page.aspectHint || 'auto'
+    });
     var enhanced = E.enhanceDocument(cropped, scanState.mode);
     page.enhancedCanvas = enhanced;
     page.previewUrl = enhanced.toDataURL('image/jpeg', 0.88);
@@ -468,8 +541,11 @@
     var statusEl = $('scanLoadingBanner');
     if (statusEl) statusEl.style.display = 'flex';
     try {
+      var addedCount = 0;
+      var lastAddedIsPdf = false;
       for (var i = 0; i < files.length; i++) {
         var f = files[i];
+        var isPdfFile = (f.type === 'application/pdf') || /\.pdf$/i.test(f.name || '');
         var loaded = await E.loadSourcePages(f, { maxPages: 12, maxDim: 2000, maxImageDim: 2000 });
         for (var p = 0; p < loaded.canvases.length; p++) {
           var c = loaded.canvases[p];
@@ -481,11 +557,15 @@
             corners: E.cloneCorners(det.corners),
             rotation: 0,
             autoDetected: det.detected,
+            confidence: det.confidence || 0,
+            aspectHint: 'auto',
             enhancedCanvas: null,
             previewUrl: ''
           };
           processScanPagePreview(pageObj);
           scanState.pages.push(pageObj);
+          addedCount++;
+          lastAddedIsPdf = isPdfFile;
         }
       }
       if (scanState.pages.length > 0) {
@@ -493,6 +573,32 @@
         await rebuildScannerOutput();
       }
       renderScannerUI();
+
+      // Auto-open crop & corner confirmation modal on single camera/gallery image
+      if (files.length === 1 && addedCount === 1 && !lastAddedIsPdf && scanState.pages.length > 0) {
+        var curIdx = scanState.activeIdx;
+        var pg = scanState.pages[curIdx];
+        if (pg) {
+          openCropModal({
+            title: 'Scanner क्रॉप (Page ' + (curIdx + 1) + ')',
+            baseCanvas: pg.baseCanvas,
+            corners: pg.corners,
+            rotation: pg.rotation,
+            enhanceMode: scanState.mode,
+            aspectHint: pg.aspectHint || 'auto',
+            autoDetected: pg.autoDetected,
+            confidence: pg.confidence || 0,
+            onSave: async function (newCorners, newRot, newAspect) {
+              pg.corners = newCorners;
+              pg.rotation = newRot;
+              pg.aspectHint = newAspect || 'auto';
+              processScanPagePreview(pg);
+              await rebuildScannerOutput();
+              renderScannerUI();
+            }
+          });
+        }
+      }
     } catch (err) {
       alert('फ़ाइल पढ़ने में समस्या हुई: ' + (err.message || err));
     } finally {
@@ -639,6 +745,8 @@
       corners: E.cloneCorners(E.FULL_FRAME_CORNERS),
       rotation: 0,
       autoDetected: false,
+      confidence: 0,
+      aspectHint: 'auto',
       cropStatus: 'full',
       fromFrontPdf: false
     };
@@ -683,7 +791,7 @@
       }
     }
     if (thumb) {
-      var cropped = E.applyCropAndRotate(s.baseCanvas, s.corners, s.rotation);
+      var cropped = E.applyCropAndRotate(s.baseCanvas, s.corners, s.rotation, { aspectHint: s.aspectHint || 'auto' });
       var ctx = thumb.getContext('2d');
       ctx.clearRect(0, 0, thumb.width, thumb.height);
       ctx.fillStyle = '#ffffff';
@@ -747,13 +855,15 @@
       }
       var loaded = await E.loadSourcePages(file, { maxPages: 2, maxDim: 2000, maxImageDim: 2000 });
       var c0 = loaded.canvases[0];
-      var det0 = idState.autoCrop ? E.detectDocumentCorners(c0) : { detected: false, corners: E.cloneCorners(E.FULL_FRAME_CORNERS) };
+      var det0 = idState.autoCrop ? E.detectDocumentCorners(c0) : { detected: false, corners: E.cloneCorners(E.FULL_FRAME_CORNERS), confidence: 0 };
       idState[side] = {
         name: file.name,
         baseCanvas: c0,
         corners: E.cloneCorners(det0.corners),
         rotation: 0,
         autoDetected: det0.detected,
+        confidence: det0.confidence || 0,
+        aspectHint: 'auto',
         cropStatus: det0.detected ? 'auto' : 'full',
         fromFrontPdf: false
       };
@@ -761,13 +871,15 @@
       // Auto-populate Back side from 2-page PDF if Front was uploaded in dual mode
       if (side === 'front' && loaded.pageCount >= 2 && loaded.canvases.length >= 2 && idState.sideMode === 'dual' && !idState.back.baseCanvas) {
         var c1 = loaded.canvases[1];
-        var det1 = idState.autoCrop ? E.detectDocumentCorners(c1) : { detected: false, corners: E.cloneCorners(E.FULL_FRAME_CORNERS) };
+        var det1 = idState.autoCrop ? E.detectDocumentCorners(c1) : { detected: false, corners: E.cloneCorners(E.FULL_FRAME_CORNERS), confidence: 0 };
         idState.back = {
           name: file.name + ' (पेज 2)',
           baseCanvas: c1,
           corners: E.cloneCorners(det1.corners),
           rotation: 0,
           autoDetected: det1.detected,
+          confidence: det1.confidence || 0,
+          aspectHint: 'auto',
           cropStatus: det1.detected ? 'auto' : 'full',
           fromFrontPdf: true
         };
@@ -801,9 +913,13 @@
     btn.innerHTML = '<span class="spin mr-2"></span> शीट तैयार हो रही है...';
 
     try {
-      var frontCropped = E.applyCropAndRotate(idState.front.baseCanvas, idState.front.corners, idState.front.rotation);
+      var frontCropped = E.applyCropAndRotate(idState.front.baseCanvas, idState.front.corners, idState.front.rotation, {
+        aspectHint: idState.front.aspectHint || 'auto'
+      });
       var backCropped = (idState.sideMode === 'dual' && idState.back.baseCanvas)
-        ? E.applyCropAndRotate(idState.back.baseCanvas, idState.back.corners, idState.back.rotation)
+        ? E.applyCropAndRotate(idState.back.baseCanvas, idState.back.corners, idState.back.rotation, {
+            aspectHint: idState.back.aspectHint || 'auto'
+          })
         : null;
 
       var preserveAspect = !E.isFullFrame(idState.front.corners) || (backCropped && !E.isFullFrame(idState.back.corners)) || idState.autoCrop;
@@ -875,6 +991,7 @@
     pageCanvases: [],
     corners: E.cloneCorners(E.FULL_FRAME_CORNERS),
     rotation: 0,
+    aspectHint: 'auto',
     preset: 'ssc_photo',
     resultBlob: null,
     resultFilename: '',
@@ -912,12 +1029,14 @@
       resizerState.pageCanvases = loaded.canvases;
       resizerState.corners = E.cloneCorners(E.FULL_FRAME_CORNERS);
       resizerState.rotation = 0;
+      resizerState.aspectHint = 'auto';
       resizerState.origBytes = file.size;
       resizerState.resultBlob = null;
 
       $('resizerSelectedFileBar').style.display = 'flex';
       $('resizerFileNameTxt').textContent = file.name + ' (' + formatKb(file.size) + (loaded.isPdf ? ' • ' + loaded.pageCount + ' Pages' : '') + ')';
       $('resizerCropFirstBtn').style.display = loaded.canvases.length === 1 ? 'inline-flex' : 'none';
+      $('resizerCropFirstBtn').textContent = '✂️ Crop';
       $('resizerResultCard').style.display = 'none';
     } catch (err) {
       alert('फ़ाइल लोड नहीं हो सकी: ' + (err.message || err));
@@ -963,8 +1082,10 @@
 
     try {
       var workingPages = resizerState.pageCanvases.slice();
-      if (workingPages.length === 1 && (!E.isFullFrame(resizerState.corners) || resizerState.rotation)) {
-        workingPages[0] = E.applyCropAndRotate(workingPages[0], resizerState.corners, resizerState.rotation);
+      if (workingPages.length === 1 && (!E.isFullFrame(resizerState.corners) || resizerState.rotation || (resizerState.aspectHint && resizerState.aspectHint !== 'auto' && resizerState.aspectHint !== 'free'))) {
+        workingPages[0] = E.applyCropAndRotate(workingPages[0], resizerState.corners, resizerState.rotation, {
+          aspectHint: resizerState.aspectHint || 'auto'
+        });
       }
 
       var stamp = dateStamp();
@@ -1421,9 +1542,13 @@
         corners: pg.corners,
         rotation: pg.rotation,
         enhanceMode: scanState.mode,
-        onSave: async function (newCorners, newRot) {
+        aspectHint: pg.aspectHint || 'auto',
+        autoDetected: pg.autoDetected,
+        confidence: pg.confidence || 0,
+        onSave: async function (newCorners, newRot, newAspect) {
           pg.corners = newCorners;
           pg.rotation = newRot;
+          pg.aspectHint = newAspect || 'auto';
           processScanPagePreview(pg);
           await rebuildScannerOutput();
           renderScannerUI();
@@ -1494,9 +1619,13 @@
           corners: s.corners,
           rotation: s.rotation,
           enhanceMode: idState.mode,
-          onSave: function (newCorners, newRot) {
+          aspectHint: s.aspectHint || 'auto',
+          autoDetected: s.autoDetected,
+          confidence: s.confidence || 0,
+          onSave: function (newCorners, newRot, newAspect) {
             s.corners = newCorners;
             s.rotation = newRot;
+            s.aspectHint = newAspect || 'auto';
             s.cropStatus = E.isFullFrame(newCorners) ? 'full' : 'manual';
             idState.resultPreviewUrl = '';
             renderIdJoinerUI();
@@ -1556,11 +1685,15 @@
         corners: resizerState.corners,
         rotation: resizerState.rotation,
         enhanceMode: 'color',
-        onSave: function (newCorners, newRot) {
+        aspectHint: resizerState.aspectHint || 'auto',
+        autoDetected: false,
+        confidence: 0,
+        onSave: function (newCorners, newRot, newAspect) {
           resizerState.corners = newCorners;
           resizerState.rotation = newRot;
+          resizerState.aspectHint = newAspect || 'auto';
           var btn = $('resizerCropFirstBtn');
-          if (btn) btn.textContent = (!E.isFullFrame(newCorners) || newRot) ? '✂️ Cropped ✓' : '✂️ Crop';
+          if (btn) btn.textContent = (!E.isFullFrame(newCorners) || newRot || (resizerState.aspectHint !== 'auto' && resizerState.aspectHint !== 'free')) ? '✂️ Cropped ✓' : '✂️ Crop';
           $('resizerResultCard').style.display = 'none';
         }
       });
