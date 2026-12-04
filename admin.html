@@ -359,6 +359,41 @@ tailwind.config = {
           </div>
 
         </div>
+
+        <!-- Tool 4: Customer Self-Service Smart Tools QR -->
+        <div class="mt-4 bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div class="flex-1 min-w-0 w-full space-y-2.5 text-left">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-base shrink-0">🛠️</span>
+              <div>
+                <div class="text-xs font-extrabold text-white">4. Customer Smart Tools (Scanner • ID Joiner • KB Resizer)</div>
+                <div class="text-[11px] text-slate-400">Grahak khud phone par Doc Scan, Aadhaar Join ya SSC/UPSC KB Resize karega</div>
+              </div>
+            </div>
+
+            <div id="toolsQrSubSelector" class="flex flex-wrap gap-1.5">
+              <button type="button" data-admin-tool="tools" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold transition">🛠️ All Tools Hub</button>
+              <button type="button" data-admin-tool="scanner" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition">📷 Doc Scanner</button>
+              <button type="button" data-admin-tool="id-joiner" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition">💳 ID Card Joiner</button>
+              <button type="button" data-admin-tool="resizer" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition">⚖️ KB Resizer</button>
+            </div>
+
+            <div id="toolsToolUrl" class="text-[11px] font-mono text-slate-400 truncate bg-slate-950 px-2.5 py-1.5 rounded-md"></div>
+
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="copyToolsUrlBtn" class="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg transition">
+                📋 Copy Tools Link
+              </button>
+              <button type="button" id="openToolsBtn" class="py-1.5 px-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition">
+                🔗 Kholein (Test)
+              </button>
+            </div>
+          </div>
+
+          <div class="shrink-0 text-center">
+            <div id="toolsToolQR" class="qr-canvas-holder"></div>
+          </div>
+        </div>
       </div>
 
       <!-- Filter Tabs Navigation -->
@@ -646,21 +681,73 @@ tailwind.config = {
     return pBase + '/index.html?tool=drop&agent=' + lanIp + ':' + lanPort;
   }
 
+  var selectedAdminSubTool = localStorage.getItem('cyberprint_admin_subtool') || 'tools';
+
+  function getToolsUrl(){
+    var base = (qrAccessMode === 'lan')
+      ? ('http://' + lanIp + ':' + lanPort + '/index.html')
+      : (publicBaseUrl.replace(/\/+$/, '') + '/index.html');
+    var params = ['tool=' + encodeURIComponent(selectedAdminSubTool)];
+    if(storageMode === 'local') params.push('storage=local');
+    params.push('agent=' + lanIp + ':' + lanPort);
+    return base + '?' + params.join('&');
+  }
+
+  function updateToolsSelectorUI(){
+    var box = $('toolsQrSubSelector');
+    if(!box) return;
+    box.querySelectorAll('[data-admin-tool]').forEach(function(b){
+      var isAct = b.dataset.adminTool === selectedAdminSubTool;
+      b.className = isAct
+        ? 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold transition'
+        : 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition';
+    });
+  }
+
+  if($('toolsQrSubSelector')){
+    $('toolsQrSubSelector').querySelectorAll('[data-admin-tool]').forEach(function(b){
+      b.onclick = function(){
+        selectedAdminSubTool = b.dataset.adminTool;
+        localStorage.setItem('cyberprint_admin_subtool', selectedAdminSubTool);
+        updateToolsSelectorUI();
+        updateQRs();
+      };
+    });
+    updateToolsSelectorUI();
+  }
+
   function updateQRs(){
     var pUrl = getPrintToolUrl();
     var dUrl = getDropToolUrl();
+    var tUrl = getToolsUrl();
 
     $('printToolUrl').textContent = pUrl;
     $('dropToolUrl').textContent = dUrl;
+    if($('toolsToolUrl')) $('toolsToolUrl').textContent = tUrl;
 
     if(window.QRCode){
       $('printToolQR').innerHTML = '';
       $('dropToolQR').innerHTML = '';
+      if($('toolsToolQR')) $('toolsToolQR').innerHTML = '';
       try {
         new QRCode($('printToolQR'), { text: pUrl, width: 140, height: 140, correctLevel: QRCode.CorrectLevel.M });
         new QRCode($('dropToolQR'), { text: dUrl, width: 140, height: 140, correctLevel: QRCode.CorrectLevel.M });
+        if($('toolsToolQR')) new QRCode($('toolsToolQR'), { text: tUrl, width: 120, height: 120, correctLevel: QRCode.CorrectLevel.M });
       } catch(e){}
     }
+  }
+
+  if($('copyToolsUrlBtn')){
+    $('copyToolsUrlBtn').onclick = function(){
+      navigator.clipboard.writeText(getToolsUrl()).then(function(){
+        alert('Smart Tools ka link copy ho gaya!');
+      }).catch(function(){});
+    };
+  }
+  if($('openToolsBtn')){
+    $('openToolsBtn').onclick = function(){
+      window.open(getToolsUrl(), '_blank');
+    };
   }
 
   $('copyPrintUrlBtn').onclick = function(){
@@ -1382,7 +1469,7 @@ tailwind.config = {
         '<div class="steps">' +
           '<b>Kaise Print Karein?</b><br/>' +
           '1. Apne phone camera / Google Lens se QR scan karein.<br/>' +
-          '2. Document upload karke B&W ya Color chunein.<br/>' +
+          '2. Document upload, Scan, ID Join ya KB Resize karein.<br/>' +
           '3. Counter se print le kar payment karein.' +
         '</div>' +
         '<div class="price">B&W: \u20b9' + (C.PRICE_BW || 5) + '/page &nbsp;|&nbsp; Color: \u20b9' + (C.PRICE_COLOR || 10) + '/page</div>' +
@@ -1983,7 +2070,7 @@ tailwind.config = {
   // PWA Service Worker & Install Prompt for Admin Panel
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('sw.js?v=4').catch(function(){});
+      navigator.serviceWorker.register('sw.js?v=5').catch(function(){});
     });
   }
 
