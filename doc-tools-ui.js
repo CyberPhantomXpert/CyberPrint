@@ -46,11 +46,24 @@
     }, 1000);
   }
 
+  function iconSvg(name, cls) {
+    if (global.CyberIcons && typeof global.CyberIcons.svg === 'function') {
+      return global.CyberIcons.svg(name, cls || 'w-4 h-4');
+    }
+    return '';
+  }
+
+  function btnIconSpan(name, cls, fallback) {
+    var svg = iconSvg(name, cls || 'w-4 h-4');
+    if (svg) return '<span class="inline-flex items-center justify-center shrink-0">' + svg + '</span>';
+    return fallback ? '<span class="inline-flex items-center justify-center shrink-0">' + esc(fallback) + '</span>' : '';
+  }
+
   var SCAN_MODE_OPTIONS = [
-    { key: 'magic_color', icon: '✨', title: 'Magic Color', desc: 'परछाई हटायें, साफ़ रंग' },
-    { key: 'bw_xerox', icon: '🖨️', title: 'B&W Xerox', desc: 'लेज़र कॉपी लुक' },
-    { key: 'bw_text', icon: '📃', title: 'Pure B&W Text', desc: 'सफ़ेद पेज, डार्क अक्षर' },
-    { key: 'color', icon: '📷', title: 'Original Color', desc: 'बिना फ़िल्टर असली' }
+    { key: 'magic_color', iconKey: 'sparkles', iconCls: 'bg-indigo-50 text-indigo-600 border-indigo-100', title: 'साफ़ कलर', desc: 'परछाई हटें, साफ़ रंग' },
+    { key: 'bw_xerox', iconKey: 'bwXerox', iconCls: 'bg-slate-100 text-slate-700 border-slate-200', title: 'B&W कॉपी', desc: 'ज़ेरॉक्स जैसा साफ़' },
+    { key: 'bw_text', iconKey: 'bwText', iconCls: 'bg-blue-50 text-blue-700 border-blue-100', title: 'डार्क टेक्स्ट', desc: 'सफ़ेद पेज, गहरे अक्षर' },
+    { key: 'color', iconKey: 'colorPalette', iconCls: 'bg-amber-50 text-amber-600 border-amber-100', title: 'असली कलर', desc: 'बिना बदलाव असली Photo' }
   ];
 
   // ---------------------------------------------------------------------------
@@ -71,7 +84,7 @@
     scanPreview: false,
     drag: null,
     onSave: null,
-    title: 'डॉक्यूमेंट क्रॉप व स्कैन'
+    title: 'बॉर्डर ठीक करें'
   };
 
   function rebuildCropRotatedCanvas() {
@@ -83,11 +96,11 @@
     var badge = $('docCropConfBadge');
     if (!badge) return;
     if (!E.isFullFrame(cropModalState.corners) && cropModalState.autoDetected && cropModalState.confidence >= 0.55) {
-      badge.className = 'inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0';
-      badge.textContent = '✨ Auto-Detected';
+      badge.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0';
+      badge.innerHTML = btnIconSpan('sparkles', 'w-3 h-3') + '<span>ऑटो सेट</span>';
     } else {
-      badge.className = 'inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/40 shrink-0';
-      badge.textContent = '✋ कोने एडजस्ट करें';
+      badge.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-500/40 shrink-0';
+      badge.innerHTML = btnIconSpan('crop', 'w-3 h-3') + '<span>बॉर्डर ठीक करें</span>';
     }
   }
 
@@ -125,7 +138,7 @@
     if (cropModalState.scanPreview) {
       canvas.style.display = 'none';
       if (imgEl) imgEl.style.display = 'block';
-      if (tagEl) tagEl.style.display = 'inline-block';
+      if (tagEl) tagEl.style.display = 'inline-flex';
       return;
     }
 
@@ -278,11 +291,12 @@
     cropModalState.scanPreview = false;
     cropModalState.drag = null;
     cropModalState.onSave = opts.onSave;
-    cropModalState.title = opts.title || 'डॉक्यूमेंट क्रॉप व स्कैन';
+    cropModalState.title = opts.title || 'बॉर्डर ठीक करें';
 
     var modal = $('docCropModal');
     if (!modal) return;
     $('docCropTitle').textContent = cropModalState.title;
+    hydrateCropModalControls();
     updateCropConfidenceBadge();
     updateCropAspectButtons();
     updateCropScanToggleBtn();
@@ -298,19 +312,62 @@
     cropModalState.drag = null;
   }
 
+  function hydrateCropModalControls() {
+    var autoBtn = $('docCropAutoBtn');
+    if (autoBtn) {
+      autoBtn.className = 'px-2.5 py-1.5 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition inline-flex items-center gap-1';
+      autoBtn.innerHTML = btnIconSpan('autoTarget', 'w-3.5 h-3.5') + '<span>ऑटो सेट</span>';
+    }
+    var rotLeftBtn = $('docCropRotLeftBtn');
+    if (rotLeftBtn) {
+      rotLeftBtn.className = 'px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition inline-flex items-center gap-1';
+      rotLeftBtn.innerHTML = btnIconSpan('rotateLeft', 'w-3.5 h-3.5') + '<span>90°</span>';
+    }
+    var rotRightBtn = $('docCropRotRightBtn');
+    if (rotRightBtn) {
+      rotRightBtn.className = 'px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition inline-flex items-center gap-1';
+      rotRightBtn.innerHTML = btnIconSpan('rotateRight', 'w-3.5 h-3.5') + '<span>90°</span>';
+    }
+    var fullBtn = $('docCropFullBtn');
+    if (fullBtn) {
+      fullBtn.className = 'px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition inline-flex items-center gap-1';
+      fullBtn.innerHTML = btnIconSpan('frameFull', 'w-3.5 h-3.5') + '<span>पूरा फ़ोटो</span>';
+    }
+    var aspectGrp = $('docCropAspectGroup');
+    if (aspectGrp) {
+      var aspectLabels = { auto: 'ऑटो', a4: 'A4', id_card: 'ID Card', free: 'फ्री' };
+      aspectGrp.querySelectorAll('[data-aspect]').forEach(function (btn) {
+        var lbl = aspectLabels[btn.dataset.aspect];
+        if (lbl) btn.textContent = lbl;
+      });
+    }
+    var tagEl = $('docCropScanTag');
+    if (tagEl) {
+      tagEl.className = 'absolute top-3 left-3 bg-emerald-600/90 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow inline-flex items-center gap-1';
+      tagEl.innerHTML = btnIconSpan('sparkles', 'w-3 h-3') + '<span>साफ़ स्कैन व्यू</span>';
+    }
+    var applyBtn = $('docCropApplyBtn');
+    if (applyBtn) {
+      applyBtn.className = 'w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm rounded-xl shadow-lg transition tap-tactile flex items-center justify-center gap-1.5';
+      applyBtn.innerHTML = btnIconSpan('checkCircle', 'w-4 h-4') + '<span>क्रॉप सेव करें</span>';
+    }
+  }
+
   function updateCropScanToggleBtn() {
     var btn = $('docCropScanPreviewBtn');
     if (!btn) return;
     if (cropModalState.scanPreview) {
-      btn.className = 'px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold transition flex items-center gap-1';
-      btn.innerHTML = '<span>✂️</span><span>Edit Crop</span>';
+      btn.className = 'px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold transition inline-flex items-center gap-1';
+      btn.innerHTML = btnIconSpan('crop', 'w-3.5 h-3.5') + '<span>बॉर्डर बदलें</span>';
     } else {
-      btn.className = 'px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1';
-      btn.innerHTML = '<span>✨</span><span>Scan Preview</span>';
+      btn.className = 'px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition inline-flex items-center gap-1';
+      btn.innerHTML = btnIconSpan('sparkles', 'w-3.5 h-3.5') + '<span>स्कैन देखें</span>';
     }
   }
 
   function initCropModalEvents() {
+    hydrateCropModalControls();
+    updateCropScanToggleBtn();
     var canvas = $('docCropCanvas');
     if (!canvas) return;
 
@@ -580,7 +637,7 @@
         var pg = scanState.pages[curIdx];
         if (pg) {
           openCropModal({
-            title: 'Scanner क्रॉप (Page ' + (curIdx + 1) + ')',
+            title: 'पेज ' + (curIdx + 1) + ' — बॉर्डर ठीक करें',
             baseCanvas: pg.baseCanvas,
             corners: pg.corners,
             rotation: pg.rotation,
@@ -600,7 +657,7 @@
         }
       }
     } catch (err) {
-      alert('फ़ाइल पढ़ने में समस्या हुई: ' + (err.message || err));
+      alert('फ़ाइल खुल नहीं पाई: ' + (err.message || 'कृपया दूसरी Photo या PDF चुनें'));
     } finally {
       if (statusEl) statusEl.style.display = 'none';
     }
@@ -653,7 +710,7 @@
 
     var active = scanState.pages[scanState.activeIdx] || scanState.pages[0];
     $('scanActivePreviewImg').src = active.previewUrl;
-    $('scanActivePageBadge').textContent = 'Page ' + (scanState.activeIdx + 1) + ' of ' + scanState.pages.length;
+    $('scanActivePageBadge').textContent = 'पेज ' + (scanState.activeIdx + 1) + ' / ' + scanState.pages.length;
 
     // Pages thumbnail strip
     var stripHtml = '';
@@ -662,13 +719,13 @@
       stripHtml +=
         '<div class="shrink-0 w-20 p-1.5 rounded-xl border-2 transition cursor-pointer bg-white ' +
           (isAct ? 'border-indigo-600 ring-2 ring-indigo-200' : 'border-slate-200') + '" data-scan-idx="' + idx + '">' +
-          '<img src="' + pg.previewUrl + '" class="w-full h-20 object-contain rounded-lg bg-slate-100" alt="Page ' + (idx + 1) + '" />' +
+          '<img src="' + esc(pg.previewUrl) + '" class="w-full h-20 object-contain rounded-lg bg-slate-100" alt="पेज ' + (idx + 1) + '" />' +
           '<div class="flex items-center justify-between mt-1 text-[10px] font-bold text-slate-700">' +
-            '<span>P.' + (idx + 1) + '</span>' +
+            '<span>पेज ' + (idx + 1) + '</span>' +
             '<div class="flex items-center gap-0.5">' +
-              (idx > 0 ? '<button type="button" class="scan-move-left px-1 hover:text-indigo-600" data-idx="' + idx + '">&lsaquo;</button>' : '') +
-              (idx < scanState.pages.length - 1 ? '<button type="button" class="scan-move-right px-1 hover:text-indigo-600" data-idx="' + idx + '">&rsaquo;</button>' : '') +
-              '<button type="button" class="scan-del-btn px-1 text-rose-500 hover:text-rose-700" data-idx="' + idx + '">&times;</button>' +
+              (idx > 0 ? '<button type="button" class="scan-move-left p-0.5 rounded hover:bg-indigo-50 hover:text-indigo-600 inline-flex items-center justify-center" data-idx="' + idx + '" aria-label="बाएं ले जाएं">' + btnIconSpan('arrowLeft', 'w-3 h-3', '‹') + '</button>' : '') +
+              (idx < scanState.pages.length - 1 ? '<button type="button" class="scan-move-right p-0.5 rounded hover:bg-indigo-50 hover:text-indigo-600 inline-flex items-center justify-center" data-idx="' + idx + '" aria-label="दाएं ले जाएं">' + btnIconSpan('arrowRight', 'w-3 h-3', '›') + '</button>' : '') +
+              '<button type="button" class="scan-del-btn p-0.5 rounded text-rose-500 hover:bg-rose-50 hover:text-rose-700 inline-flex items-center justify-center" data-idx="' + idx + '" aria-label="पेज हटाएं">' + btnIconSpan('trash', 'w-3 h-3', '×') + '</button>' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -725,13 +782,13 @@
     $('scanFilterGroup').querySelectorAll('[data-scan-mode]').forEach(function (btn) {
       var m = btn.dataset.scanMode;
       btn.className = (m === scanState.mode)
-        ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-left transition tap-tactile'
-        : 'p-2.5 rounded-xl border border-slate-200 bg-white hover:border-slate-300 text-left transition tap-tactile';
+        ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-left transition tap-tactile flex items-center gap-2'
+        : 'p-2.5 rounded-xl border border-slate-200 bg-white hover:border-slate-300 text-left transition tap-tactile flex items-center gap-2';
     });
 
     // Output summary
     var szText = scanState.outputBlob ? formatKb(scanState.outputBlob.size) : '';
-    $('scanOutputSummary').textContent = scanState.pages.length + ' Page PDF • ' + szText;
+    $('scanOutputSummary').textContent = scanState.pages.length + ' पेज PDF • ' + szText;
     $('scanDownloadJpgBtn').style.display = scanState.outputJpgBlob ? 'flex' : 'none';
   }
 
@@ -777,17 +834,17 @@
 
     bar.style.display = 'flex';
     if (nameEl) nameEl.textContent = s.name || 'document';
-    var rotTxt = s.rotation ? (' • ' + s.rotation + '°') : '';
+    var rotTxt = s.rotation ? (' · ' + s.rotation + '°') : '';
     if (badgeEl) {
       if (s.cropStatus === 'auto' && !E.isFullFrame(s.corners)) {
-        badgeEl.className = 'inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800';
-        badgeEl.textContent = '✨ Auto-Cropped' + rotTxt;
+        badgeEl.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800';
+        badgeEl.innerHTML = btnIconSpan('sparkles', 'w-3 h-3') + '<span>ऑटो क्रॉप' + esc(rotTxt) + '</span>';
       } else if (!E.isFullFrame(s.corners)) {
-        badgeEl.className = 'inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800';
-        badgeEl.textContent = '✋ Manual Crop' + rotTxt;
+        badgeEl.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800';
+        badgeEl.innerHTML = btnIconSpan('crop', 'w-3 h-3') + '<span>बॉर्डर सेट' + esc(rotTxt) + '</span>';
       } else {
-        badgeEl.className = 'inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700';
-        badgeEl.textContent = '⬜ Full Frame' + rotTxt;
+        badgeEl.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700';
+        badgeEl.innerHTML = btnIconSpan('frameFull', 'w-3 h-3') + '<span>पूरा फ़ोटो' + esc(rotTxt) + '</span>';
       }
     }
     if (thumb) {
@@ -805,29 +862,29 @@
   function renderIdJoinerUI() {
     var isSingle = idState.sideMode === 'single';
     $('idModeDualBtn').className = !isSingle
-      ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-left transition tap-tactile'
-      : 'p-2.5 rounded-xl border border-slate-200 bg-white text-left transition tap-tactile';
+      ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-left transition tap-tactile flex items-center gap-2'
+      : 'p-2.5 rounded-xl border border-slate-200 bg-white text-left transition tap-tactile flex items-center gap-2';
     $('idModeSingleBtn').className = isSingle
-      ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-left transition tap-tactile'
-      : 'p-2.5 rounded-xl border border-slate-200 bg-white text-left transition tap-tactile';
+      ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-left transition tap-tactile flex items-center gap-2'
+      : 'p-2.5 rounded-xl border border-slate-200 bg-white text-left transition tap-tactile flex items-center gap-2';
 
     $('idBackCardBox').style.display = isSingle ? 'none' : 'block';
     $('idFrontTitle').textContent = isSingle
-      ? 'Document / ID Card (PAN, Voter ID, Cert)'
-      : '1. Front Side (सामने का भाग / PDF पेज 1)';
+      ? 'ID Card या डॉक्यूमेंट चुनें'
+      : '1. सामने का हिस्सा';
 
     var sel = $('idLayoutSelect');
     if (sel && sel.options.length >= 3) {
-      sel.options[0].text = isSingle ? 'A4 पेपर - सिंगल कार्ड (Standard Xerox)' : 'A4 पेपर - ऊपर-नीचे (Standard Xerox)';
-      sel.options[1].text = isSingle ? 'A4 पेपर - 2 कॉपी अगल-बगल (2x Copies)' : 'A4 पेपर - अगल-बगल (Side-by-Side)';
-      sel.options[2].text = isSingle ? 'PVC कार्ड साइज (Single CR-80)' : 'PVC पॉकेट लेमिनेशन साइज (Pocket Fold)';
+      sel.options[0].text = isSingle ? 'A4 पेज — 1 कॉपी' : 'A4 पेज — ऊपर और नीचे';
+      sel.options[1].text = isSingle ? 'A4 पेज — 2 कॉपी साथ' : 'A4 पेज — अगल-बगल';
+      sel.options[2].text = isSingle ? 'PVC कार्ड साइज़' : 'PVC पॉकेट कार्ड साइज़';
     }
 
     $('idFilterGroup').querySelectorAll('[data-id-mode]').forEach(function (b) {
       var m = b.dataset.idMode;
       b.className = (m === idState.mode)
-        ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-left transition tap-tactile'
-        : 'p-2.5 rounded-xl border border-slate-200 bg-white hover:border-slate-300 text-left transition tap-tactile';
+        ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-left transition tap-tactile flex items-center gap-2'
+        : 'p-2.5 rounded-xl border border-slate-200 bg-white hover:border-slate-300 text-left transition tap-tactile flex items-center gap-2';
     });
 
     drawCardThumb('front');
@@ -883,7 +940,7 @@
           cropStatus: det1.detected ? 'auto' : 'full',
           fromFrontPdf: true
         };
-        if ($('idBackAutoPdfHint')) $('idBackAutoPdfHint').style.display = 'inline-block';
+        if ($('idBackAutoPdfHint')) $('idBackAutoPdfHint').style.display = 'inline-flex';
       } else if (side === 'back' && $('idBackAutoPdfHint')) {
         $('idBackAutoPdfHint').style.display = 'none';
       }
@@ -891,7 +948,7 @@
       idState.resultPreviewUrl = '';
       renderIdJoinerUI();
     } catch (err) {
-      alert('कार्ड लोड नहीं हो सका: ' + (err.message || err));
+      alert('कार्ड खुल नहीं पाया: ' + (err.message || err));
     } finally {
       if (loader) loader.style.display = 'none';
     }
@@ -899,11 +956,11 @@
 
   async function generateIdCardOutput() {
     if (!idState.front.baseCanvas) {
-      alert('कृपया पहले Front साइड की फोटो या PDF चुनें!');
+      alert('कृपया पहले सामने की साइड की Photo या PDF चुनें।');
       return;
     }
     if (idState.sideMode === 'dual' && !idState.back.baseCanvas) {
-      alert('कृपया Back साइड की फोटो चुनें (या सिंगल साइड मोड चुनें)!');
+      alert('कृपया पीछे की साइड की Photo चुनें, या एक साइड मोड चुनें।');
       return;
     }
 
@@ -975,7 +1032,7 @@
       var resCard = $('idResultCard');
       if (resCard) resCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (err) {
-      alert('आईडी शीट बनाने में त्रुटि: ' + (err.message || err));
+      alert('ID Card शीट बनाने में दिक्कत आई: ' + (err.message || err));
     } finally {
       btn.disabled = false;
       btn.innerHTML = origHtml;
@@ -1012,9 +1069,11 @@
     box.style.display = isCustom ? 'block' : 'none';
     if (btn) {
       btn.className = isCustom
-        ? 'text-[11px] font-bold text-white bg-indigo-600 border border-indigo-600 px-2.5 py-1 rounded-lg transition'
-        : 'text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg transition';
-      btn.textContent = isCustom ? '✓ Custom Active' : '⚙️ Custom Size';
+        ? 'text-[11px] font-bold text-white bg-indigo-600 border border-indigo-600 px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1'
+        : 'text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1';
+      btn.innerHTML = isCustom
+        ? (btnIconSpan('checkCircle', 'w-3.5 h-3.5') + '<span>कस्टम चालू है</span>')
+        : (btnIconSpan('sliders', 'w-3.5 h-3.5') + '<span>कस्टम साइज़</span>');
     }
   }
 
@@ -1034,12 +1093,12 @@
       resizerState.resultBlob = null;
 
       $('resizerSelectedFileBar').style.display = 'flex';
-      $('resizerFileNameTxt').textContent = file.name + ' (' + formatKb(file.size) + (loaded.isPdf ? ' • ' + loaded.pageCount + ' Pages' : '') + ')';
+      $('resizerFileNameTxt').textContent = file.name + ' (' + formatKb(file.size) + (loaded.isPdf ? ' • ' + loaded.pageCount + ' पेज' : '') + ')';
       $('resizerCropFirstBtn').style.display = loaded.canvases.length === 1 ? 'inline-flex' : 'none';
-      $('resizerCropFirstBtn').textContent = '✂️ Crop';
+      $('resizerCropFirstBtn').innerHTML = btnIconSpan('crop', 'w-3.5 h-3.5') + '<span>क्रॉप करें</span>';
       $('resizerResultCard').style.display = 'none';
     } catch (err) {
-      alert('फ़ाइल लोड नहीं हो सकी: ' + (err.message || err));
+      alert('फ़ाइल खुल नहीं पाई: ' + (err.message || err));
     } finally {
       if (loader) loader.style.display = 'none';
     }
@@ -1047,7 +1106,7 @@
 
   async function runResizerCompress() {
     if (!resizerState.pageCanvases.length) {
-      alert('कृपया पहले फोटो या डॉक्यूमेंट चुनें!');
+      alert('कृपया पहले Photo या PDF चुनें।');
       return;
     }
     var presetKey = $('resizerPresetSelect').value;
@@ -1057,7 +1116,7 @@
       maxKb = Math.max(2, parseInt($('resizerCustomMaxKb').value || '100', 10));
       minKb = Math.max(1, parseInt($('resizerCustomMinKb').value || '10', 10));
       if (minKb > maxKb) {
-        alert('कृपया सही Min और Max KB डालें (Min <= Max)!');
+        alert('कम से कम KB, अधिकतम KB से ज़्यादा नहीं हो सकता।');
         return;
       }
       var cw = $('resizerCustomW').value.trim();
@@ -1078,7 +1137,7 @@
     var btn = $('resizerCompressBtn');
     var origHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<span class="spin mr-2"></span> सटीक KB सेट हो रहा है...';
+    btn.innerHTML = '<span class="spin mr-2"></span> सही KB सेट हो रहा है...';
 
     try {
       var workingPages = resizerState.pageCanvases.slice();
@@ -1097,8 +1156,8 @@
         resizerState.resultFilename = 'resized_' + presetKey + '_' + stamp + '.pdf';
         resizerState.resultPreviewUrl = '';
         resizerState.dimsText = pdfOut.pageCount > 1
-          ? (pdfOut.pageCount + ' Pages PDF')
-          : (pdfOut.width + ' × ' + pdfOut.height + ' px (PDF)');
+          ? (pdfOut.pageCount + ' पेज PDF')
+          : (pdfOut.width + ' × ' + pdfOut.height + ' px · PDF');
       } else {
         var imgOut = await E.compressImageToKb(workingPages[0], {
           minKb: minKb, maxKb: maxKb, targetW: targetW, targetH: targetH
@@ -1108,7 +1167,7 @@
         var prevUrl = URL.createObjectURL(resizerState.resultBlob);
         if (resizerState.resultPreviewUrl) URL.revokeObjectURL(resizerState.resultPreviewUrl);
         resizerState.resultPreviewUrl = prevUrl;
-        resizerState.dimsText = imgOut.width + ' × ' + imgOut.height + ' px (JPEG)';
+        resizerState.dimsText = imgOut.width + ' × ' + imgOut.height + ' px · JPEG';
       }
 
       resizerState.finalBytes = resizerState.resultBlob.size;
@@ -1116,7 +1175,7 @@
 
       $('resizerOrigSizeBadge').textContent = formatKb(resizerState.origBytes);
       $('resizerFinalSizeBadge').textContent = formatKb(resizerState.finalBytes);
-      $('resizerRangeTxt').textContent = 'टारगेट: ' + resizerState.rangeText;
+      $('resizerRangeTxt').textContent = 'रेंज: ' + resizerState.rangeText;
       $('resizerDimsBadge').textContent = resizerState.dimsText;
 
       var prevEl = $('resizerPreviewThumb');
@@ -1131,7 +1190,7 @@
       }
       $('resizerResultCard').style.display = 'block';
     } catch (err) {
-      alert('कंप्रेस करने में त्रुटि: ' + (err.message || err));
+      alert('फ़ाइल का साइज़ बदलने में दिक्कत आई: ' + (err.message || err));
     } finally {
       btn.disabled = false;
       btn.innerHTML = origHtml;
@@ -1158,8 +1217,8 @@
     document.querySelectorAll('[data-subtool]').forEach(function (b) {
       var isAct = b.dataset.subtool === activeSubTool;
       b.className = isAct
-        ? 'flex-1 py-1.5 px-2 rounded-lg text-[11px] font-black bg-indigo-600 text-white shadow-xs transition tap-tactile whitespace-nowrap'
-        : 'flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 transition tap-tactile whitespace-nowrap';
+        ? 'flex-1 py-1.5 px-2 rounded-lg text-[11px] font-black bg-indigo-600 text-white shadow-xs transition tap-tactile whitespace-nowrap inline-flex items-center justify-center gap-1'
+        : 'flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 transition tap-tactile whitespace-nowrap inline-flex items-center justify-center gap-1';
     });
 
     try {
@@ -1172,39 +1231,42 @@
 
   function buildToolsMarkup() {
     var presetOptionsHtml =
-      '<optgroup label="Custom Resize (मनपसंद साइज़ व KB)">' +
-        '<option value="custom">⚙️ Custom Size (मनपसंद KB, पिक्सेल व PDF/JPG)</option>' +
+      '<optgroup label="मनपसंद साइज़">' +
+        '<option value="custom">कस्टम साइज़ — अपना KB व पिक्सेल चुनें</option>' +
       '</optgroup>' +
-      '<optgroup label="SSC Portals">' +
-        '<option value="ssc_photo" selected>SSC - Passport Photo (20–50 KB)</option>' +
-        '<option value="ssc_sign">SSC - Signature (10–20 KB)</option>' +
+      '<optgroup label="SSC फ़ॉर्म">' +
+        '<option value="ssc_photo" selected>SSC — पासपोर्ट Photo (20–50 KB)</option>' +
+        '<option value="ssc_sign">SSC — सिग्नेचर (10–20 KB)</option>' +
       '</optgroup>' +
-      '<optgroup label="UPSC Portals">' +
-        '<option value="upsc_photo">UPSC - Photo (20–300 KB)</option>' +
-        '<option value="upsc_sign">UPSC - Signature (20–300 KB)</option>' +
+      '<optgroup label="UPSC फ़ॉर्म">' +
+        '<option value="upsc_photo">UPSC — Photo (20–300 KB)</option>' +
+        '<option value="upsc_sign">UPSC — सिग्नेचर (20–300 KB)</option>' +
       '</optgroup>' +
-      '<optgroup label="Railway (RRB)">' +
-        '<option value="rrb_photo">Railway - Photo (20–50 KB)</option>' +
-        '<option value="rrb_sign">Railway - Signature (10–20 KB)</option>' +
+      '<optgroup label="रेलवे (RRB)">' +
+        '<option value="rrb_photo">रेलवे — Photo (20–50 KB)</option>' +
+        '<option value="rrb_sign">रेलवे — सिग्नेचर (10–20 KB)</option>' +
       '</optgroup>' +
-      '<optgroup label="State Police Bharti">' +
-        '<option value="police_photo">Police Bharti - Photo (20–50 KB)</option>' +
-        '<option value="police_sign">Police Bharti - Signature (10–20 KB)</option>' +
+      '<optgroup label="पुलिस भर्ती">' +
+        '<option value="police_photo">पुलिस भर्ती — Photo (20–50 KB)</option>' +
+        '<option value="police_sign">पुलिस भर्ती — सिग्नेचर (10–20 KB)</option>' +
       '</optgroup>' +
       '<optgroup label="NTA (NEET / JEE / CUET)">' +
-        '<option value="nta_photo">NTA - Photo (10–200 KB)</option>' +
-        '<option value="nta_sign">NTA - Signature (4–30 KB)</option>' +
+        '<option value="nta_photo">NTA — Photo (10–200 KB)</option>' +
+        '<option value="nta_sign">NTA — सिग्नेचर (4–30 KB)</option>' +
       '</optgroup>' +
-      '<optgroup label="Certificates &amp; PDFs">' +
-        '<option value="doc_pdf_100kb">Caste / Domicile / Income Cert (PDF &lt; 100 KB)</option>' +
-        '<option value="doc_pdf_200kb">Marksheet / Document (PDF &lt; 200 KB)</option>' +
+      '<optgroup label="सर्टिफ़िकेट व PDF">' +
+        '<option value="doc_pdf_100kb">जाति / निवास / आय प्रमाण पत्र (PDF &lt; 100 KB)</option>' +
+        '<option value="doc_pdf_200kb">मार्कशीट / डॉक्यूमेंट (PDF &lt; 200 KB)</option>' +
       '</optgroup>';
 
     var filterCardsHtml = function (attrName) {
       return SCAN_MODE_OPTIONS.map(function (m) {
-        return '<button type="button" ' + attrName + '="' + m.key + '" class="p-2.5 rounded-xl border border-slate-200 bg-white text-left transition tap-tactile">' +
-          '<div class="text-xs font-extrabold text-slate-900">' + m.icon + ' ' + m.title + '</div>' +
-          '<div class="text-[10px] text-slate-500 mt-0.5">' + m.desc + '</div>' +
+        return '<button type="button" ' + attrName + '="' + m.key + '" class="p-2.5 rounded-xl border border-slate-200 bg-white text-left transition tap-tactile flex items-center gap-2">' +
+          '<span class="w-7 h-7 rounded-lg border ' + m.iconCls + ' inline-flex items-center justify-center shrink-0">' + iconSvg(m.iconKey, 'w-4 h-4') + '</span>' +
+          '<span class="min-w-0">' +
+            '<span class="block text-xs font-extrabold text-slate-900 leading-tight">' + esc(m.title) + '</span>' +
+            '<span class="block text-[10px] text-slate-500 mt-0.5 leading-tight">' + esc(m.desc) + '</span>' +
+          '</span>' +
         '</button>';
       }).join('');
     };
@@ -1212,75 +1274,75 @@
     return '' +
       '<!-- Sticky Sub-Tool Pill Switcher (shown inside active tool) -->' +
       '<div id="toolsSubNavStrip" style="display:none" class="bg-white border border-slate-200 rounded-2xl p-1.5 flex items-center gap-1 shadow-xs">' +
-        '<button type="button" id="toolsBackHubBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:bg-slate-100 shrink-0">&larr;</button>' +
-        '<button type="button" data-subtool="scanner">📷 Scanner</button>' +
-        '<button type="button" data-subtool="id-joiner">💳 ID Join</button>' +
-        '<button type="button" data-subtool="resizer">⚖️ Resizer</button>' +
+        '<button type="button" id="toolsBackHubBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:bg-slate-100 shrink-0 inline-flex items-center justify-center" aria-label="पीछे जाएं">' + btnIconSpan('arrowLeft', 'w-4 h-4', '←') + '</button>' +
+        '<button type="button" data-subtool="scanner">' + btnIconSpan('docScan', 'w-3.5 h-3.5') + '<span>स्कैनर</span></button>' +
+        '<button type="button" data-subtool="id-joiner">' + btnIconSpan('idCardPair', 'w-3.5 h-3.5') + '<span>ID Card</span></button>' +
+        '<button type="button" data-subtool="resizer">' + btnIconSpan('resizer', 'w-3.5 h-3.5') + '<span>KB साइज़</span></button>' +
       '</div>' +
 
       '<!-- HUB VIEW -->' +
       '<div id="toolsSubHub" class="space-y-3 step-enter">' +
         '<div class="bg-gradient-to-r from-indigo-600 to-blue-600 rounded-2xl p-4 text-white shadow-sm text-center">' +
-          '<div class="inline-flex items-center gap-1.5 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1"><span>🛠️</span> सेल्फ-सर्विस स्मार्ट टूल्स</div>' +
-          '<h2 class="text-base font-black">डॉक्यूमेंट स्कैन, आईडी जॉइन व KB रिसाइज़र</h2>' +
-          '<p class="text-xs text-indigo-100 mt-0.5">सीधे अपने फोन पर तैयार करें — डाउनलोड करें या काउंटर पर प्रिंट भेजें</p>' +
+          '<div class="inline-flex items-center gap-1.5 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1">' + btnIconSpan('toolsSpark', 'w-3.5 h-3.5') + '<span>स्मार्ट टूल्स</span></div>' +
+          '<h2 class="text-base font-black">डॉक्यूमेंट स्कैन, ID Card और KB साइज़</h2>' +
+          '<p class="text-xs text-indigo-100 mt-0.5">अपने फ़ोन पर तैयार करें — सेव करें या काउंटर पर प्रिंट भेजें</p>' +
         '</div>' +
 
         '<div class="space-y-2.5">' +
           '<button type="button" data-open-sub="scanner" class="w-full bg-white hover:border-indigo-400 border-2 border-slate-200 rounded-2xl p-4 text-left shadow-xs flex items-center justify-between gap-3 transition tap-tactile">' +
             '<div class="flex items-center gap-3">' +
-              '<div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl shrink-0">📷</div>' +
+              '<div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">' + iconSvg('docScan', 'w-6 h-6') + '</div>' +
               '<div>' +
-                '<div class="text-sm font-black text-slate-900">Document Scanner (PDF बनाएं)</div>' +
-                '<div class="text-xs text-slate-500 mt-0.5">ऑटो-क्रॉप, परछाई साफ़ (Magic Color / B&amp;W) व मल्टी-पेज PDF</div>' +
+                '<div class="text-sm font-black text-slate-900">डॉक्यूमेंट स्कैन व PDF बनाएं</div>' +
+                '<div class="text-xs text-slate-500 mt-0.5">फ़ोटो अपने आप सीधा व साफ़ होगा, कई पेज की PDF बनाएं</div>' +
               '</div>' +
             '</div>' +
-            '<span class="text-indigo-600 font-black text-sm shrink-0">&rarr;</span>' +
+            '<span class="text-indigo-600 shrink-0 inline-flex items-center">' + btnIconSpan('arrowRight', 'w-4 h-4', '→') + '</span>' +
           '</button>' +
 
           '<button type="button" data-open-sub="id-joiner" class="w-full bg-white hover:border-blue-400 border-2 border-slate-200 rounded-2xl p-4 text-left shadow-xs flex items-center justify-between gap-3 transition tap-tactile">' +
             '<div class="flex items-center gap-3">' +
-              '<div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl shrink-0">💳</div>' +
+              '<div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">' + iconSvg('idCardPair', 'w-6 h-6') + '</div>' +
               '<div>' +
-                '<div class="text-sm font-black text-slate-900">Aadhaar / ID Card Joiner</div>' +
-                '<div class="text-xs text-slate-500 mt-0.5">आगे-पीछे जोड़ें (A4 ज़ेरॉक्स या PVC साइज) • 2-पेज PDF ऑटो-स्प्लिट</div>' +
+                '<div class="text-sm font-black text-slate-900">आधार / ID Card जोड़ें</div>' +
+                '<div class="text-xs text-slate-500 mt-0.5">A4 ज़ेरॉक्स या PVC साइज़ में सेट करें • 2-पेज PDF भी चलेगी</div>' +
               '</div>' +
             '</div>' +
-            '<span class="text-blue-600 font-black text-sm shrink-0">&rarr;</span>' +
+            '<span class="text-blue-600 shrink-0 inline-flex items-center">' + btnIconSpan('arrowRight', 'w-4 h-4', '→') + '</span>' +
           '</button>' +
 
           '<button type="button" data-open-sub="resizer" class="w-full bg-white hover:border-emerald-400 border-2 border-slate-200 rounded-2xl p-4 text-left shadow-xs flex items-center justify-between gap-3 transition tap-tactile">' +
             '<div class="flex items-center gap-3">' +
-              '<div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl shrink-0">⚖️</div>' +
+              '<div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">' + iconSvg('resizer', 'w-6 h-6') + '</div>' +
               '<div>' +
-                '<div class="text-sm font-black text-slate-900">Govt Exam &amp; KB Resizer</div>' +
-                '<div class="text-xs text-slate-500 mt-0.5">SSC, UPSC, रेलवे, NTA व कस्टम KB (फोटो, साइन, PDF &lt;100KB)</div>' +
+                '<div class="text-sm font-black text-slate-900">सरकारी फ़ॉर्म Photo व KB साइज़</div>' +
+                '<div class="text-xs text-slate-500 mt-0.5">SSC/UPSC Photo, साइन और PDF को सही KB में सेट करें</div>' +
               '</div>' +
             '</div>' +
-            '<span class="text-emerald-600 font-black text-sm shrink-0">&rarr;</span>' +
+            '<span class="text-emerald-600 shrink-0 inline-flex items-center">' + btnIconSpan('arrowRight', 'w-4 h-4', '→') + '</span>' +
           '</button>' +
         '</div>' +
 
         '<div class="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 font-medium pt-1">' +
-          '<span>🔒</span><span>प्रोसेसिंग आपके फोन पर होती है — फ़ाइल कहीं सेव नहीं होती</span>' +
+          btnIconSpan('shieldLock', 'w-3.5 h-3.5 text-slate-400') + '<span>सारा काम आपके फ़ोन पर होता है — फ़ाइल कहीं सेव नहीं होती</span>' +
         '</div>' +
       '</div>' +
 
       '<!-- SUB-TOOL 1: DOCUMENT SCANNER -->' +
       '<div id="toolsSubScanner" style="display:none" class="space-y-3.5 step-enter">' +
         '<div id="scanLoadingBanner" style="display:none" class="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
-          '<span class="spin border-indigo-400 border-t-indigo-700"></span><span>डॉक्यूमेंट स्कैन व ऑटो-क्रॉप हो रहा है...</span>' +
+          '<span class="spin border-indigo-400 border-t-indigo-700"></span><span>पेज साफ़ और सीधा हो रहा है...</span>' +
         '</div>' +
 
         '<div id="scanEmptyState" class="bg-white border-2 border-dashed border-indigo-300 rounded-2xl p-6 text-center space-y-3 shadow-xs">' +
-          '<div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-3xl mx-auto">📷</div>' +
+          '<div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center mx-auto">' + iconSvg('docScan', 'w-7 h-7') + '</div>' +
           '<div>' +
             '<h3 class="text-base font-black text-slate-900">डॉक्यूमेंट स्कैन करें</h3>' +
-            '<p class="text-xs text-slate-500 mt-0.5">कैमरे से फोटो खींचें या गैलरी / PDF चुनें — अपने आप सीधा और साफ़ स्कैन होगा</p>' +
+            '<p class="text-xs text-slate-500 mt-0.5">कैमरे से Photo खींचें या गैलरी से PDF / Photo चुनें</p>' +
           '</div>' +
           '<div class="grid grid-cols-2 gap-2.5 pt-1">' +
-            '<button type="button" id="scanCameraBtn" class="py-3 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-1.5 tap-tactile"><span>📸</span><span>कैमरा खोलें</span></button>' +
-            '<button type="button" id="scanGalleryBtn" class="py-3 px-3 bg-slate-800 hover:bg-slate-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-1.5 tap-tactile"><span>📁</span><span>गैलरी / PDF</span></button>' +
+            '<button type="button" id="scanCameraBtn" class="py-3 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('camera', 'w-4 h-4') + '<span>कैमरा खोलें</span></button>' +
+            '<button type="button" id="scanGalleryBtn" class="py-3 px-3 bg-slate-800 hover:bg-slate-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('folderOpen', 'w-4 h-4') + '<span>गैलरी / PDF</span></button>' +
           '</div>' +
         '</div>' +
         '<input id="scanCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />' +
@@ -1289,36 +1351,36 @@
         '<div id="scanWorkspace" style="display:none" class="space-y-3">' +
           '<div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2.5">' +
             '<div class="flex items-center justify-between">' +
-              '<span id="scanActivePageBadge" class="text-xs font-black text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">Page 1 of 1</span>' +
-              '<button type="button" id="scanCropActiveBtn" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-2xs transition tap-tactile">✂️ क्रॉप / रोटेट</button>' +
+              '<span id="scanActivePageBadge" class="text-xs font-black text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">पेज 1 / 1</span>' +
+              '<button type="button" id="scanCropActiveBtn" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-2xs transition tap-tactile inline-flex items-center gap-1.5">' + btnIconSpan('crop', 'w-3.5 h-3.5') + '<span>बॉर्डर / घुमाएं</span></button>' +
             '</div>' +
             '<div class="bg-slate-900 rounded-xl p-2.5 flex items-center justify-center min-h-[220px] max-h-80 overflow-hidden">' +
               '<img id="scanActivePreviewImg" class="max-h-72 max-w-full object-contain rounded shadow" alt="Scanned Page Preview" />' +
             '</div>' +
             '<div id="scanPagesStrip" class="flex items-center gap-2 overflow-x-auto pb-1"></div>' +
             '<div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">' +
-              '<button type="button" id="scanAddCamBtn" class="py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl transition">➕ 📸 और फोटो खींचें</button>' +
-              '<button type="button" id="scanAddFileBtn" class="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">➕ 📁 और पेज जोड़ें</button>' +
+              '<button type="button" id="scanAddCamBtn" class="py-2 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">' + btnIconSpan('camera', 'w-3.5 h-3.5') + '<span>और Photo खींचें</span></button>' +
+              '<button type="button" id="scanAddFileBtn" class="py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">' + btnIconSpan('plus', 'w-3.5 h-3.5') + '<span>और पेज जोड़ें</span></button>' +
             '</div>' +
           '</div>' +
 
           '<div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2">' +
-            '<div class="text-xs font-bold text-slate-700 uppercase tracking-wider">स्कैन क्वालिटी मोड (Filter)</div>' +
+            '<div class="text-xs font-bold text-slate-700 uppercase tracking-wider">स्कैन कैसा दिखे</div>' +
             '<div id="scanFilterGroup" class="grid grid-cols-2 gap-2">' + filterCardsHtml('data-scan-mode') + '</div>' +
           '</div>' +
 
           '<div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 space-y-2.5 shadow-xs">' +
             '<div class="flex items-center justify-between">' +
-              '<span class="text-xs font-black text-emerald-900">✅ स्कैन डॉक्यूमेंट तैयार है</span>' +
-              '<span id="scanOutputSummary" class="text-[11px] font-bold bg-white text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full">1 Page PDF</span>' +
+              '<span class="inline-flex items-center gap-1.5 text-xs font-black text-emerald-900">' + btnIconSpan('checkCircle', 'w-4 h-4 text-emerald-600') + '<span>स्कैन तैयार है</span></span>' +
+              '<span id="scanOutputSummary" class="text-[11px] font-bold bg-white text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full">1 पेज PDF</span>' +
             '</div>' +
             '<div class="grid grid-cols-2 gap-2">' +
-              '<button type="button" id="scanDownloadPdfBtn" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile"><span>⬇️</span><span>PDF डाउनलोड</span></button>' +
-              '<button type="button" id="scanDownloadJpgBtn" class="py-2.5 px-3 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 tap-tactile"><span>🖼️</span><span>JPG डाउनलोड</span></button>' +
+              '<button type="button" id="scanDownloadPdfBtn" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('download', 'w-4 h-4') + '<span>PDF डाउनलोड</span></button>' +
+              '<button type="button" id="scanDownloadJpgBtn" class="py-2.5 px-3 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('fileGeneric', 'w-4 h-4') + '<span>JPEG डाउनलोड</span></button>' +
             '</div>' +
             '<div class="grid grid-cols-2 gap-2">' +
-              '<button type="button" id="scanSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile"><span>🖨️</span><span>प्रिंट भेजें</span></button>' +
-              '<button type="button" id="scanSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile"><span>📲</span><span>PC में भेजें</span></button>' +
+              '<button type="button" id="scanSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('print', 'w-4 h-4') + '<span>प्रिंट भेजें</span></button>' +
+              '<button type="button" id="scanSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -1327,32 +1389,41 @@
       '<!-- SUB-TOOL 2: ID CARD JOINER -->' +
       '<div id="toolsSubId" style="display:none" class="space-y-3.5 step-enter">' +
         '<div id="idLoadingBanner" style="display:none" class="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
-          '<span class="spin border-indigo-400 border-t-indigo-700"></span><span>कार्ड लोड व ऑटो-डिटेक्ट हो रहा है...</span>' +
+          '<span class="spin border-indigo-400 border-t-indigo-700"></span><span>ID Card तैयार हो रहा है...</span>' +
         '</div>' +
 
         '<div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-3">' +
           '<div class="grid grid-cols-2 gap-2">' +
-            '<button type="button" id="idModeDualBtn" class="p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-left transition tap-tactile">' +
-              '<div class="text-xs font-black text-slate-900">💳 दोनों साइड</div>' +
-              '<div class="text-[10px] text-slate-500">Aadhaar, Voter, DL</div>' +
+            '<button type="button" id="idModeDualBtn" class="p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-left transition tap-tactile flex items-center gap-2">' +
+              '<span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 inline-flex items-center justify-center shrink-0">' + iconSvg('idCardPair', 'w-4 h-4') + '</span>' +
+              '<span class="min-w-0">' +
+                '<span class="block text-xs font-black text-slate-900">दोनों साइड</span>' +
+                '<span class="block text-[10px] text-slate-500">Aadhaar, Voter, DL</span>' +
+              '</span>' +
             '</button>' +
-            '<button type="button" id="idModeSingleBtn" class="p-2.5 rounded-xl border border-slate-200 bg-white text-left transition tap-tactile">' +
-              '<div class="text-xs font-black text-slate-900">📄 सिंगल साइड</div>' +
-              '<div class="text-[10px] text-slate-500">PAN, Voter, Cert</div>' +
+            '<button type="button" id="idModeSingleBtn" class="p-2.5 rounded-xl border border-slate-200 bg-white text-left transition tap-tactile flex items-center gap-2">' +
+              '<span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 inline-flex items-center justify-center shrink-0">' + iconSvg('idCard', 'w-4 h-4') + '</span>' +
+              '<span class="min-w-0">' +
+                '<span class="block text-xs font-black text-slate-900">एक साइड</span>' +
+                '<span class="block text-[10px] text-slate-500">PAN, सर्टिफ़िकेट</span>' +
+              '</span>' +
             '</button>' +
           '</div>' +
 
-          '<label class="flex items-center justify-between bg-indigo-50/70 border border-indigo-200/80 px-3 py-2 rounded-xl text-xs cursor-pointer select-none">' +
-            '<div><span class="font-bold text-indigo-950">✨ ऑटो डॉक्यूमेंट क्रॉप</span><div class="text-[10px] text-indigo-700/80">फोटो से कार्ड अपने आप कटेगा</div></div>' +
-            '<input type="checkbox" id="idAutoCropCheck" checked class="w-4 h-4 rounded text-indigo-600 border-slate-300" />' +
+          '<label class="flex items-center justify-between bg-indigo-50/70 border border-indigo-200/80 px-3 py-2 rounded-xl text-xs cursor-pointer select-none gap-2">' +
+            '<div class="flex items-center gap-2 min-w-0">' +
+              '<span class="w-7 h-7 rounded-lg bg-white border border-indigo-200 text-indigo-600 inline-flex items-center justify-center shrink-0">' + iconSvg('sparkles', 'w-4 h-4') + '</span>' +
+              '<div class="min-w-0"><span class="font-bold text-indigo-950 block">बॉर्डर अपने आप काटें</span><div class="text-[10px] text-indigo-700/80">फ़ोटो से फ़ालतू हिस्सा अपने आप हटेगा</div></div>' +
+            '</div>' +
+            '<input type="checkbox" id="idAutoCropCheck" checked class="w-4 h-4 rounded text-indigo-600 border-slate-300 shrink-0" />' +
           '</label>' +
 
           '<!-- Front Side -->' +
           '<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">' +
-            '<div id="idFrontTitle" class="text-xs font-bold text-slate-800">1. Front Side (सामने का भाग / PDF पेज 1)</div>' +
+            '<div id="idFrontTitle" class="text-xs font-bold text-slate-800">1. सामने का हिस्सा</div>' +
             '<div class="grid grid-cols-2 gap-2">' +
-              '<button type="button" id="idFrontCamBtn" class="py-2 px-2 bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold rounded-lg transition">📸 कैमरा</button>' +
-              '<button type="button" id="idFrontFileBtn" class="py-2 px-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition">📁 फाइल / PDF</button>' +
+              '<button type="button" id="idFrontCamBtn" class="py-2 px-2 bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5">' + btnIconSpan('camera', 'w-3.5 h-3.5') + '<span>कैमरा</span></button>' +
+              '<button type="button" id="idFrontFileBtn" class="py-2 px-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5">' + btnIconSpan('folderOpen', 'w-3.5 h-3.5') + '<span>गैलरी / PDF</span></button>' +
             '</div>' +
             '<input id="idFrontCamInput" type="file" accept="image/*" capture="environment" class="hidden" />' +
             '<input id="idFrontFileInput" type="file" accept="image/*,application/pdf" class="hidden" />' +
@@ -1361,12 +1432,12 @@
                 '<canvas id="idFrontThumb" width="72" height="46" class="rounded border border-slate-300 bg-white shrink-0"></canvas>' +
                 '<div class="min-w-0">' +
                   '<div id="idFrontName" class="text-[11px] font-bold text-slate-800 truncate">front</div>' +
-                  '<span id="idFrontBadge" class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Auto</span>' +
+                  '<span id="idFrontBadge" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">ऑटो</span>' +
                 '</div>' +
               '</div>' +
               '<div class="flex items-center gap-1 shrink-0">' +
-                '<button type="button" id="idFrontCropBtn" class="px-2.5 py-1.5 bg-white border border-indigo-200 text-indigo-700 rounded-lg text-[11px] font-bold">✂️ Crop</button>' +
-                '<button type="button" id="idFrontClearBtn" class="w-7 h-7 bg-white border border-slate-200 text-rose-500 rounded-lg text-xs font-bold">&times;</button>' +
+                '<button type="button" id="idFrontCropBtn" class="px-2.5 py-1.5 bg-white border border-indigo-200 text-indigo-700 rounded-lg text-[11px] font-bold inline-flex items-center gap-1">' + btnIconSpan('crop', 'w-3.5 h-3.5') + '<span>क्रॉप</span></button>' +
+                '<button type="button" id="idFrontClearBtn" class="w-7 h-7 bg-white border border-slate-200 text-rose-500 rounded-lg text-xs font-bold inline-flex items-center justify-center" aria-label="हटाएं">' + btnIconSpan('trash', 'w-3.5 h-3.5', '×') + '</button>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -1374,12 +1445,12 @@
           '<!-- Back Side -->' +
           '<div id="idBackCardBox" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">' +
             '<div class="flex items-center justify-between gap-2">' +
-              '<span class="text-xs font-bold text-slate-800">2. Back Side (पीछे का भाग / PDF पेज 2)</span>' +
-              '<span id="idBackAutoPdfHint" style="display:none" class="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">PDF पेज 2 लोड ✓</span>' +
+              '<span class="text-xs font-bold text-slate-800">2. पीछे का हिस्सा</span>' +
+              '<span id="idBackAutoPdfHint" style="display:none" class="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full items-center gap-1">' + btnIconSpan('checkCircle', 'w-3 h-3') + '<span>PDF पेज 2 जुड़ गया</span></span>' +
             '</div>' +
             '<div class="grid grid-cols-2 gap-2">' +
-              '<button type="button" id="idBackCamBtn" class="py-2 px-2 bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold rounded-lg transition">📸 कैमरा</button>' +
-              '<button type="button" id="idBackFileBtn" class="py-2 px-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition">📁 फाइल / PDF</button>' +
+              '<button type="button" id="idBackCamBtn" class="py-2 px-2 bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5">' + btnIconSpan('camera', 'w-3.5 h-3.5') + '<span>कैमरा</span></button>' +
+              '<button type="button" id="idBackFileBtn" class="py-2 px-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5">' + btnIconSpan('folderOpen', 'w-3.5 h-3.5') + '<span>गैलरी / PDF</span></button>' +
             '</div>' +
             '<input id="idBackCamInput" type="file" accept="image/*" capture="environment" class="hidden" />' +
             '<input id="idBackFileInput" type="file" accept="image/*,application/pdf" class="hidden" />' +
@@ -1388,47 +1459,47 @@
                 '<canvas id="idBackThumb" width="72" height="46" class="rounded border border-slate-300 bg-white shrink-0"></canvas>' +
                 '<div class="min-w-0">' +
                   '<div id="idBackName" class="text-[11px] font-bold text-slate-800 truncate">back</div>' +
-                  '<span id="idBackBadge" class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Auto</span>' +
+                  '<span id="idBackBadge" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">ऑटो</span>' +
                 '</div>' +
               '</div>' +
               '<div class="flex items-center gap-1 shrink-0">' +
-                '<button type="button" id="idBackCropBtn" class="px-2.5 py-1.5 bg-white border border-indigo-200 text-indigo-700 rounded-lg text-[11px] font-bold">✂️ Crop</button>' +
-                '<button type="button" id="idBackClearBtn" class="w-7 h-7 bg-white border border-slate-200 text-rose-500 rounded-lg text-xs font-bold">&times;</button>' +
+                '<button type="button" id="idBackCropBtn" class="px-2.5 py-1.5 bg-white border border-indigo-200 text-indigo-700 rounded-lg text-[11px] font-bold inline-flex items-center gap-1">' + btnIconSpan('crop', 'w-3.5 h-3.5') + '<span>क्रॉप</span></button>' +
+                '<button type="button" id="idBackClearBtn" class="w-7 h-7 bg-white border border-slate-200 text-rose-500 rounded-lg text-xs font-bold inline-flex items-center justify-center" aria-label="हटाएं">' + btnIconSpan('trash', 'w-3.5 h-3.5', '×') + '</button>' +
               '</div>' +
             '</div>' +
           '</div>' +
 
           '<div>' +
-            '<label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">पेज लेआउट (Format)</label>' +
+            '<label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">A4 पेज पर कैसे लगाएं</label>' +
             '<select id="idLayoutSelect" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800">' +
-              '<option value="a4_stacked">A4 पेपर - ऊपर-नीचे (Standard Xerox)</option>' +
-              '<option value="a4_side_by_side">A4 पेपर - अगल-बगल (Side-by-Side)</option>' +
-              '<option value="pvc_fold">PVC पॉकेट लेमिनेशन साइज (Pocket Fold)</option>' +
+              '<option value="a4_stacked">A4 पेज — ऊपर और नीचे</option>' +
+              '<option value="a4_side_by_side">A4 पेज — अगल-बगल</option>' +
+              '<option value="pvc_fold">PVC पॉकेट कार्ड साइज़</option>' +
             '</select>' +
           '</div>' +
 
           '<div>' +
-            '<label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">स्कैन मोड (Enhance)</label>' +
+            '<label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">कार्ड कैसा दिखे</label>' +
             '<div id="idFilterGroup" class="grid grid-cols-2 gap-2">' + filterCardsHtml('data-id-mode') + '</div>' +
           '</div>' +
 
           '<button type="button" id="idJoinBtn" class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black rounded-2xl shadow-md transition flex items-center justify-center gap-2 tap-tactile">' +
-            '<span>💳</span><span>1-क्लिक में आईडी कार्ड तैयार करें</span>' +
+            btnIconSpan('idCardPair', 'w-4 h-4') + '<span>ID Card तैयार करें</span>' +
           '</button>' +
         '</div>' +
 
         '<div id="idResultCard" style="display:none" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 space-y-3 shadow-xs">' +
-          '<div class="text-xs font-black text-emerald-900">✅ आईडी शीट प्रिंट व डाउनलोड के लिए तैयार है</div>' +
+          '<div class="inline-flex items-center gap-1.5 text-xs font-black text-emerald-900">' + btnIconSpan('checkCircle', 'w-4 h-4 text-emerald-600') + '<span>ID Card शीट तैयार है</span></div>' +
           '<div class="bg-slate-900 rounded-xl p-2.5 flex items-center justify-center">' +
             '<img id="idPreviewImg" class="max-h-72 max-w-full object-contain rounded shadow" alt="Joined ID Preview" />' +
           '</div>' +
           '<div class="grid grid-cols-2 gap-2">' +
-            '<button type="button" id="idDownloadJpgBtn" class="py-2.5 px-3 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-xs font-bold rounded-xl tap-tactile">🖼️ JPG डाउनलोड</button>' +
-            '<button type="button" id="idDownloadPdfBtn" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs tap-tactile">⬇️ PDF डाउनलोड</button>' +
+            '<button type="button" id="idDownloadJpgBtn" class="py-2.5 px-3 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('fileGeneric', 'w-4 h-4') + '<span>JPEG डाउनलोड</span></button>' +
+            '<button type="button" id="idDownloadPdfBtn" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('download', 'w-4 h-4') + '<span>PDF डाउनलोड</span></button>' +
           '</div>' +
           '<div class="grid grid-cols-2 gap-2">' +
-            '<button type="button" id="idSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs tap-tactile">🖨️ प्रिंट भेजें</button>' +
-            '<button type="button" id="idSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs tap-tactile">📲 PC में भेजें</button>' +
+            '<button type="button" id="idSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('print', 'w-4 h-4') + '<span>प्रिंट भेजें</span></button>' +
+            '<button type="button" id="idSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1436,13 +1507,13 @@
       '<!-- SUB-TOOL 3: GOVT EXAM & CUSTOM KB RESIZER -->' +
       '<div id="toolsSubResizer" style="display:none" class="space-y-3.5 step-enter">' +
         '<div id="resizerLoadingBanner" style="display:none" class="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
-          '<span class="spin border-indigo-400 border-t-indigo-700"></span><span>फ़ाइल लोड हो रही है...</span>' +
+          '<span class="spin border-indigo-400 border-t-indigo-700"></span><span>फ़ाइल खुल रही है...</span>' +
         '</div>' +
 
         '<div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">' +
           '<div class="flex items-center justify-between">' +
-            '<span class="text-xs font-bold text-slate-700 uppercase tracking-wider">1. पोर्टल / साइज चुनें</span>' +
-            '<button type="button" id="resizerCustomToggleBtn" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg transition">⚙️ Custom Size</button>' +
+            '<span class="text-xs font-bold text-slate-700 uppercase tracking-wider">1. फ़ॉर्म या साइज़ चुनें</span>' +
+            '<button type="button" id="resizerCustomToggleBtn" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1">' + btnIconSpan('sliders', 'w-3.5 h-3.5') + '<span>कस्टम साइज़</span></button>' +
           '</div>' +
           '<select id="resizerPresetSelect" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800">' + presetOptionsHtml + '</select>' +
 
@@ -1455,36 +1526,36 @@
               '<button type="button" class="resizer-kb-chip px-2 py-1 bg-white border border-indigo-200 rounded text-[10px] font-bold text-indigo-700" data-min="50" data-max="300">&lt; 300 KB</button>' +
             '</div>' +
             '<div class="grid grid-cols-2 gap-2">' +
-              '<div><label class="block text-[10px] font-bold text-indigo-950 mb-0.5">Min KB</label><input id="resizerCustomMinKb" type="number" min="1" max="5000" value="10" class="w-full p-2 bg-white border border-indigo-200 rounded-lg text-xs font-bold" /></div>' +
-              '<div><label class="block text-[10px] font-bold text-indigo-950 mb-0.5">Max KB *</label><input id="resizerCustomMaxKb" type="number" min="2" max="10000" value="100" class="w-full p-2 bg-white border border-indigo-200 rounded-lg text-xs font-bold" /></div>' +
-              '<div><label class="block text-[10px] font-bold text-indigo-950 mb-0.5">Width (px)</label><input id="resizerCustomW" type="number" min="20" max="5000" placeholder="Auto" class="w-full p-2 bg-white border border-indigo-200 rounded-lg text-xs" /></div>' +
-              '<div><label class="block text-[10px] font-bold text-indigo-950 mb-0.5">Height (px)</label><input id="resizerCustomH" type="number" min="20" max="5000" placeholder="Auto" class="w-full p-2 bg-white border border-indigo-200 rounded-lg text-xs" /></div>' +
+              '<div><label class="block text-[10px] font-bold text-indigo-950 mb-0.5">कम से कम (KB)</label><input id="resizerCustomMinKb" type="number" min="1" max="5000" value="10" class="w-full p-2 bg-white border border-indigo-200 rounded-lg text-xs font-bold" /></div>' +
+              '<div><label class="block text-[10px] font-bold text-indigo-950 mb-0.5">अधिकतम (KB) *</label><input id="resizerCustomMaxKb" type="number" min="2" max="10000" value="100" class="w-full p-2 bg-white border border-indigo-200 rounded-lg text-xs font-bold" /></div>' +
+              '<div><label class="block text-[10px] font-bold text-indigo-950 mb-0.5">चौड़ाई (px)</label><input id="resizerCustomW" type="number" min="20" max="5000" placeholder="ऑटो" class="w-full p-2 bg-white border border-indigo-200 rounded-lg text-xs" /></div>' +
+              '<div><label class="block text-[10px] font-bold text-indigo-950 mb-0.5">ऊंचाई (px)</label><input id="resizerCustomH" type="number" min="20" max="5000" placeholder="ऑटो" class="w-full p-2 bg-white border border-indigo-200 rounded-lg text-xs" /></div>' +
             '</div>' +
-            '<div><label class="block text-[10px] font-bold text-indigo-950 mb-0.5">Output Format</label>' +
+            '<div><label class="block text-[10px] font-bold text-indigo-950 mb-0.5">फ़ाइल फ़ॉर्मेट</label>' +
               '<select id="resizerCustomFormat" class="w-full p-2 bg-white border border-indigo-200 rounded-lg text-xs font-bold">' +
-                '<option value="auto">Auto (फाइल के अनुसार)</option>' +
-                '<option value="JPEG">JPEG (Photo / Sign)</option>' +
-                '<option value="PDF">PDF (Certificate / Doc)</option>' +
+                '<option value="auto">अपने आप (फ़ाइल जैसा)</option>' +
+                '<option value="JPEG">JPEG (Photo / साइन)</option>' +
+                '<option value="PDF">PDF (डॉक्यूमेंट)</option>' +
               '</select>' +
             '</div>' +
           '</div>' +
 
           '<div class="pt-1">' +
-            '<div class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">2. फोटो या PDF चुनें</div>' +
+            '<div class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">2. Photo या PDF चुनें</div>' +
             '<div class="grid grid-cols-2 gap-2">' +
-              '<button type="button" id="resizerCamBtn" class="py-2.5 px-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition">📸 कैमरा से</button>' +
-              '<button type="button" id="resizerFileBtn" class="py-2.5 px-2 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold rounded-xl transition">📁 फाइल / PDF चुनें</button>' +
+              '<button type="button" id="resizerCamBtn" class="py-2.5 px-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">' + btnIconSpan('camera', 'w-4 h-4') + '<span>कैमरा</span></button>' +
+              '<button type="button" id="resizerFileBtn" class="py-2.5 px-2 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5">' + btnIconSpan('folderOpen', 'w-4 h-4') + '<span>गैलरी / PDF</span></button>' +
             '</div>' +
             '<input id="resizerCamInput" type="file" accept="image/*" capture="environment" class="hidden" />' +
             '<input id="resizerFileInput" type="file" accept="image/*,application/pdf" class="hidden" />' +
             '<div id="resizerSelectedFileBar" style="display:none" class="mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl items-center justify-between gap-2">' +
               '<span id="resizerFileNameTxt" class="text-xs font-bold text-slate-700 truncate">doc.jpg</span>' +
-              '<button type="button" id="resizerCropFirstBtn" class="px-2.5 py-1 bg-white border border-indigo-200 text-indigo-700 rounded-lg text-[11px] font-bold shrink-0">✂️ Crop</button>' +
+              '<button type="button" id="resizerCropFirstBtn" class="px-2.5 py-1 bg-white border border-indigo-200 text-indigo-700 rounded-lg text-[11px] font-bold shrink-0 inline-flex items-center gap-1">' + btnIconSpan('crop', 'w-3.5 h-3.5') + '<span>क्रॉप करें</span></button>' +
             '</div>' +
           '</div>' +
 
           '<button type="button" id="resizerCompressBtn" class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black rounded-2xl shadow-md transition flex items-center justify-center gap-2 tap-tactile">' +
-            '<span>⚖️</span><span>सटीक KB में रिसाइज व कंप्रेस करें</span>' +
+            btnIconSpan('resizer', 'w-4 h-4') + '<span>सही KB में तैयार करें</span>' +
           '</button>' +
         '</div>' +
 
@@ -1492,10 +1563,10 @@
           '<div class="flex items-center justify-between gap-2">' +
             '<div class="flex items-center gap-2.5 min-w-0">' +
               '<img id="resizerPreviewThumb" style="display:none" class="w-12 h-12 object-contain rounded-lg border border-emerald-200 bg-white shrink-0" alt="Resized Preview" />' +
-              '<div id="resizerPdfIcon" style="display:none" class="w-12 h-12 rounded-lg bg-white border border-emerald-200 text-rose-600 items-center justify-center text-xl font-black shrink-0">PDF</div>' +
+              '<div id="resizerPdfIcon" style="display:none" class="w-12 h-12 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 items-center justify-center flex-col shrink-0">' + iconSvg('fileGeneric', 'w-5 h-5') + '<span class="text-[9px] font-black leading-none mt-0.5">PDF</span></div>' +
               '<div class="min-w-0">' +
-                '<div class="text-xs font-black text-emerald-900">तैयार हो गई!</div>' +
-                '<div id="resizerRangeTxt" class="text-[11px] text-emerald-800 font-medium">टारगेट: 20-50 KB</div>' +
+                '<div class="inline-flex items-center gap-1 text-xs font-black text-emerald-900">' + btnIconSpan('checkCircle', 'w-4 h-4 text-emerald-600') + '<span>फ़ाइल तैयार है</span></div>' +
+                '<div id="resizerRangeTxt" class="text-[11px] text-emerald-800 font-medium">रेंज: 20-50 KB</div>' +
                 '<span id="resizerDimsBadge" class="inline-block mt-0.5 text-[10px] font-bold bg-white border border-emerald-200 text-indigo-700 px-1.5 py-0.5 rounded"></span>' +
               '</div>' +
             '</div>' +
@@ -1504,10 +1575,10 @@
               '<div id="resizerFinalSizeBadge" class="text-sm font-black text-emerald-800 bg-white border border-emerald-300 px-2 py-0.5 rounded-lg">38.4 KB</div>' +
             '</div>' +
           '</div>' +
-          '<button type="button" id="resizerDownloadBtn" class="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs tap-tactile">⬇️ फोन में डाउनलोड करें</button>' +
+          '<button type="button" id="resizerDownloadBtn" class="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('download', 'w-4 h-4') + '<span>फ़ोन में सेव करें</span></button>' +
           '<div class="grid grid-cols-2 gap-2">' +
-            '<button type="button" id="resizerSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs tap-tactile">🖨️ प्रिंट भेजें</button>' +
-            '<button type="button" id="resizerSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs tap-tactile">📲 PC में भेजें</button>' +
+            '<button type="button" id="resizerSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('print', 'w-4 h-4') + '<span>प्रिंट भेजें</span></button>' +
+            '<button type="button" id="resizerSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -1537,7 +1608,7 @@
       var pg = scanState.pages[scanState.activeIdx];
       if (!pg) return;
       openCropModal({
-        title: 'Scanner क्रॉप (Page ' + (scanState.activeIdx + 1) + ')',
+        title: 'पेज ' + (scanState.activeIdx + 1) + ' — बॉर्डर ठीक करें',
         baseCanvas: pg.baseCanvas,
         corners: pg.corners,
         rotation: pg.rotation,
@@ -1614,7 +1685,7 @@
         var s = idState[side];
         if (!s.baseCanvas) return;
         openCropModal({
-          title: 'ID Card क्रॉप (' + cap + ' Side)',
+          title: (side === 'front' ? 'सामने का हिस्सा' : 'पीछे का हिस्सा') + ' — बॉर्डर ठीक करें',
           baseCanvas: s.baseCanvas,
           corners: s.corners,
           rotation: s.rotation,
@@ -1680,7 +1751,7 @@
     $('resizerCropFirstBtn').onclick = function () {
       if (!resizerState.pageCanvases.length) return;
       openCropModal({
-        title: 'Resizer से पहले Crop करें',
+        title: 'बॉर्डर ठीक करें',
         baseCanvas: resizerState.pageCanvases[0],
         corners: resizerState.corners,
         rotation: resizerState.rotation,
@@ -1693,7 +1764,12 @@
           resizerState.rotation = newRot;
           resizerState.aspectHint = newAspect || 'auto';
           var btn = $('resizerCropFirstBtn');
-          if (btn) btn.textContent = (!E.isFullFrame(newCorners) || newRot || (resizerState.aspectHint !== 'auto' && resizerState.aspectHint !== 'free')) ? '✂️ Cropped ✓' : '✂️ Crop';
+          var isCropped = !E.isFullFrame(newCorners) || newRot || (resizerState.aspectHint !== 'auto' && resizerState.aspectHint !== 'free');
+          if (btn) {
+            btn.innerHTML = isCropped
+              ? (btnIconSpan('checkCircle', 'w-3.5 h-3.5 text-emerald-600') + '<span>क्रॉप हो गया</span>')
+              : (btnIconSpan('crop', 'w-3.5 h-3.5') + '<span>क्रॉप करें</span>');
+          }
           $('resizerResultCard').style.display = 'none';
         }
       });

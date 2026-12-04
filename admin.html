@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
@@ -45,12 +45,28 @@ tailwind.config = {
   body {
     -webkit-tap-highlight-color: transparent;
   }
+  [hidden] {
+    display: none !important;
+  }
   .qr-canvas-holder canvas, .qr-canvas-holder img {
     margin: 0 auto;
     border-radius: 12px;
     background: #fff;
     padding: 8px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  .spin {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #10b981;
+    border-radius: 50%;
+    animation: spin-anim 0.8s linear infinite;
+    vertical-align: middle;
+  }
+  @keyframes spin-anim {
+    to { transform: rotate(360deg); }
   }
 </style>
 </head>
@@ -61,9 +77,7 @@ tailwind.config = {
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-blue-400 flex items-center justify-center shadow-lg shadow-brand-500/20 shrink-0">
-          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-          </svg>
+          <span data-icon="brandPrint" data-icon-cls="w-5 h-5 text-white" class="inline-flex items-center justify-center"></span>
         </div>
         <div>
           <div class="flex items-center gap-2">
@@ -79,28 +93,32 @@ tailwind.config = {
         <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl px-3 py-1.5 flex items-center gap-2.5 shadow-inner text-xs">
           <div class="flex items-center gap-1.5">
             <span id="conn" class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block transition-colors"></span>
-            <span id="agenttxt" class="font-bold text-slate-200">Agent: checking…</span>
+            <span id="agenttxt" class="font-bold text-slate-200">Agent: checking...</span>
           </div>
         </div>
 
-        <button id="soundToggle" class="bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-xl transition active:scale-95">
-          🔊 Awaaz: ON
+        <button id="soundToggle" class="bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-xl transition active:scale-95 inline-flex items-center gap-1.5">
+          <span data-icon="speakerOn" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
+          <span>Audio: ON</span>
         </button>
 
-        <button id="testJobBtn" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-extrabold px-3 py-1.5 rounded-xl shadow-md shadow-brand-600/30 transition active:scale-95">
-          🧪 Test Print
+        <button id="testJobBtn" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-extrabold px-3 py-1.5 rounded-xl shadow-md shadow-brand-600/30 transition active:scale-95 inline-flex items-center gap-1.5">
+          <span data-icon="sparkles" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
+          <span>Test Print</span>
         </button>
 
-        <button id="installAdminBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl shadow-sm transition active:scale-95">
-          📲 App Install
+        <button id="installAdminBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl shadow-sm transition active:scale-95 inline-flex items-center gap-1.5">
+          <span data-icon="download" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
+          <span>Install App</span>
         </button>
 
-        <button id="refresh" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold px-2.5 py-1.5 rounded-xl transition" hidden>
-          🔄
+        <button id="refresh" title="Refresh Queue" aria-label="Refresh Queue" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold px-2.5 py-1.5 rounded-xl transition inline-flex items-center justify-center" hidden>
+          <span data-icon="refresh" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
         </button>
 
-        <button id="logout" class="bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 text-xs font-bold px-2.5 py-1.5 rounded-xl transition" hidden>
-          🚪 Logout
+        <button id="logout" class="bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 text-xs font-bold px-2.5 py-1.5 rounded-xl transition inline-flex items-center gap-1.5" hidden>
+          <span data-icon="logout" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
+          <span>Logout</span>
         </button>
       </div>
     </div>
@@ -111,11 +129,11 @@ tailwind.config = {
 
     <!-- Operator Login Screen -->
     <section id="login" class="max-w-md mx-auto my-12 bg-slate-850 border border-slate-800 rounded-3xl p-6 shadow-xl text-left" hidden>
-      <div class="w-12 h-12 rounded-2xl bg-brand-600/20 text-brand-400 flex items-center justify-center text-xl mb-4">
-        🔐
+      <div class="w-12 h-12 rounded-2xl bg-brand-600/20 text-brand-400 flex items-center justify-center mb-4">
+        <span data-icon="lock" data-icon-cls="w-6 h-6" class="inline-flex items-center justify-center"></span>
       </div>
-      <h2 class="text-xl font-extrabold text-white">Operator Sign-in</h2>
-      <p class="text-xs text-slate-400 mt-1 mb-5">CyberPrint counter desk console par login karein.</p>
+      <h2 class="text-xl font-extrabold text-white">Operator Sign-In</h2>
+      <p class="text-xs text-slate-400 mt-1 mb-5">Sign in to access the CyberPrint Counter Operator Console.</p>
       
       <div class="space-y-4">
         <div>
@@ -126,8 +144,9 @@ tailwind.config = {
           <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Password</label>
           <input id="pw" type="password" autocomplete="current-password" placeholder="••••••••" class="w-full bg-slate-900 border border-slate-700 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-brand-500" />
         </div>
-        <button id="signin" type="button" class="w-full py-3 bg-brand-600 hover:bg-brand-500 text-white font-extrabold text-sm rounded-xl shadow-md shadow-brand-600/30 transition active:scale-[0.99]">
-          Sign In Karein &rarr;
+        <button id="signin" type="button" class="w-full py-3 bg-brand-600 hover:bg-brand-500 text-white font-extrabold text-sm rounded-xl shadow-md shadow-brand-600/30 transition active:scale-[0.99] inline-flex items-center justify-center gap-2">
+          <span>Sign In</span>
+          <span data-icon="arrowRight" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
         </button>
         <div id="lerr" class="bg-rose-950/50 border border-rose-800 text-rose-300 p-3 rounded-xl text-xs font-medium" hidden></div>
       </div>
@@ -146,48 +165,58 @@ tailwind.config = {
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
           <div>
             <h2 class="text-base font-extrabold text-white flex items-center gap-2">
-              <span>📱 Counter QR Codes &amp; Quick Access Link</span>
+              <span class="w-7 h-7 rounded-lg bg-brand-500/15 text-brand-400 inline-flex items-center justify-center shrink-0" data-icon="qrScan" data-icon-cls="w-4 h-4"></span>
+              <span>Counter QR Codes &amp; Quick Access Links</span>
             </h2>
-            <p class="text-xs text-slate-400 mt-0.5">Counter acrylic stand par ye QR lagayein taki grahak direct scan &amp; upload kar sakein.</p>
+            <p class="text-xs text-slate-400 mt-0.5">Place these QR codes on your counter standee so customers can scan and upload directly.</p>
           </div>
           
           <div class="flex flex-wrap items-center gap-3">
             <!-- Storage Bucket Switcher -->
             <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-750 p-1 rounded-xl text-xs">
               <span class="font-bold text-slate-400 pl-2">Storage:</span>
-              <button id="storeCloudBtn" class="bg-brand-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition">
-                ☁️ Supabase
+              <button id="storeCloudBtn" class="bg-brand-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition inline-flex items-center gap-1.5">
+                <span data-icon="cloud" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Supabase</span>
               </button>
-              <button id="storeLocalBtn" class="text-slate-400 hover:text-white font-semibold px-2.5 py-1.5 rounded-lg transition">
-                💻 Local PC
+              <button id="storeLocalBtn" class="text-slate-400 hover:text-white font-semibold px-2.5 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
+                <span data-icon="storeCounter" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Local PC</span>
               </button>
             </div>
 
             <!-- Standee Print Button -->
-            <button id="printStandeeBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
-              <span>🖨️</span> Standee Flyer Print
+            <button id="printStandeeBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition">
+              <span data-icon="print" data-icon-cls="w-4 h-4 text-brand-400" class="inline-flex items-center justify-center"></span>
+              <span>Print Standee Flyer</span>
             </button>
           </div>
         </div>
 
         <!-- Storage Status Banner -->
-        <div id="storageNotice" class="text-xs px-3.5 py-2.5 rounded-xl bg-blue-950/40 border border-blue-800/60 text-blue-300 mt-4 font-medium">
-          <b>Active Bucket:</b> ☁️ <b>Supabase Cloud Bucket ('jobs')</b> — Customer kahi se bhi upload kar sakta hai. Files auto-delete hongi.
+        <div id="storageNotice" class="text-xs px-3.5 py-2.5 rounded-xl bg-blue-950/40 border border-blue-800/60 text-blue-300 mt-4 font-medium flex items-center gap-2">
+          <span data-icon="cloud" data-icon-cls="w-4 h-4 shrink-0" class="inline-flex items-center justify-center"></span>
+          <span><b>Active Bucket:</b> <b>Supabase Cloud Bucket ('jobs')</b> &mdash; Customers can upload from anywhere. Files auto-delete after 10 min.</span>
         </div>
 
         <!-- QR Access Network Mode Selector -->
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 mt-3.5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div>
-              <span class="text-xs font-bold text-slate-200">🌐 QR Kis Network Ke Liye Banayein?</span>
-              <p class="text-[11px] text-slate-400 mt-0.5">Customer SIM ke mobile net (4G/5G) se scan karega ya shop ke Wi-Fi se?</p>
+              <span class="text-xs font-bold text-slate-200 inline-flex items-center gap-1.5">
+                <span data-icon="qrScan" data-icon-cls="w-3.5 h-3.5 text-brand-400" class="inline-flex items-center justify-center"></span>
+                <span>Select QR Network Mode</span>
+              </span>
+              <p class="text-[11px] text-slate-400 mt-0.5">Choose whether customers scan via mobile data (4G/5G) or shop Wi-Fi (LAN).</p>
             </div>
             <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
-              <button id="qrModePublicBtn" class="bg-brand-600 text-white font-bold px-3 py-1.5 rounded-lg shadow-xs transition">
-                🌐 Mobile Data (4G/5G)
+              <button id="qrModePublicBtn" class="bg-brand-600 text-white font-bold px-3 py-1.5 rounded-lg shadow-xs transition inline-flex items-center gap-1.5">
+                <span data-icon="cloud" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Mobile Data (4G/5G)</span>
               </button>
-              <button id="qrModeLanBtn" class="text-slate-400 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition">
-                📶 Shop Wi-Fi (LAN)
+              <button id="qrModeLanBtn" class="text-slate-400 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
+                <span data-icon="bolt" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Shop Wi-Fi (LAN)</span>
               </button>
             </div>
           </div>
@@ -196,15 +225,18 @@ tailwind.config = {
           <div id="publicUrlBox" class="mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2">
             <span class="text-xs font-bold text-slate-300">Public Website Link:</span>
             <input id="publicUrlInput" type="url" class="flex-1 min-w-[240px] bg-slate-950 border border-slate-750 text-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold focus:outline-none focus:border-brand-500" placeholder="https://cyberphantomxpert.github.io/CyberPrint" />
-            <span class="text-[11px] text-slate-400">Jio / Airtel 4G/5G se direct scan hoga</span>
+            <span class="text-[11px] text-slate-400">Works on 4G/5G without Wi-Fi</span>
           </div>
 
           <!-- LAN IP Box -->
           <div id="lanIpBox" class="mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2" style="display:none">
             <span class="text-xs font-bold text-slate-300">Counter PC IP:</span>
             <input id="lanIpInput" type="text" value="127.0.0.1" class="w-36 bg-slate-950 border border-slate-750 text-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold focus:outline-none focus:border-brand-500" />
-            <button id="detectIpBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition">🔄 Auto-Detect IP</button>
-            <span class="text-[11px] text-slate-400">Customer aapke Wi-Fi se connect hona zaroori hai</span>
+            <button id="detectIpBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
+              <span data-icon="refresh" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+              <span>Auto-Detect IP</span>
+            </button>
+            <span class="text-[11px] text-slate-400">Customer must be connected to your shop Wi-Fi</span>
           </div>
         </div>
 
@@ -214,20 +246,22 @@ tailwind.config = {
           <!-- Tool 1: Print & Pay Tool -->
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
             <div class="flex items-center gap-2.5 text-left mb-3">
-              <span class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-base">🖨️</span>
+              <span class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0" data-icon="print" data-icon-cls="w-4 h-4"></span>
               <div>
                 <div class="text-xs font-extrabold text-white">1. Customer Print &amp; Pay Counter</div>
-                <div class="text-[11px] text-slate-400">Grahak phone se document upload karega</div>
+                <div class="text-[11px] text-slate-400">Customers upload documents from their phone</div>
               </div>
             </div>
             <div id="printToolQR" class="qr-canvas-holder my-2"></div>
             <div id="printToolUrl" class="text-[11px] font-mono text-slate-400 truncate bg-slate-950 px-2 py-1 rounded-md mt-2"></div>
             <div class="grid grid-cols-2 gap-2 mt-3">
-              <button id="copyPrintUrlBtn" class="py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg transition">
-                📋 Copy Link
+              <button id="copyPrintUrlBtn" class="py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5">
+                <span data-icon="copy" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Copy Link</span>
               </button>
-              <button id="openPrintToolBtn" class="py-1.5 px-2.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold rounded-lg transition">
-                🔗 Kholein (Test)
+              <button id="openPrintToolBtn" class="py-1.5 px-2.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5">
+                <span data-icon="search" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Open (Test)</span>
               </button>
             </div>
           </div>
@@ -235,24 +269,27 @@ tailwind.config = {
           <!-- Tool 2: Mobile-to-PC File Drop -->
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
             <div class="flex items-center gap-2.5 text-left mb-3">
-              <span class="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center font-bold text-base">📲</span>
+              <span class="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center shrink-0" data-icon="download" data-icon-cls="w-4 h-4"></span>
               <div>
                 <div class="text-xs font-extrabold text-white">2. Mobile-to-PC File Drop</div>
-                <div class="text-[11px] text-slate-400">Direct PC ke Downloads folder mein file drop</div>
+                <div class="text-[11px] text-slate-400">Drop files directly into this PC's Downloads folder</div>
               </div>
             </div>
             <div id="dropToolQR" class="qr-canvas-holder my-2"></div>
             <div id="dropToolUrl" class="text-[11px] font-mono text-slate-400 truncate bg-slate-950 px-2 py-1 rounded-md mt-2"></div>
             <div class="grid grid-cols-2 gap-2 mt-3">
-              <button id="copyDropUrlBtn" class="py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg transition">
-                📋 Copy Link
+              <button id="copyDropUrlBtn" class="py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5">
+                <span data-icon="copy" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Copy Link</span>
               </button>
-              <button id="openDropToolBtn" class="py-1.5 px-2.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-lg transition">
-                🔗 Kholein (Test)
+              <button id="openDropToolBtn" class="py-1.5 px-2.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5">
+                <span data-icon="search" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Open (Test)</span>
               </button>
             </div>
             <button id="openDropFolderBtn" class="w-full mt-2 py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold rounded-lg transition flex items-center justify-center gap-1.5">
-              <span>📂</span> PC Downloads Folder Kholo
+              <span data-icon="folderOpen" data-icon-cls="w-4 h-4 text-amber-400" class="inline-flex items-center justify-center"></span>
+              <span>Open Downloads Folder</span>
             </button>
           </div>
 
@@ -260,24 +297,24 @@ tailwind.config = {
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center flex flex-col justify-between">
             <div>
               <div class="flex items-center gap-2.5 text-left mb-2">
-                <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-base">📤</span>
+                <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0" data-icon="sendPc" data-icon-cls="w-4 h-4"></span>
                 <div>
-                  <div class="text-xs font-extrabold text-white">3. PC to Mobile File Share</div>
-                  <div class="text-[11px] text-slate-400">PC se grahak ke phone par file bhejein</div>
+                  <div class="text-xs font-extrabold text-white">3. PC-to-Mobile File Share</div>
+                  <div class="text-[11px] text-slate-400">Send files from this PC to a customer's phone</div>
                 </div>
               </div>
 
               <!-- Live Total Sent & Downloads Counters -->
               <div class="grid grid-cols-2 gap-2 my-2 text-left">
                 <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 flex items-center gap-2">
-                  <span class="text-lg">📤</span>
+                  <span data-icon="sendPc" data-icon-cls="w-4 h-4 text-slate-400" class="inline-flex items-center justify-center shrink-0"></span>
                   <div class="min-w-0">
                     <div class="text-[9px] text-slate-400 uppercase tracking-wider font-bold">Total Sent</div>
                     <div id="pcShareTotalSent" class="text-xs font-extrabold text-white font-mono truncate">0 files</div>
                   </div>
                 </div>
                 <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 flex items-center gap-2">
-                  <span class="text-lg">📥</span>
+                  <span data-icon="download" data-icon-cls="w-4 h-4 text-emerald-400" class="inline-flex items-center justify-center shrink-0"></span>
                   <div class="min-w-0">
                     <div class="text-[9px] text-slate-400 uppercase tracking-wider font-bold">Total Downloads</div>
                     <div id="pcShareTotalDownloads" class="text-xs font-extrabold text-emerald-400 font-mono truncate">0 dls</div>
@@ -288,7 +325,8 @@ tailwind.config = {
               <!-- Button to open Uploaded Files Manager -->
               <button id="pcShareOpenListBtn" type="button" class="w-full mb-3 py-1.5 px-2.5 bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-200 text-xs font-bold rounded-lg transition flex items-center justify-between">
                 <span class="flex items-center gap-1.5">
-                  <span>📁</span> Bheji Gayi Files &amp; Delete
+                  <span data-icon="folderOpen" data-icon-cls="w-4 h-4 text-emerald-400" class="inline-flex items-center justify-center"></span>
+                  <span>Shared Files &amp; Manage</span>
                 </span>
                 <span id="pcShareBadgeCount" class="bg-slate-700 text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full font-mono">0</span>
               </button>
@@ -297,65 +335,92 @@ tailwind.config = {
               <div class="mb-3 p-1.5 bg-slate-950/90 rounded-xl border border-slate-800 text-left">
                 <div class="flex items-center justify-between px-1 mb-1.5">
                   <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Share Mode</span>
-                  <span id="pcShareModeBadge" class="text-[9px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800/80 px-1.5 py-0.2 rounded">⚡ Zero Cloud Storage</span>
+                  <span id="pcShareModeBadge" class="text-[9px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800/80 px-1.5 py-0.5 rounded inline-flex items-center gap-1">
+                    <span data-icon="bolt" data-icon-cls="w-3 h-3" class="inline-flex items-center justify-center"></span>
+                    <span>Zero Cloud Storage</span>
+                  </span>
                 </div>
                 <div class="grid grid-cols-2 gap-1.5">
                   <button type="button" id="pcShareLocalModeBtn" class="py-1.5 px-2 rounded-lg bg-emerald-600 text-white font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1">
-                    <span>⚡</span> <span>Local Wi-Fi (No Cloud)</span>
+                    <span data-icon="bolt" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                    <span>Local Wi-Fi (No Cloud)</span>
                   </button>
                   <button type="button" id="pcShareCloudModeBtn" class="py-1.5 px-2 rounded-lg bg-slate-850 hover:bg-slate-800 text-slate-300 font-semibold text-[11px] transition flex items-center justify-center gap-1">
-                    <span>☁️</span> <span>Cloud + Wi-Fi</span>
+                    <span data-icon="cloud" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                    <span>Cloud + Wi-Fi</span>
                   </button>
                 </div>
-                <div id="pcShareModeDesc" class="text-[10px] text-slate-400 px-1 mt-1.5 font-medium leading-tight">
-                  ⚡ <b>Local Mode:</b> File PC disk par rahegi, direct Wi-Fi se phone mein transfer hogi. Cloud quota <b>0 KB</b> kharch hoga.
+                <div id="pcShareModeDesc" class="text-[10px] text-slate-400 px-1 mt-1.5 font-medium leading-tight flex items-start gap-1.5">
+                  <span data-icon="bolt" data-icon-cls="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" class="inline-flex items-center justify-center"></span>
+                  <span><b>Local Mode:</b> File stays on PC disk and transfers directly over Wi-Fi. Uses <b>0 KB</b> cloud quota.</span>
                 </div>
               </div>
 
               <!-- Upload Drag/Drop Box -->
               <div id="pcShareBox" class="border-2 border-dashed border-slate-750 hover:border-emerald-500 bg-slate-950/60 hover:bg-emerald-950/20 rounded-xl p-4 cursor-pointer transition text-center group">
-                <div class="text-2xl mb-1 text-emerald-400">📄</div>
-                <div class="text-xs font-bold text-slate-200">File Chunein ya Drag Karein</div>
-                <p class="text-[10px] text-slate-500 mt-0.5">Admit card, photo ya document</p>
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto mb-2" data-icon="fileGeneric" data-icon-cls="w-5 h-5"></div>
+                <div class="text-xs font-bold text-slate-200">Select or Drag &amp; Drop a File</div>
+                <p class="text-[10px] text-slate-500 mt-0.5">Admit card, photo, or document</p>
                 <input id="pcShareInput" type="file" class="hidden" />
               </div>
 
               <!-- Upload Progress -->
               <div id="pcShareProgress" class="py-3 text-xs text-emerald-400 font-bold" style="display:none">
-                <span class="spin border-slate-400 border-t-emerald-500 mr-1.5"></span> <span id="pcShareProgressText">Upload ho raha hai...</span>
+                <span class="spin border-slate-400 border-t-emerald-500 mr-1.5"></span> <span id="pcShareProgressText">Uploading...</span>
               </div>
 
               <!-- Active Share Result Card (When file uploaded) -->
               <div id="pcShareResultCard" class="p-3 bg-emerald-950/40 border border-emerald-800/60 rounded-xl text-center" style="display:none">
-                <div class="text-[11px] font-bold text-emerald-300">Grahak ko ye 6-Digit Code batayein:</div>
+                <div class="text-[11px] font-bold text-emerald-300">Share this 6-digit code with the customer:</div>
                 <div id="pcShareCodeDisplay" class="font-mono text-3xl font-black text-emerald-400 my-1 tracking-widest">#------</div>
                 <div id="pcShareFileName" class="text-[11px] text-slate-300 font-bold truncate">file.pdf</div>
-                <div id="pcShareActiveDownloads" class="text-[10px] font-bold text-emerald-400 my-1 bg-emerald-950/80 border border-emerald-800/80 rounded-md py-0.5 px-2 inline-block">📥 0 Downloads</div>
+                <div id="pcShareActiveDownloads" class="text-[10px] font-bold text-emerald-400 my-1 bg-emerald-950/80 border border-emerald-800/80 rounded-md py-0.5 px-2 inline-flex items-center gap-1">
+                  <span data-icon="download" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                  <span>0 Downloads</span>
+                </div>
                 <div id="pcShareModeTags" class="flex flex-wrap items-center justify-center gap-1.5 my-1.5 text-[10px] font-semibold">
-                  <span id="pcShareCloudTag" class="bg-blue-900/60 text-blue-300 border border-blue-700/60 px-2 py-0.5 rounded-md" style="display:none">☁️ बिना Wi-Fi (4G/5G) चलेगा</span>
-                  <span id="pcShareLanTag" class="bg-emerald-900/60 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded-md">⚡ Local Wi-Fi (0 KB Cloud)</span>
+                  <span id="pcShareCloudTag" class="bg-blue-900/60 text-blue-300 border border-blue-700/60 px-2 py-0.5 rounded-md inline-flex items-center gap-1" style="display:none">
+                    <span data-icon="cloud" data-icon-cls="w-3 h-3" class="inline-flex items-center justify-center"></span>
+                    <span>Works on 4G/5G without Wi-Fi</span>
+                  </span>
+                  <span id="pcShareLanTag" class="bg-emerald-900/60 text-emerald-300 border border-emerald-700/60 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+                    <span data-icon="bolt" data-icon-cls="w-3 h-3" class="inline-flex items-center justify-center"></span>
+                    <span>Local Wi-Fi (0 KB Cloud)</span>
+                  </span>
                 </div>
                 <!-- QR Type Toggle: Direct File Download vs Web Page -->
                 <div id="pcShareQrTypeBar" class="flex items-center justify-center gap-1 my-1">
-                  <button type="button" id="pcShareQrTypeDirectBtn" class="text-[10px] font-bold py-1 px-2.5 rounded-lg bg-emerald-600 text-white shadow-xs transition">⚡ Direct Download QR</button>
-                  <button type="button" id="pcShareQrTypeWebBtn" class="text-[10px] font-semibold py-1 px-2.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition">📱 Web Page QR</button>
+                  <button type="button" id="pcShareQrTypeDirectBtn" class="text-[10px] font-bold py-1 px-2.5 rounded-lg bg-emerald-600 text-white shadow-xs transition inline-flex items-center gap-1">
+                    <span data-icon="bolt" data-icon-cls="w-3 h-3" class="inline-flex items-center justify-center"></span>
+                    <span>Direct Download QR</span>
+                  </button>
+                  <button type="button" id="pcShareQrTypeWebBtn" class="text-[10px] font-semibold py-1 px-2.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition inline-flex items-center gap-1">
+                    <span data-icon="qrScan" data-icon-cls="w-3 h-3" class="inline-flex items-center justify-center"></span>
+                    <span>Web Page QR</span>
+                  </button>
                 </div>
                 <div id="pcShareQRHolder" class="qr-canvas-holder my-2 bg-white p-2 rounded-xl inline-block shadow-sm"></div>
-                <div id="pcShareQrHint" class="text-[10px] text-slate-400 mb-1">Camera scan karte hi file phone me download ho jayegi</div>
+                <div id="pcShareQrHint" class="text-[10px] text-slate-400 mb-1 flex items-center justify-center gap-1">
+                  <span data-icon="bolt" data-icon-cls="w-3 h-3 text-emerald-400" class="inline-flex items-center justify-center"></span>
+                  <span>Scanning downloads the file directly to the phone</span>
+                </div>
                 <div class="flex gap-1.5 mt-2">
-                  <button id="pcShareCopyLinkBtn" type="button" class="flex-1 py-1.5 px-2 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold rounded-lg transition">
-                    📋 Copy Link
+                  <button id="pcShareCopyLinkBtn" type="button" class="flex-1 py-1.5 px-2 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold rounded-lg transition inline-flex items-center justify-center gap-1">
+                    <span data-icon="copy" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                    <span>Copy Link</span>
                   </button>
-                  <button id="pcShareDeleteActiveBtn" type="button" class="py-1.5 px-2.5 bg-rose-900/50 hover:bg-rose-800/80 border border-rose-700/60 text-rose-200 text-[11px] font-bold rounded-lg transition" title="Ye File Delete Karein">
-                    🗑️ Delete
+                  <button id="pcShareDeleteActiveBtn" type="button" class="py-1.5 px-2.5 bg-rose-900/50 hover:bg-rose-800/80 border border-rose-700/60 text-rose-200 text-[11px] font-bold rounded-lg transition inline-flex items-center justify-center gap-1" title="Delete File">
+                    <span data-icon="trash" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                    <span>Delete</span>
                   </button>
-                  <button id="pcShareResetBtn" type="button" class="py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold rounded-lg transition">
-                    ➕ Nayi File
+                  <button id="pcShareResetBtn" type="button" class="py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold rounded-lg transition inline-flex items-center justify-center gap-1">
+                    <span data-icon="plus" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                    <span>New File</span>
                   </button>
                 </div>
               </div>
             </div>
-            <div class="text-[10px] text-slate-500 mt-2">Grahak QR scan karega ya code dalega</div>
+            <div class="text-[10px] text-slate-500 mt-2">Customer scans the QR code or enters the 6-digit code</div>
           </div>
 
         </div>
@@ -364,28 +429,42 @@ tailwind.config = {
         <div class="mt-4 bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
           <div class="flex-1 min-w-0 w-full space-y-2.5 text-left">
             <div class="flex items-center gap-2.5">
-              <span class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-base shrink-0">🛠️</span>
+              <span class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0" data-icon="toolsSpark" data-icon-cls="w-4 h-4"></span>
               <div>
-                <div class="text-xs font-extrabold text-white">4. Customer Smart Tools (Scanner • ID Joiner • KB Resizer)</div>
-                <div class="text-[11px] text-slate-400">Grahak khud phone par Doc Scan, Aadhaar Join ya SSC/UPSC KB Resize karega</div>
+                <div class="text-xs font-extrabold text-white">4. Customer Smart Tools (Scanner &bull; ID Joiner &bull; KB Resizer)</div>
+                <div class="text-[11px] text-slate-400">Customers can scan documents, join ID cards, or resize photos to exact KB limits on their phone.</div>
               </div>
             </div>
 
             <div id="toolsQrSubSelector" class="flex flex-wrap gap-1.5">
-              <button type="button" data-admin-tool="tools" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold transition">🛠️ All Tools Hub</button>
-              <button type="button" data-admin-tool="scanner" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition">📷 Doc Scanner</button>
-              <button type="button" data-admin-tool="id-joiner" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition">💳 ID Card Joiner</button>
-              <button type="button" data-admin-tool="resizer" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition">⚖️ KB Resizer</button>
+              <button type="button" data-admin-tool="tools" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold transition inline-flex items-center gap-1.5">
+                <span data-icon="toolsSpark" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>All Tools Hub</span>
+              </button>
+              <button type="button" data-admin-tool="scanner" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition inline-flex items-center gap-1.5">
+                <span data-icon="docScan" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Doc Scanner</span>
+              </button>
+              <button type="button" data-admin-tool="id-joiner" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition inline-flex items-center gap-1.5">
+                <span data-icon="idCardPair" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>ID Card Joiner</span>
+              </button>
+              <button type="button" data-admin-tool="resizer" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition inline-flex items-center gap-1.5">
+                <span data-icon="resizer" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>KB Resizer</span>
+              </button>
             </div>
 
             <div id="toolsToolUrl" class="text-[11px] font-mono text-slate-400 truncate bg-slate-950 px-2.5 py-1.5 rounded-md"></div>
 
             <div class="flex flex-wrap gap-2">
-              <button type="button" id="copyToolsUrlBtn" class="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg transition">
-                📋 Copy Tools Link
+              <button type="button" id="copyToolsUrlBtn" class="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg transition inline-flex items-center gap-1.5">
+                <span data-icon="copy" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Copy Tools Link</span>
               </button>
-              <button type="button" id="openToolsBtn" class="py-1.5 px-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition">
-                🔗 Kholein (Test)
+              <button type="button" id="openToolsBtn" class="py-1.5 px-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg transition inline-flex items-center gap-1.5">
+                <span data-icon="search" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Open (Test)</span>
               </button>
             </div>
           </div>
@@ -417,30 +496,40 @@ tailwind.config = {
         <!-- Modal Header -->
         <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/70">
           <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-base">📁</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0" data-icon="folderOpen" data-icon-cls="w-4 h-4"></span>
             <div>
-              <h3 class="text-sm font-extrabold text-white">PC Uploaded Files Manager</h3>
-              <div class="text-[11px] text-slate-400">Total Bheji gayi files aur customer downloads</div>
+              <h3 class="text-sm font-extrabold text-white">Shared Files &amp; Manage</h3>
+              <div class="text-[11px] text-slate-400">Files shared from this PC and customer download counts</div>
             </div>
           </div>
-          <button id="pcShareModalCloseBtn" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold transition">
-            ✕
+          <button id="pcShareModalCloseBtn" type="button" aria-label="Close" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
+            <span data-icon="close" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
           </button>
         </div>
 
         <!-- Summary Banner Inside Modal -->
         <div class="p-3 bg-slate-950/40 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-3">
-            <span class="text-slate-300 font-bold">📤 Total Sent: <span id="pcModalTotalSent" class="font-mono text-white">0 files</span></span>
-            <span class="text-slate-600">•</span>
-            <span class="text-emerald-400 font-bold">📥 Total Downloads: <span id="pcModalTotalDownloads" class="font-mono">0</span></span>
+            <span class="text-slate-300 font-bold inline-flex items-center gap-1.5">
+              <span data-icon="sendPc" data-icon-cls="w-3.5 h-3.5 text-slate-400" class="inline-flex items-center justify-center"></span>
+              <span>Total Sent:</span>
+              <span id="pcModalTotalSent" class="font-mono text-white">0 files</span>
+            </span>
+            <span class="text-slate-600">&bull;</span>
+            <span class="text-emerald-400 font-bold inline-flex items-center gap-1.5">
+              <span data-icon="download" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+              <span>Total Downloads:</span>
+              <span id="pcModalTotalDownloads" class="font-mono">0</span>
+            </span>
           </div>
           <div class="flex items-center gap-2">
-            <button id="pcModalRefreshBtn" type="button" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-lg transition flex items-center gap-1">
-              🔄 Refresh
+            <button id="pcModalRefreshBtn" type="button" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-lg transition inline-flex items-center gap-1">
+              <span data-icon="refresh" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+              <span>Refresh</span>
             </button>
-            <button id="pcModalDeleteAllBtn" type="button" class="px-2.5 py-1 bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/80 text-rose-300 text-xs font-bold rounded-lg transition flex items-center gap-1">
-              🗑️ Sabhi Delete Karein
+            <button id="pcModalDeleteAllBtn" type="button" class="px-2.5 py-1 bg-rose-950/60 hover:bg-rose-900/80 border border-rose-800/80 text-rose-300 text-xs font-bold rounded-lg transition inline-flex items-center gap-1">
+              <span data-icon="trash" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+              <span>Delete All</span>
             </button>
           </div>
         </div>
@@ -458,13 +547,16 @@ tailwind.config = {
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="qrcode.min.js"></script>
 <script src="config.js?v=4"></script>
+<script src="icons.js?v=7"></script>
 <script>
 (function(){
   var C = window.CYBERPRINT_CONFIG || {};
   var titleEl = document.getElementById('title');
   if(titleEl) titleEl.textContent = (C.SHOP_NAME || 'CyberPrint Desk');
 
-  var sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+  var sb = (window.supabase && C.SUPABASE_URL && C.SUPABASE_ANON_KEY)
+    ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY)
+    : null;
   var B = C.BUCKET || 'jobs';
   var $ = function(id){ return document.getElementById(id); };
   var money = function(n){ return '\u20b9' + (n || 0); };
@@ -474,11 +566,50 @@ tailwind.config = {
   var audioCtx = null;
   var soundEnabled = (localStorage.getItem('cyberprint_sound') !== 'off');
 
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function icon(key, cls){
+    if(window.CyberIcons && typeof window.CyberIcons.svg === 'function'){
+      return window.CyberIcons.svg(key, cls || 'w-4 h-4');
+    }
+    return '';
+  }
+
+  function fileBadgeHtml(name){
+    if(window.CyberIcons && typeof window.CyberIcons.fileBadge === 'function'){
+      return window.CyberIcons.fileBadge(name);
+    }
+    return '<span class="w-9 h-9 rounded-xl bg-slate-800 text-slate-300 inline-flex items-center justify-center shrink-0">' + icon('fileGeneric', 'w-5 h-5') + '</span>';
+  }
+
+  function fileIconKey(name){
+    if(window.CyberIcons && typeof window.CyberIcons.fileSvgName === 'function'){
+      return window.CyberIcons.fileSvgName(name);
+    }
+    return 'fileGeneric';
+  }
+
+  function hydrateIcons(root){
+    var scope = root || document;
+    scope.querySelectorAll('[data-icon]').forEach(function(el){
+      var key = el.getAttribute('data-icon');
+      var cls = el.getAttribute('data-icon-cls') || 'w-4 h-4';
+      el.innerHTML = icon(key, cls);
+    });
+  }
+  hydrateIcons(document);
+
   function updateSoundBtn(){
-    $('soundToggle').textContent = soundEnabled ? '🔊 Awaaz: ON' : '🔇 Awaaz: OFF';
+    $('soundToggle').innerHTML =
+      '<span class="inline-flex items-center justify-center">' + icon(soundEnabled ? 'speakerOn' : 'speakerOff', 'w-4 h-4') + '</span>' +
+      '<span>' + (soundEnabled ? 'Audio: ON' : 'Audio: OFF') + '</span>';
     $('soundToggle').className = soundEnabled
-      ? 'bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-xl transition active:scale-95'
-      : 'bg-slate-900 border border-slate-800 text-slate-500 text-xs font-bold px-3 py-1.5 rounded-xl transition active:scale-95';
+      ? 'bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-xl transition active:scale-95 inline-flex items-center gap-1.5'
+      : 'bg-slate-900 border border-slate-800 text-slate-500 text-xs font-bold px-3 py-1.5 rounded-xl transition active:scale-95 inline-flex items-center gap-1.5';
   }
   updateSoundBtn();
 
@@ -553,13 +684,13 @@ tailwind.config = {
 
   function updateQrModeUI(){
     if(qrAccessMode === 'lan'){
-      $('qrModeLanBtn').className = 'bg-brand-600 text-white font-bold px-3 py-1.5 rounded-lg shadow-xs transition';
-      $('qrModePublicBtn').className = 'text-slate-400 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition';
+      $('qrModeLanBtn').className = 'bg-brand-600 text-white font-bold px-3 py-1.5 rounded-lg shadow-xs transition inline-flex items-center gap-1.5';
+      $('qrModePublicBtn').className = 'text-slate-400 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5';
       $('publicUrlBox').style.display = 'none';
       $('lanIpBox').style.display = 'flex';
     } else {
-      $('qrModePublicBtn').className = 'bg-brand-600 text-white font-bold px-3 py-1.5 rounded-lg shadow-xs transition';
-      $('qrModeLanBtn').className = 'text-slate-400 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition';
+      $('qrModePublicBtn').className = 'bg-brand-600 text-white font-bold px-3 py-1.5 rounded-lg shadow-xs transition inline-flex items-center gap-1.5';
+      $('qrModeLanBtn').className = 'text-slate-400 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5';
       $('publicUrlBox').style.display = 'flex';
       $('lanIpBox').style.display = 'none';
     }
@@ -580,15 +711,15 @@ tailwind.config = {
 
   function updateStorageUI(){
     if(storageMode === 'local'){
-      $('storeLocalBtn').className = 'bg-emerald-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition';
-      $('storeCloudBtn').className = 'text-slate-400 hover:text-white font-semibold px-2.5 py-1.5 rounded-lg transition';
-      $('storageNotice').innerHTML = '<b>Active Bucket:</b> 💻 <b>Local PC Storage (Wi-Fi)</b> &mdash; Files direct PC disk par save hongi, zero Supabase quota kharch hoga.';
-      $('storageNotice').className = 'text-xs px-3.5 py-2.5 rounded-xl bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 mt-4 font-medium';
+      $('storeLocalBtn').className = 'bg-emerald-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition inline-flex items-center gap-1.5';
+      $('storeCloudBtn').className = 'text-slate-400 hover:text-white font-semibold px-2.5 py-1.5 rounded-lg transition inline-flex items-center gap-1.5';
+      $('storageNotice').innerHTML = '<span class="inline-flex items-center justify-center shrink-0">' + icon('storeCounter', 'w-4 h-4') + '</span><span><b>Active Bucket:</b> <b>Local PC Storage (Wi-Fi)</b> &mdash; Files are saved directly on this PC disk with zero Supabase quota used.</span>';
+      $('storageNotice').className = 'text-xs px-3.5 py-2.5 rounded-xl bg-emerald-950/40 border border-emerald-800/60 text-emerald-300 mt-4 font-medium flex items-center gap-2';
     } else {
-      $('storeCloudBtn').className = 'bg-brand-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition';
-      $('storeLocalBtn').className = 'text-slate-400 hover:text-white font-semibold px-2.5 py-1.5 rounded-lg transition';
-      $('storageNotice').innerHTML = '<b>Active Bucket:</b> ☁️ <b>Supabase Cloud Bucket (\'' + B + '\')</b> &mdash; Customer kahi se bhi upload kar sakta hai. Files ' + RETAIN + ' min baad auto-delete hongi.';
-      $('storageNotice').className = 'text-xs px-3.5 py-2.5 rounded-xl bg-blue-950/40 border border-blue-800/60 text-blue-300 mt-4 font-medium';
+      $('storeCloudBtn').className = 'bg-brand-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition inline-flex items-center gap-1.5';
+      $('storeLocalBtn').className = 'text-slate-400 hover:text-white font-semibold px-2.5 py-1.5 rounded-lg transition inline-flex items-center gap-1.5';
+      $('storageNotice').innerHTML = '<span class="inline-flex items-center justify-center shrink-0">' + icon('cloud', 'w-4 h-4') + '</span><span><b>Active Bucket:</b> <b>Supabase Cloud Bucket (\'' + esc(B) + '\')</b> &mdash; Customers can upload from anywhere. Files auto-delete after ' + RETAIN + ' min.</span>';
+      $('storageNotice').className = 'text-xs px-3.5 py-2.5 rounded-xl bg-blue-950/40 border border-blue-800/60 text-blue-300 mt-4 font-medium flex items-center gap-2';
     }
     updateQrModeUI();
   }
@@ -607,7 +738,7 @@ tailwind.config = {
 
   $('detectIpBtn').onclick = async function(){
     $('detectIpBtn').disabled = true;
-    $('detectIpBtn').textContent = '⏳ Detecting...';
+    $('detectIpBtn').innerHTML = '<span class="spin !w-3.5 !h-3.5"></span><span>Detecting...</span>';
     try {
       var foundIp = '';
 
@@ -645,13 +776,13 @@ tailwind.config = {
         lanIp = foundIp;
         if($('lanIpInput')) $('lanIpInput').value = lanIp;
         updateQRs();
-        alert('IP Detect ho gayi: ' + lanIp);
+        alert('Agent IP detected: ' + lanIp);
       } else {
-        alert('Agent IP detect nahi ho saki.\n\nKripya check karein ki counter PC par "start-agent.bat" chal raha hai.');
+        alert('Could not detect the Agent IP.\n\nPlease verify that "start-agent.bat" is running on the counter PC.');
       }
     } finally {
       $('detectIpBtn').disabled = false;
-      $('detectIpBtn').textContent = '🔄 Auto-Detect IP';
+      $('detectIpBtn').innerHTML = '<span class="inline-flex items-center justify-center">' + icon('refresh', 'w-3.5 h-3.5') + '</span><span>Auto-Detect IP</span>';
     }
   };
 
@@ -699,8 +830,8 @@ tailwind.config = {
     box.querySelectorAll('[data-admin-tool]').forEach(function(b){
       var isAct = b.dataset.adminTool === selectedAdminSubTool;
       b.className = isAct
-        ? 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold transition'
-        : 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition';
+        ? 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[11px] font-bold transition inline-flex items-center gap-1.5'
+        : 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition inline-flex items-center gap-1.5';
     });
   }
 
@@ -740,7 +871,7 @@ tailwind.config = {
   if($('copyToolsUrlBtn')){
     $('copyToolsUrlBtn').onclick = function(){
       navigator.clipboard.writeText(getToolsUrl()).then(function(){
-        alert('Smart Tools ka link copy ho gaya!');
+        alert('Smart Tools link copied!');
       }).catch(function(){});
     };
   }
@@ -752,7 +883,7 @@ tailwind.config = {
 
   $('copyPrintUrlBtn').onclick = function(){
     navigator.clipboard.writeText(getPrintToolUrl()).then(function(){
-      alert('Print & Pay Tool ka link copy ho gaya!');
+      alert('Print & Pay link copied!');
     }).catch(function(){});
   };
 
@@ -764,7 +895,7 @@ tailwind.config = {
 
   $('copyDropUrlBtn').onclick = function(){
     navigator.clipboard.writeText(getDropToolUrl()).then(function(){
-      alert('Mobile File Drop Tool ka link copy ho gaya!');
+      alert('Mobile File Drop link copied!');
     }).catch(function(){});
   };
 
@@ -810,7 +941,7 @@ tailwind.config = {
         var btn = $('openDropFolderBtn');
         if(btn){
           var origText = btn.innerHTML;
-          btn.innerHTML = '📂 Counter PC par Folder khul raha hai...';
+          btn.innerHTML = '<span class="inline-flex items-center justify-center">' + icon('folderOpen', 'w-4 h-4 text-amber-400') + '</span><span>Opening folder on Counter PC...</span>';
           setTimeout(function(){ btn.innerHTML = origText; }, 3500);
         }
         return;
@@ -820,7 +951,7 @@ tailwind.config = {
     }
 
     if(!opened){
-      alert('Downloads folder kholne ke liye Counter PC par Agent ka chalna zaroori hai.\n\nAgar aap GitHub Pages (HTTPS) par hain, toh agent chalu hone par 2-3 second mein folder khul jayega.');
+      alert('The local Agent must be running on the counter PC to open the Downloads folder.\n\nIf you are on HTTPS (GitHub Pages), the folder will open within 2-3 seconds once the agent connects.');
     }
   };
 
@@ -865,14 +996,7 @@ tailwind.config = {
   }
 
   function getFileIcon(name){
-    name = (name || '').toLowerCase();
-    if(/\.(pdf)$/.test(name)) return '📕';
-    if(/\.(jpg|jpeg|png|webp|bmp|gif)$/.test(name)) return '🖼️';
-    if(/\.(apk|zip|rar|7z|tar|gz)$/.test(name)) return '📦';
-    if(/\.(doc|docx)$/.test(name)) return '📘';
-    if(/\.(xls|xlsx|csv)$/.test(name)) return '📊';
-    if(/\.(txt|md|log)$/.test(name)) return '📄';
-    return '📁';
+    return fileBadgeHtml(name);
   }
 
   async function loadPcSharesStats(){
@@ -937,7 +1061,7 @@ tailwind.config = {
       var activeItem = activeSharesData.find(function(s){ return s.code === activeShareCode; });
       if(activeItem && pcShareActiveDownloads){
         var dls = activeItem.downloads || 0;
-        pcShareActiveDownloads.textContent = '📥 ' + dls + (dls === 1 ? ' Download' : ' Downloads');
+        pcShareActiveDownloads.innerHTML = '<span class="inline-flex items-center justify-center">' + icon('download', 'w-3.5 h-3.5') + '</span><span>' + dls + (dls === 1 ? ' Download' : ' Downloads') + '</span>';
       }
     }
 
@@ -952,22 +1076,22 @@ tailwind.config = {
     if(!pcShareModalList) return;
     if(!activeSharesData || activeSharesData.length === 0){
       pcShareModalList.innerHTML = '<div class="py-8 text-center text-slate-500 text-xs">' +
-        '<div class="text-3xl mb-1.5 opacity-60">📭</div>' +
-        '<div class="font-bold">Koi PC uploaded file nahi hai</div>' +
-        '<div class="text-[11px] mt-0.5">Yahan aapki bheji gayi sabhi files dikhengi</div>' +
+        '<div class="w-12 h-12 rounded-2xl bg-slate-800/70 text-slate-500 flex items-center justify-center mx-auto mb-2.5">' + icon('folderOpen', 'w-6 h-6') + '</div>' +
+        '<div class="font-bold text-slate-300">No files shared from PC yet</div>' +
+        '<div class="text-[11px] mt-0.5">Files you share from this PC will appear here</div>' +
       '</div>';
       return;
     }
 
     var html = '';
     activeSharesData.forEach(function(item){
-      var icon = getFileIcon(item.name);
+      var fileBadge = getFileIcon(item.name);
       var sz = formatBytes(item.size);
       var dls = item.downloads || 0;
       var isLocalOnly = !item.cloud_url || item.storage === 'local';
       var modeBadge = isLocalOnly
-        ? '<span class="bg-emerald-950/80 text-emerald-300 border border-emerald-800/80 px-1.5 py-0.2 rounded text-[9px] font-bold">⚡ Local (0 KB Cloud)</span>'
-        : '<span class="bg-blue-950/80 text-blue-300 border border-blue-800/80 px-1.5 py-0.2 rounded text-[9px] font-bold">☁️ Cloud</span>';
+        ? '<span class="bg-emerald-950/80 text-emerald-300 border border-emerald-800/80 px-1.5 py-0.5 rounded text-[9px] font-bold inline-flex items-center gap-1">' + icon('bolt', 'w-2.5 h-2.5') + '<span>Local (0 KB Cloud)</span></span>'
+        : '<span class="bg-blue-950/80 text-blue-300 border border-blue-800/80 px-1.5 py-0.5 rounded text-[9px] font-bold inline-flex items-center gap-1">' + icon('cloud', 'w-2.5 h-2.5') + '<span>Cloud</span></span>';
       var pBase = publicBaseUrl.replace(/\/+$/, '');
       var shareLink = isLocalOnly
         ? (item.local_url || ('http://' + lanIp + ':' + lanPort + '/api/pc-share-download/' + item.code))
@@ -975,32 +1099,32 @@ tailwind.config = {
 
       html += '<div class="p-3 bg-slate-950/70 border border-slate-800 rounded-xl flex items-center justify-between gap-3 hover:border-slate-700 transition">' +
         '<div class="flex items-center gap-2.5 min-w-0 flex-1">' +
-          '<span class="text-2xl flex-shrink-0">' + icon + '</span>' +
+          '<span class="flex-shrink-0 inline-flex items-center justify-center">' + fileBadge + '</span>' +
           '<div class="min-w-0">' +
             '<div class="flex items-center gap-2">' +
-              '<span class="font-mono text-xs font-black text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-1.5 py-0.5 rounded">#' + item.code + '</span>' +
-              '<span class="text-xs font-bold text-slate-200 truncate" title="' + item.name + '">' + item.name + '</span>' +
+              '<span class="font-mono text-xs font-black text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-1.5 py-0.5 rounded">#' + esc(item.code) + '</span>' +
+              '<span class="text-xs font-bold text-slate-200 truncate" title="' + esc(item.name) + '">' + esc(item.name) + '</span>' +
             '</div>' +
             '<div class="flex flex-wrap items-center gap-2 text-[10px] text-slate-400 mt-0.5">' +
               modeBadge +
-              '<span>•</span>' +
-              '<span>' + sz + '</span>' +
-              '<span>•</span>' +
-              '<span>' + (item.created_at || 'Recently') + '</span>' +
-              '<span>•</span>' +
-              '<span class="' + (dls > 0 ? 'text-emerald-400 font-bold' : 'text-slate-500') + '">📥 ' + dls + (dls === 1 ? ' download' : ' downloads') + '</span>' +
+              '<span>&bull;</span>' +
+              '<span>' + esc(sz) + '</span>' +
+              '<span>&bull;</span>' +
+              '<span>' + esc(item.created_at || 'Recently') + '</span>' +
+              '<span>&bull;</span>' +
+              '<span class="inline-flex items-center gap-1 ' + (dls > 0 ? 'text-emerald-400 font-bold' : 'text-slate-500') + '">' + icon('download', 'w-3 h-3') + '<span>' + dls + (dls === 1 ? ' download' : ' downloads') + '</span></span>' +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div class="flex items-center gap-1.5 flex-shrink-0">' +
-          '<button type="button" class="btn-pc-copy p-1.5 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-lg transition" data-link="' + encodeURIComponent(shareLink) + '" title="Copy Link">' +
-            '📋' +
+          '<button type="button" class="btn-pc-copy p-1.5 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-lg transition inline-flex items-center justify-center" data-link="' + esc(encodeURIComponent(shareLink)) + '" title="Copy Link" aria-label="Copy Link">' +
+            icon('copy', 'w-3.5 h-3.5') +
           '</button>' +
-          '<button type="button" class="btn-pc-show-qr p-1.5 bg-emerald-900/40 hover:bg-emerald-800/60 border border-emerald-700/60 text-emerald-300 text-xs font-bold rounded-lg transition" data-code="' + item.code + '" title="QR Dekhein">' +
-            '🔍 QR' +
+          '<button type="button" class="btn-pc-show-qr px-2 py-1.5 bg-emerald-900/40 hover:bg-emerald-800/60 border border-emerald-700/60 text-emerald-300 text-xs font-bold rounded-lg transition inline-flex items-center gap-1" data-code="' + esc(item.code) + '" title="View QR">' +
+            icon('qrScan', 'w-3.5 h-3.5') + '<span>View QR</span>' +
           '</button>' +
-          '<button type="button" class="btn-pc-delete p-1.5 bg-rose-950/50 hover:bg-rose-900/80 border border-rose-800/60 text-rose-300 text-xs font-bold rounded-lg transition" data-code="' + item.code + '" data-name="' + encodeURIComponent(item.name) + '" title="File Delete Karein">' +
-            '🗑️' +
+          '<button type="button" class="btn-pc-delete p-1.5 bg-rose-950/50 hover:bg-rose-900/80 border border-rose-800/60 text-rose-300 text-xs font-bold rounded-lg transition inline-flex items-center justify-center" data-code="' + esc(item.code) + '" data-name="' + esc(encodeURIComponent(item.name)) + '" title="Delete File" aria-label="Delete File">' +
+            icon('trash', 'w-3.5 h-3.5') +
           '</button>' +
         '</div>' +
       '</div>';
@@ -1012,7 +1136,7 @@ tailwind.config = {
       btn.onclick = function(){
         var link = decodeURIComponent(this.getAttribute('data-link'));
         navigator.clipboard.writeText(link).then(function(){
-          alert('Download Link copy ho gaya!');
+          alert('Download link copied!');
         }).catch(function(){});
       };
     });
@@ -1055,18 +1179,18 @@ tailwind.config = {
     }
     if(badge){
       if(isLocal){
-        badge.textContent = '⚡ Zero Cloud Storage';
-        badge.className = 'text-[9px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800/80 px-1.5 py-0.2 rounded';
+        badge.innerHTML = '<span class="inline-flex items-center justify-center">' + icon('bolt', 'w-3 h-3') + '</span><span>Zero Cloud Storage</span>';
+        badge.className = 'text-[9px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800/80 px-1.5 py-0.5 rounded inline-flex items-center gap-1';
       } else {
-        badge.textContent = '☁️ Supabase Cloud';
-        badge.className = 'text-[9px] font-bold text-blue-400 bg-blue-950/80 border border-blue-800/80 px-1.5 py-0.2 rounded';
+        badge.innerHTML = '<span class="inline-flex items-center justify-center">' + icon('cloud', 'w-3 h-3') + '</span><span>Supabase Cloud</span>';
+        badge.className = 'text-[9px] font-bold text-blue-400 bg-blue-950/80 border border-blue-800/80 px-1.5 py-0.5 rounded inline-flex items-center gap-1';
       }
     }
     if(desc){
       if(isLocal){
-        desc.innerHTML = '⚡ <b>Local Mode:</b> File PC disk par rahegi, direct Wi-Fi se phone mein transfer hogi. Cloud quota <b>0 KB</b> kharch hoga.';
+        desc.innerHTML = '<span class="inline-flex items-center justify-center shrink-0 mt-0.5 text-emerald-400">' + icon('bolt', 'w-3.5 h-3.5') + '</span><span><b>Local Mode:</b> File stays on PC disk and transfers directly over Wi-Fi. Uses <b>0 KB</b> cloud quota.</span>';
       } else {
-        desc.innerHTML = '☁️ <b>Cloud Mode:</b> File Supabase Cloud Storage mein upload hogi, grahak 4G/5G mobile data se bhi download kar sakta hai.';
+        desc.innerHTML = '<span class="inline-flex items-center justify-center shrink-0 mt-0.5 text-blue-400">' + icon('cloud', 'w-3.5 h-3.5') + '</span><span><b>Cloud Mode:</b> File uploads to Supabase Cloud Storage so customers can download over 4G/5G.</span>';
       }
     }
   }
@@ -1106,30 +1230,30 @@ tailwind.config = {
     if(pcShareFileName) pcShareFileName.textContent = item.name + ' (' + formatBytes(item.size) + ')';
     if(pcShareActiveDownloads){
       var dls = item.downloads || 0;
-      pcShareActiveDownloads.textContent = '📥 ' + dls + (dls === 1 ? ' Download' : ' Downloads');
+      pcShareActiveDownloads.innerHTML = '<span class="inline-flex items-center justify-center">' + icon('download', 'w-3.5 h-3.5') + '</span><span>' + dls + (dls === 1 ? ' Download' : ' Downloads') + '</span>';
     }
 
-    if($('pcShareCloudTag')) $('pcShareCloudTag').style.display = item.cloud_url ? 'inline-block' : 'none';
+    if($('pcShareCloudTag')) $('pcShareCloudTag').style.display = item.cloud_url ? 'inline-flex' : 'none';
     if($('pcShareLanTag')){
-      $('pcShareLanTag').style.display = 'inline-block';
-      $('pcShareLanTag').textContent = isLocalOnly ? '⚡ Local Wi-Fi (0 KB Cloud Storage)' : '⚡ Wi-Fi डायरेक्ट चलेगा';
+      $('pcShareLanTag').style.display = 'inline-flex';
+      $('pcShareLanTag').innerHTML = '<span class="inline-flex items-center justify-center">' + icon('bolt', 'w-3 h-3') + '</span><span>' + (isLocalOnly ? 'Local Wi-Fi (0 KB Cloud Storage)' : 'Direct Wi-Fi Supported') + '</span>';
     }
 
     function renderActiveQR(){
       var textToEncode = '';
-      // local share ka direct URL plain http hai; https portal se browser usse block karta hai.
-      // Isliye local share ke liye hamesha agent ka apna page (same origin) bhejo.
+      // Local share direct URLs use plain HTTP; browsers block mixed content from HTTPS portals.
+      // Always route local shares via the local agent's own same-origin page.
       var effectiveType = isLocalOnly ? 'web' : pcShareQrType;
       if(effectiveType === 'direct'){
         textToEncode = item.cloud_url || localDirectUrl;
-        if($('pcShareQrTypeDirectBtn')) $('pcShareQrTypeDirectBtn').className = 'text-[10px] font-bold py-1 px-2.5 rounded-lg bg-emerald-600 text-white shadow-xs transition';
-        if($('pcShareQrTypeWebBtn')) $('pcShareQrTypeWebBtn').className = 'text-[10px] font-semibold py-1 px-2.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition';
-        if($('pcShareQrHint')) $('pcShareQrHint').textContent = isLocalOnly ? '⚡ Camera scan karte hi direct phone me download hogi' : '⚡ Direct download link (No Portal needed)';
+        if($('pcShareQrTypeDirectBtn')) $('pcShareQrTypeDirectBtn').className = 'text-[10px] font-bold py-1 px-2.5 rounded-lg bg-emerald-600 text-white shadow-xs transition inline-flex items-center gap-1';
+        if($('pcShareQrTypeWebBtn')) $('pcShareQrTypeWebBtn').className = 'text-[10px] font-semibold py-1 px-2.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition inline-flex items-center gap-1';
+        if($('pcShareQrHint')) $('pcShareQrHint').innerHTML = '<span class="inline-flex items-center justify-center text-emerald-400">' + icon('bolt', 'w-3 h-3') + '</span><span>' + (isLocalOnly ? 'Scanning downloads the file directly to the phone' : 'Direct download link (no portal needed)') + '</span>';
       } else {
         textToEncode = isLocalOnly ? localWebUrl : cloudWebUrl;
-        if($('pcShareQrTypeWebBtn')) $('pcShareQrTypeWebBtn').className = 'text-[10px] font-bold py-1 px-2.5 rounded-lg bg-emerald-600 text-white shadow-xs transition';
-        if($('pcShareQrTypeDirectBtn')) $('pcShareQrTypeDirectBtn').className = 'text-[10px] font-semibold py-1 px-2.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition';
-        if($('pcShareQrHint')) $('pcShareQrHint').textContent = '📱 Phone par CyberPrint portal khulega (Code pre-filled)';
+        if($('pcShareQrTypeWebBtn')) $('pcShareQrTypeWebBtn').className = 'text-[10px] font-bold py-1 px-2.5 rounded-lg bg-emerald-600 text-white shadow-xs transition inline-flex items-center gap-1';
+        if($('pcShareQrTypeDirectBtn')) $('pcShareQrTypeDirectBtn').className = 'text-[10px] font-semibold py-1 px-2.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition inline-flex items-center gap-1';
+        if($('pcShareQrHint')) $('pcShareQrHint').innerHTML = '<span class="inline-flex items-center justify-center text-emerald-400">' + icon('qrScan', 'w-3 h-3') + '</span><span>Opens CyberPrint portal on phone (code pre-filled)</span>';
       }
 
       if(window.QRCode && pcShareQRHolder){
@@ -1140,7 +1264,7 @@ tailwind.config = {
       if(pcShareCopyLinkBtn){
         pcShareCopyLinkBtn.onclick = function(){
           navigator.clipboard.writeText(textToEncode).then(function(){
-            alert('Download Link copy ho gaya!');
+            alert('Download link copied!');
           }).catch(function(){});
         };
       }
@@ -1157,7 +1281,7 @@ tailwind.config = {
   }
 
   async function deleteSinglePcShare(code, name){
-    if(!confirm('Kya aap #' + code + ' (' + (name || 'file') + ') ko delete karna chahte hain?\nYe list aur cloud dono se hat jayegi.')){
+    if(!confirm('Delete shared file #' + code + ' (' + (name || 'file') + ')?\nThis will remove it from both the active list and cloud storage.')){
       return;
     }
     var agentHost = agentBase();
@@ -1185,12 +1309,12 @@ tailwind.config = {
       }
       await loadPcSharesStats();
     } catch(e){
-      alert('File delete nahi ho saki: ' + (e.message || e));
+      alert('Could not delete file: ' + (e.message || e));
     }
   }
 
   async function deleteAllPcShares(){
-    if(!confirm('Kya aap sach me SABHI uploaded PC files ko delete karna chahte hain?\nSabhi files permanently delete ho jayengi.')){
+    if(!confirm('Delete ALL shared PC files?\nAll files will be permanently removed.')){
       return;
     }
     var agentHost = agentBase();
@@ -1207,9 +1331,9 @@ tailwind.config = {
       if(pcShareResultCard) pcShareResultCard.style.display = 'none';
       if(pcShareBox) pcShareBox.style.display = 'block';
       await loadPcSharesStats();
-      alert('Sabhi PC uploaded files delete ho gayi hain.');
+      alert('All shared PC files have been deleted.');
     } catch(e){
-      alert('Delete karne me dikkat aayi: ' + (e.message || e));
+      alert('Failed to delete files: ' + (e.message || e));
     }
   }
 
@@ -1273,7 +1397,7 @@ tailwind.config = {
   async function handlePcShareFile(f){
     if(!f) return;
     if(f.size > 200 * 1024 * 1024){
-      alert('फाइल बहुत बड़ी है (अधिकतम 200MB)');
+      alert('File is too large (maximum 200 MB).');
       return;
     }
 
@@ -1282,7 +1406,7 @@ tailwind.config = {
 
     // If operator chose Local Wi-Fi mode while viewing dashboard on HTTPS (e.g. GitHub pages)
     if(isLocalMode && isHttps){
-      var goLocal = confirm('⚠️ Local Wi-Fi Sharing (Without Cloud) ke liye browser security ki wajah se Admin Dashboard ko Local PC par kholna zaroori hai:\n\n👉 http://localhost:8085/admin.html\n\nKya aap abhi http://localhost:8085/admin.html kholna chahte hain?\n\n(OK = Local Dashboard Kholein, Cancel = Cloud Mode se bhejein)');
+      var goLocal = confirm('Local Wi-Fi Sharing (no cloud) requires opening the Admin Dashboard on the local PC for browser security:\n\nhttp://localhost:8085/admin.html\n\nOpen http://localhost:8085/admin.html now?\n\n(OK = Open Local Dashboard, Cancel = Send via Cloud Mode)');
       if(goLocal){
         window.open('http://localhost:8085/admin.html', '_blank');
         return;
@@ -1301,7 +1425,7 @@ tailwind.config = {
     if(shareBox) shareBox.style.display = 'none';
     if(resultCard) resultCard.style.display = 'none';
     if(prog) prog.style.display = 'block';
-    if(progTxt) progTxt.textContent = 'फाइल तैयार हो रही है...';
+    if(progTxt) progTxt.textContent = 'Preparing file...';
 
     try {
       var shareCode = Math.floor(100000 + Math.random() * 900000).toString();
@@ -1313,7 +1437,7 @@ tailwind.config = {
 
       if(isLocalMode){
         // ================= 100% LOCAL WI-FI (ZERO CLOUD STORAGE) =================
-        if(progTxt) progTxt.textContent = '⚡ Local PC disk par save ho raha hai (Zero Cloud)...';
+        if(progTxt) progTxt.textContent = 'Saving to local PC disk (Zero Cloud)...';
         var agentHost = agentBase();
         var fd = new FormData();
         fd.append('file', f, f.name);
@@ -1350,7 +1474,7 @@ tailwind.config = {
       } else {
         // ================= CLOUD MODE (SUPABASE STORAGE) =================
         if(sb && sb.storage){
-          if(progTxt) progTxt.textContent = 'Cloud me upload ho raha hai...';
+          if(progTxt) progTxt.textContent = 'Uploading to cloud storage...';
           var up = await sb.storage.from(B).upload(path, f, {
             contentType: f.type || 'application/octet-stream',
             upsert: false
@@ -1418,7 +1542,7 @@ tailwind.config = {
       }
 
       if(!cloudUrl && !localUrl){
-        throw new Error('फाइल अपलोड नहीं हो सकी। कृपया लोकल एजेंट या Supabase सेटिंग्स चेक करें।');
+        throw new Error('Could not upload file. Please check the local agent or Supabase settings.');
       }
 
       activeShareCode = shareCode;
@@ -1447,45 +1571,49 @@ tailwind.config = {
     var shop = C.SHOP_NAME || 'CyberPrint Pay';
     var qrImg = $('printToolQR').querySelector('img') || $('printToolQR').querySelector('canvas');
     var qrSrc = qrImg ? (qrImg.src || qrImg.toDataURL()) : '';
+    var printIcon = icon('print', 'icon-print');
 
     var win = window.open('', '_blank', 'width=600,height=750');
     win.document.write(
-      '<!doctype html><html><head><title>Print Standee - ' + shop + '</title>' +
+      '<!doctype html><html><head><title>Print Standee - ' + esc(shop) + '</title>' +
       '<style>' +
       'body{font-family:system-ui,sans-serif;text-align:center;padding:30px;background:#fff;color:#0f172a}' +
       '.box{border:3px dashed #2563eb;border-radius:24px;padding:30px;max-width:440px;margin:0 auto}' +
-      'h1{font-size:26px;color:#2563eb;margin:0 0 6px}' +
+      'h1{font-size:26px;color:#2563eb;margin:0 0 6px;display:flex;align-items:center;justify-content:center;gap:8px}' +
+      '.icon-print{width:24px;height:24px;flex-shrink:0;display:inline-block;vertical-align:middle}' +
+      '.print-btn .icon-print{width:18px;height:18px}' +
       'p.sub{font-size:15px;color:#64748b;margin:0 0 20px}' +
       '.qr{padding:14px;background:#f8fafc;border-radius:18px;display:inline-block;border:2px solid #e2e8f0}' +
       '.qr img{width:200px;height:200px;display:block}' +
       '.steps{text-align:left;margin-top:24px;background:#eff6ff;padding:16px 20px;border-radius:14px;font-size:14px;line-height:1.6}' +
       '.price{font-size:18px;font-weight:800;color:#16a34a;margin-top:16px}' +
+      '.print-btn{margin-top:20px;padding:12px 28px;background:#2563eb;color:#fff;border:0;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px}' +
       '@media print{button{display:none}}' +
       '</style></head><body>' +
       '<div class="box">' +
-        '<h1>🖨️ ' + shop + '</h1>' +
+        '<h1>' + printIcon + '<span>' + esc(shop) + '</span></h1>' +
         '<p class="sub">Self-Service Mobile Print &amp; Pay Counter</p>' +
-        '<div class="qr"><img src="' + qrSrc + '" /></div>' +
+        '<div class="qr"><img src="' + esc(qrSrc) + '" /></div>' +
         '<div class="steps">' +
-          '<b>Kaise Print Karein?</b><br/>' +
-          '1. Apne phone camera / Google Lens se QR scan karein.<br/>' +
-          '2. Document upload, Scan, ID Join ya KB Resize karein.<br/>' +
-          '3. Counter se print le kar payment karein.' +
+          '<b>How to Print:</b><br/>' +
+          '1. Scan this QR code with your phone camera or Google Lens.<br/>' +
+          '2. Upload your document, scan IDs, or resize photos.<br/>' +
+          '3. Collect your prints and pay at the counter.' +
         '</div>' +
-        '<div class="price">B&W: \u20b9' + (C.PRICE_BW || 5) + '/page &nbsp;|&nbsp; Color: \u20b9' + (C.PRICE_COLOR || 10) + '/page</div>' +
+        '<div class="price">B&amp;W: \u20b9' + (C.PRICE_BW || 5) + '/page &nbsp;|&nbsp; Color: \u20b9' + (C.PRICE_COLOR || 10) + '/page</div>' +
       '</div>' +
-      '<button onclick="window.print()" style="margin-top:20px;padding:12px 28px;background:#2563eb;color:#fff;border:0;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer">🖨️ Print Standee Page</button>' +
+      '<button class="print-btn" onclick="window.print()">' + printIcon + '<span>Print Standee Page</span></button>' +
       '</body></html>'
     );
     win.document.close();
   };
 
   var TABS = [
-    { k: 'pending',  label: 'Naye Aaye / Queue',     test: function(j){ return j.status === 'pending' && (!j.note || j.note.indexOf('FILE_DROP') === -1); } },
-    { k: 'printing', label: 'Chhap Rahe / Printing', test: function(j){ return ['approved','printing','failed'].indexOf(j.status) >= 0 && (!j.note || j.note.indexOf('FILE_DROP') === -1); } },
-    { k: 'printed',  label: 'Print Ho Gaye / Done',  test: function(j){ return j.status === 'printed' && (!j.note || j.note.indexOf('FILE_DROP') === -1); } },
-    { k: 'drops',    label: '📥 File Drops',         test: function(j){ return j.note && j.note.indexOf('FILE_DROP') >= 0; } },
-    { k: 'rejected', label: 'Reject / Cancelled',    test: function(j){ return ['rejected','cancelled'].indexOf(j.status) >= 0; } }
+    { k: 'pending',  icon: 'sparkles',    label: 'Pending Queue',        test: function(j){ return j.status === 'pending' && (!j.note || j.note.indexOf('FILE_DROP') === -1); } },
+    { k: 'printing', icon: 'print',       label: 'Printing',             test: function(j){ return ['approved','printing','failed'].indexOf(j.status) >= 0 && (!j.note || j.note.indexOf('FILE_DROP') === -1); } },
+    { k: 'printed',  icon: 'checkCircle', label: 'Printed',              test: function(j){ return j.status === 'printed' && (!j.note || j.note.indexOf('FILE_DROP') === -1); } },
+    { k: 'drops',    icon: 'download',    label: 'File Drops',           test: function(j){ return j.note && j.note.indexOf('FILE_DROP') >= 0; } },
+    { k: 'rejected', icon: 'ban',         label: 'Rejected / Cancelled', test: function(j){ return ['rejected','cancelled'].indexOf(j.status) >= 0; } }
   ];
 
   function agentOnline(){ return agent && agent.last_seen && (Date.now() - new Date(agent.last_seen).getTime() < 30000); }
@@ -1498,6 +1626,7 @@ tailwind.config = {
   function find(id){ return jobs.filter(function(x){ return x.id === id; })[0]; }
 
   async function boot(){
+    if(!sb){ showLogin(); return; }
     try {
       var res = await sb.auth.getSession();
       if(res && res.data && res.data.session) showDash(); else showLogin();
@@ -1510,13 +1639,41 @@ tailwind.config = {
   function showDash(){ $('login').hidden = true; $('dash').hidden = false; $('logout').hidden = false; $('refresh').hidden = false; updateStorageUI(); load(); if(timer) clearInterval(timer); timer = setInterval(load, 5000); }
 
   $('signin').onclick = async function(){
-    $('lerr').hidden = true; $('signin').disabled = true;
-    var res = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pw').value });
-    $('signin').disabled = false;
-    if(res.error){ $('lerr').hidden = false; $('lerr').textContent = res.error.message; return; }
-    showDash();
+    var email = $('email').value.trim();
+    var pw = $('pw').value;
+    $('lerr').hidden = true;
+    if(!email || !pw){
+      $('lerr').hidden = false;
+      $('lerr').textContent = 'Please enter your operator email and password.';
+      return;
+    }
+    if(!sb){
+      $('lerr').hidden = false;
+      $('lerr').textContent = 'Authentication service is unavailable. Please verify config.js.';
+      return;
+    }
+    $('signin').disabled = true;
+    try {
+      var res = await sb.auth.signInWithPassword({ email: email, password: pw });
+      if(res.error){
+        $('lerr').hidden = false;
+        $('lerr').textContent = res.error.message || 'Sign-in failed. Please check your credentials.';
+        return;
+      }
+      showDash();
+    } catch(err){
+      $('lerr').hidden = false;
+      $('lerr').textContent = (err && err.message) ? err.message : 'Unable to reach authentication server.';
+    } finally {
+      $('signin').disabled = false;
+    }
   };
-  $('logout').onclick = async function(){ await sb.auth.signOut(); if(timer) clearInterval(timer); showLogin(); };
+  ['email', 'pw'].forEach(function(fid){
+    if($(fid)) $(fid).addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){ e.preventDefault(); $('signin').click(); }
+    });
+  });
+  $('logout').onclick = async function(){ if(sb) await sb.auth.signOut(); if(timer) clearInterval(timer); showLogin(); };
   $('refresh').onclick = load;
 
   var loading = false;
@@ -1543,7 +1700,7 @@ tailwind.config = {
   }
 
   async function load(){
-    if(loading) return;
+    if(!sb || loading) return;
     loading = true;
     try {
       var rj = await fetchJobs();
@@ -1589,9 +1746,10 @@ tailwind.config = {
     $('tabs').innerHTML = TABS.map(function(t){
       var n = jobs.filter(t.test).length;
       var active = (filter === t.k);
-      return '<button data-k="' + t.k + '" class="' + (active ? 'bg-brand-600 text-white shadow-sm' : 'bg-slate-850 hover:bg-slate-800 text-slate-300 border border-slate-800') + ' text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">' +
-        '<span>' + t.label + '</span>' +
-        '<span class="px-1.5 py-0.2 rounded-full text-[10px] ' + (active ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400') + '">' + n + '</span>' +
+      return '<button data-k="' + esc(t.k) + '" class="' + (active ? 'bg-brand-600 text-white shadow-sm' : 'bg-slate-850 hover:bg-slate-800 text-slate-300 border border-slate-800') + ' text-xs font-bold px-3.5 py-2 rounded-xl transition inline-flex items-center gap-1.5">' +
+        '<span class="inline-flex items-center justify-center">' + icon(t.icon, 'w-3.5 h-3.5') + '</span>' +
+        '<span>' + esc(t.label) + '</span>' +
+        '<span class="px-1.5 py-0.5 rounded-full text-[10px] ' + (active ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400') + '">' + n + '</span>' +
       '</button>';
     }).join('');
     $('tabs').querySelectorAll('button').forEach(function(b){ b.onclick = function(){ filter = b.dataset.k; render(); }; });
@@ -1618,84 +1776,97 @@ tailwind.config = {
     $('summary').innerHTML = tiles.map(function(tile){
       return '<div class="bg-slate-850 border border-slate-800 rounded-2xl p-4 shadow-sm">' +
         '<div class="flex items-center justify-between">' +
-          '<span class="text-xs font-bold uppercase tracking-wider text-slate-400">' + tile.label + '</span>' +
-          '<span class="p-1 rounded-lg text-[10px] font-bold ' + tile.pillCls + '">' + tile.pill + '</span>' +
+          '<span class="text-xs font-bold uppercase tracking-wider text-slate-400">' + esc(tile.label) + '</span>' +
+          '<span class="p-1 rounded-lg text-[10px] font-bold ' + tile.pillCls + '">' + esc(tile.pill) + '</span>' +
         '</div>' +
         '<div class="mt-2 flex items-baseline gap-2">' +
-          '<span class="font-mono text-3xl font-black ' + tile.valCls + '">' + tile.val + '</span>' +
-          '<span class="text-xs text-slate-400">' + tile.note + '</span>' +
+          '<span class="font-mono text-3xl font-black ' + tile.valCls + '">' + esc(tile.val) + '</span>' +
+          '<span class="text-xs text-slate-400">' + esc(tile.note) + '</span>' +
         '</div>' +
       '</div>';
     }).join('');
   }
 
   function time(iso){ return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
-  function esc(s){ return String(s || '').replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
   function expiryLine(j){
     if(!j.file_path) return j.status === 'pending' ? '<div class="text-[11px] text-rose-400 mt-1">File removed</div>' : '';
     var ends = new Date(j.created_at).getTime() + RETAIN * 60000;
     var mins = Math.ceil((ends - Date.now()) / 60000);
-    if(mins <= 0) return '<div class="text-[11px] text-rose-400 mt-1">File delete ho rahi hai...</div>';
-    return '<div class="text-[11px] text-amber-300 mt-1">\u23F3 File ~' + mins + ' min mein auto-delete hogi</div>';
+    if(mins <= 0) return '<div class="text-[11px] text-rose-400 mt-1">Deleting expired file...</div>';
+    return '<div class="text-[11px] text-amber-300 mt-1 inline-flex items-center gap-1">' + icon('refresh', 'w-3 h-3') + '<span>Auto-deletes in ~' + mins + ' min</span></div>';
+  }
+
+  function colorBadgeHtml(colorMode){
+    if(colorMode === 'color'){
+      return '<span class="inline-flex items-center gap-1">' + icon('colorPalette', 'w-3.5 h-3.5 text-pink-400') + '<span>Color</span></span>';
+    }
+    return '<span class="inline-flex items-center gap-1">' + icon('monochrome', 'w-3.5 h-3.5 text-slate-300') + '<span>B&amp;W</span></span>';
   }
 
   function card(j){
     var isDrop = j.note && j.note.indexOf('FILE_DROP') >= 0;
-    var colorLbl = j.color_mode === 'color' ? '🎨 Color' : '⚫ B&W';
+    var colorLbl = colorBadgeHtml(j.color_mode);
     var isLocal = j.file_path && j.file_path.startsWith('local://');
     var storageBadge = isDrop
-      ? '<span class="bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] font-bold px-2 py-0.5 rounded-md">📥 Mobile Drop</span>'
+      ? '<span class="bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] font-bold px-2 py-0.5 rounded-md inline-flex items-center gap-1">' + icon('download', 'w-3 h-3') + '<span>Mobile Drop</span></span>'
       : (isLocal
-        ? '<span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5 rounded-md">💻 Local Disk</span>'
-        : '<span class="bg-brand-500/20 text-brand-300 border border-brand-500/30 text-[10px] font-bold px-2 py-0.5 rounded-md">☁️ Cloud</span>');
+        ? '<span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5 rounded-md inline-flex items-center gap-1">' + icon('storeCounter', 'w-3 h-3') + '<span>Local Disk</span></span>'
+        : '<span class="bg-brand-500/20 text-brand-300 border border-brand-500/30 text-[10px] font-bold px-2 py-0.5 rounded-md inline-flex items-center gap-1">' + icon('cloud', 'w-3 h-3') + '<span>Cloud</span></span>');
 
     var statusBadge = '';
     if(j.status === 'pending') statusBadge = '<span class="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full animate-pulse">Pending</span>';
     else if(j.status === 'printing' || j.status === 'approved') statusBadge = '<span class="bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full">Printing</span>';
-    else if(j.status === 'printed') statusBadge = '<span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full">Printed ✓</span>';
-    else statusBadge = '<span class="bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full">' + j.status + '</span>';
+    else if(j.status === 'printed') statusBadge = '<span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">' + icon('checkCircle', 'w-3.5 h-3.5') + '<span>Printed</span></span>';
+    else statusBadge = '<span class="bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full">' + esc(j.status) + '</span>';
 
+    var jid = esc(j.id);
     var acts = [];
     if(isDrop){
-      acts.push('<button class="py-2 px-3.5 bg-brand-600 hover:bg-brand-500 text-white font-extrabold text-xs rounded-xl shadow-xs transition" onclick="openDownloadsFolder()">📂 PC Downloads Mein Dekhein</button>');
+      acts.push('<button class="py-2 px-3.5 bg-brand-600 hover:bg-brand-500 text-white font-extrabold text-xs rounded-xl shadow-xs transition inline-flex items-center gap-1.5" onclick="openDownloadsFolder()">' + icon('folderOpen', 'w-4 h-4') + '<span>Open Downloads Folder</span></button>');
       if(j.file_path){
-        acts.push('<button class="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl transition" data-open="' + j.id + '">File Kholo</button>');
-        acts.push('<button class="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl transition" data-dl="' + j.id + '">Download</button>');
+        acts.push('<button class="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl transition inline-flex items-center gap-1.5" data-open="' + jid + '">' + icon('search', 'w-3.5 h-3.5') + '<span>Open File</span></button>');
+        acts.push('<button class="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl transition inline-flex items-center gap-1.5" data-dl="' + jid + '">' + icon('download', 'w-3.5 h-3.5') + '<span>Download</span></button>');
       }
     } else {
       if(j.status === 'pending' && j.file_path){
-        acts.push('<button class="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-md shadow-emerald-600/30 transition active:scale-95" data-approve="' + j.id + '">🖨️ Print Nikalo</button>');
+        acts.push('<button class="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-md shadow-emerald-600/30 transition active:scale-95 inline-flex items-center gap-1.5" data-approve="' + jid + '">' + icon('print', 'w-4 h-4') + '<span>Print Now</span></button>');
       }
       if(j.status === 'failed' && j.file_path){
-        acts.push('<button class="py-2 px-3.5 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl transition" data-requeue="' + j.id + '">Dobara Bhejo (Retry)</button>');
+        acts.push('<button class="py-2 px-3.5 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl transition inline-flex items-center gap-1.5" data-requeue="' + jid + '">' + icon('refresh', 'w-3.5 h-3.5') + '<span>Retry Print</span></button>');
       }
       if(j.file_path){
-        acts.push('<button class="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl transition" data-open="' + j.id + '">File Kholo</button>');
-        acts.push('<button class="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl transition" data-dl="' + j.id + '">Download</button>');
+        acts.push('<button class="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl transition inline-flex items-center gap-1.5" data-open="' + jid + '">' + icon('search', 'w-3.5 h-3.5') + '<span>Open File</span></button>');
+        acts.push('<button class="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl transition inline-flex items-center gap-1.5" data-dl="' + jid + '">' + icon('download', 'w-3.5 h-3.5') + '<span>Download</span></button>');
       }
       if(j.status === 'pending' || j.status === 'failed' || j.status === 'approved'){
-        acts.push('<button class="py-2 px-3 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 font-bold text-xs rounded-xl transition" data-reject="' + j.id + '">Reject</button>');
+        acts.push('<button class="py-2 px-3 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 font-bold text-xs rounded-xl transition inline-flex items-center gap-1.5" data-reject="' + jid + '">' + icon('ban', 'w-3.5 h-3.5') + '<span>Reject</span></button>');
       }
     }
+
+    var pageCnt = j.page_count != null ? j.page_count : 1;
+    var copyCnt = j.copies != null ? j.copies : 1;
 
     return '<div class="bg-slate-850 border border-slate-800 hover:border-slate-750 rounded-2xl p-4 sm:p-5 shadow-sm transition flex flex-col md:flex-row md:items-center justify-between gap-4">' +
       '<div class="space-y-2 min-w-0 flex-1">' +
         '<div class="flex items-center gap-2.5 flex-wrap">' +
-          '<span class="font-mono text-base font-black text-brand-400">#' + codeOf(j) + '</span>' +
+          '<span class="font-mono text-base font-black text-brand-400">#' + esc(codeOf(j)) + '</span>' +
           storageBadge +
           statusBadge +
-          '<span class="text-xs text-slate-400 font-medium ml-auto md:ml-0">' + time(j.created_at) + '</span>' +
+          '<span class="text-xs text-slate-400 font-medium ml-auto md:ml-0">' + esc(time(j.created_at)) + '</span>' +
         '</div>' +
-        '<div class="text-sm font-bold text-white truncate" title="' + esc(j.file_name) + '">' + esc(j.file_name) + '</div>' +
+        '<div class="flex items-center gap-2.5 min-w-0">' +
+          '<span class="shrink-0 inline-flex items-center justify-center">' + getFileIcon(j.file_name) + '</span>' +
+          '<div class="text-sm font-bold text-white truncate" title="' + esc(j.file_name) + '">' + esc(j.file_name) + '</div>' +
+        '</div>' +
         '<div class="flex items-center gap-2 flex-wrap text-xs text-slate-300">' +
           (isDrop
             ? '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium text-purple-300">Direct Mobile File Transfer</span>'
-            : ('<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium">📄 ' + j.page_count + ' pg' + (j.page_range ? ' (' + esc(j.page_range) + ')' : '') + '</span>' +
-               '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium">📑 ' + j.copies + ' copy</span>' +
+            : ('<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium inline-flex items-center gap-1">' + icon('fileGeneric', 'w-3.5 h-3.5 text-slate-400') + '<span>' + esc(pageCnt) + ' pg' + (j.page_range ? ' (' + esc(j.page_range) + ')' : '') + '</span></span>' +
+               '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium inline-flex items-center gap-1">' + icon('copy', 'w-3.5 h-3.5 text-slate-400') + '<span>' + esc(copyCnt) + (Number(copyCnt) === 1 ? ' copy' : ' copies') + '</span></span>' +
                '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium">' + colorLbl + '</span>' +
-               '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium">' + j.paper_size + '</span>' +
-               '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium">' + j.orientation + '</span>')) +
+               '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium">' + esc(j.paper_size || 'A4') + '</span>' +
+               '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium">' + esc(j.orientation || 'portrait') + '</span>')) +
         '</div>' +
         (j.print_error ? '<div class="text-xs text-rose-400 bg-rose-950/40 p-2 rounded-lg font-medium">' + esc(j.print_error) + '</div>' : '') +
         (isDrop ? '' : expiryLine(j)) +
@@ -1703,7 +1874,7 @@ tailwind.config = {
       '<div class="flex flex-col md:items-end gap-3 shrink-0">' +
         (isDrop
           ? '<div class="text-xs font-bold text-purple-400 uppercase tracking-wider">File Saved in Downloads</div>'
-          : '<div class="text-right"><span class="text-[10px] uppercase font-bold text-slate-400 block">Collect Cash</span><span class="font-mono text-2xl font-black text-emerald-400">' + money(j.total_price) + '</span></div>') +
+          : '<div class="text-right"><span class="text-[10px] uppercase font-bold text-slate-400 block">Collect Cash</span><span class="font-mono text-2xl font-black text-emerald-400">' + esc(money(j.total_price)) + '</span></div>') +
         '<div class="flex items-center gap-2 flex-wrap">' + acts.join('') + '</div>' +
       '</div>' +
     '</div>';
@@ -1735,6 +1906,7 @@ tailwind.config = {
 
   function batchCard(g){
     var batchId = g.batchId;
+    var safeBatchId = esc(batchId);
     var bJobs = g.jobs.sort(function(a, b){ return (a.batch_index || 0) - (b.batch_index || 0); });
     var code = (batchId || '').replace(/-/g, '').slice(0, 6).toUpperCase();
     var totalPrice = bJobs.reduce(function(acc, j){ return acc + (j.total_price || 0); }, 0);
@@ -1745,7 +1917,7 @@ tailwind.config = {
     var anyRejected = bJobs.some(function(j){ return j.status === 'rejected' || j.status === 'cancelled'; });
 
     var statusBadge = '';
-    if(allPrinted) statusBadge = '<span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full">Printed ✓ (' + bJobs.length + ' files)</span>';
+    if(allPrinted) statusBadge = '<span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">' + icon('checkCircle', 'w-3.5 h-3.5') + '<span>Printed (' + bJobs.length + ' files)</span></span>';
     else if(anyPrinting) statusBadge = '<span class="bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full">Printing...</span>';
     else if(allPending) statusBadge = '<span class="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full animate-pulse">Pending Batch</span>';
     else if(anyFailed) statusBadge = '<span class="bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full">Error in Batch</span>';
@@ -1754,20 +1926,21 @@ tailwind.config = {
 
     var acts = [];
     if(allPending || bJobs.some(function(j){ return j.status === 'pending'; })){
-      acts.push('<button class="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-md shadow-emerald-600/30 transition active:scale-95" data-approve-batch="' + batchId + '">🖨️ Sabhi Print Nikalo (' + bJobs.length + ')</button>');
+      acts.push('<button class="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-md shadow-emerald-600/30 transition active:scale-95 inline-flex items-center gap-1.5" data-approve-batch="' + safeBatchId + '">' + icon('print', 'w-4 h-4') + '<span>Print All (' + bJobs.length + ')</span></button>');
     }
     if(anyFailed){
-      acts.push('<button class="py-2 px-3.5 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl transition" data-requeue-batch="' + batchId + '">Batch Dobara Bhejo</button>');
+      acts.push('<button class="py-2 px-3.5 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl transition inline-flex items-center gap-1.5" data-requeue-batch="' + safeBatchId + '">' + icon('refresh', 'w-3.5 h-3.5') + '<span>Retry Batch</span></button>');
     }
     if(allPending || anyPrinting || anyFailed){
-      acts.push('<button class="py-2 px-3 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 font-bold text-xs rounded-xl transition" data-reject-batch="' + batchId + '">Reject Batch</button>');
+      acts.push('<button class="py-2 px-3 bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 font-bold text-xs rounded-xl transition inline-flex items-center gap-1.5" data-reject-batch="' + safeBatchId + '">' + icon('ban', 'w-3.5 h-3.5') + '<span>Reject Batch</span></button>');
     }
 
     var filesHtml = bJobs.map(function(j, idx){
-      var colorLbl = j.color_mode === 'color' ? '🎨 Color' : '⚫ B&W';
+      var jid = esc(j.id);
+      var colorLbl = colorBadgeHtml(j.color_mode);
       var itemStatus = '';
-      if(j.status === 'printed') itemStatus = '<span class="text-emerald-400 font-bold">✓ Printed</span>';
-      else if(j.status === 'printing') itemStatus = '<span class="text-blue-400 font-bold">🖨️ Spooling</span>';
+      if(j.status === 'printed') itemStatus = '<span class="text-emerald-400 font-bold inline-flex items-center gap-1">' + icon('checkCircle', 'w-3.5 h-3.5') + '<span>Printed</span></span>';
+      else if(j.status === 'printing') itemStatus = '<span class="text-blue-400 font-bold inline-flex items-center gap-1">' + icon('print', 'w-3.5 h-3.5') + '<span>Spooling</span></span>';
       else if(j.status === 'approved') itemStatus = '<span class="text-blue-300 font-medium">Approved</span>';
       else if(j.status === 'failed') itemStatus = '<span class="text-rose-400 font-bold">Failed</span>';
       else itemStatus = '<span class="text-amber-400 font-medium">Pending</span>';
@@ -1775,14 +1948,15 @@ tailwind.config = {
       return '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">' +
         '<div class="flex items-center gap-2 min-w-0 flex-1">' +
           '<span class="w-5 h-5 rounded-md bg-indigo-500/20 text-indigo-300 font-mono text-[10px] font-bold flex items-center justify-center shrink-0">' + (idx + 1) + '</span>' +
+          '<span class="shrink-0 text-slate-300 inline-flex items-center justify-center">' + icon(fileIconKey(j.file_name), 'w-4 h-4') + '</span>' +
           '<span class="font-bold text-white truncate" title="' + esc(j.file_name) + '">' + esc(j.file_name) + '</span>' +
-          '<span class="text-slate-400 text-[11px] shrink-0">' + j.page_count + ' pg \u00b7 ' + j.copies + 'c \u00b7 ' + colorLbl + ' \u00b7 ' + j.paper_size + '</span>' +
+          '<span class="text-slate-400 text-[11px] shrink-0 inline-flex items-center gap-1">' + esc(j.page_count != null ? j.page_count : 1) + ' pg &middot; ' + esc(j.copies != null ? j.copies : 1) + 'c &middot; ' + colorLbl + ' &middot; ' + esc(j.paper_size || 'A4') + '</span>' +
         '</div>' +
         '<div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">' +
-          '<span class="font-mono text-emerald-400 font-bold">' + money(j.total_price) + '</span>' +
+          '<span class="font-mono text-emerald-400 font-bold">' + esc(money(j.total_price)) + '</span>' +
           itemStatus +
-          (j.file_path ? '<button class="py-1 px-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] font-medium transition" data-open="' + j.id + '">Kholo</button>' : '') +
-          (j.file_path ? '<button class="py-1 px-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] font-medium transition" data-dl="' + j.id + '">DL</button>' : '') +
+          (j.file_path ? '<button class="py-1 px-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] font-medium transition inline-flex items-center gap-1" data-open="' + jid + '">' + icon('search', 'w-3 h-3') + '<span>Open</span></button>' : '') +
+          (j.file_path ? '<button class="py-1 px-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-[10px] font-medium transition inline-flex items-center gap-1" data-dl="' + jid + '">' + icon('download', 'w-3 h-3') + '<span>DL</span></button>' : '') +
         '</div>' +
       '</div>';
     }).join('');
@@ -1790,15 +1964,15 @@ tailwind.config = {
     return '<div class="bg-slate-850 border-2 border-indigo-500/30 hover:border-indigo-500/50 rounded-2xl p-4 sm:p-5 shadow-md shadow-indigo-950/20 transition flex flex-col gap-4">' +
       '<div class="flex items-center justify-between gap-3 flex-wrap border-b border-slate-800 pb-3">' +
         '<div class="flex items-center gap-2.5 flex-wrap">' +
-          '<span class="font-mono text-base font-black text-indigo-400">#' + code + '</span>' +
-          '<span class="bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-black px-2.5 py-0.5 rounded-md uppercase tracking-wider">📦 Batch (' + bJobs.length + ' Files)</span>' +
+          '<span class="font-mono text-base font-black text-indigo-400">#' + esc(code) + '</span>' +
+          '<span class="bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-black px-2.5 py-0.5 rounded-md uppercase tracking-wider inline-flex items-center gap-1">' + icon('fileGeneric', 'w-3.5 h-3.5') + '<span>Batch (' + bJobs.length + ' Files)</span></span>' +
           statusBadge +
-          '<span class="text-xs text-slate-400 font-medium">' + time(g.created_at) + '</span>' +
+          '<span class="text-xs text-slate-400 font-medium">' + esc(time(g.created_at)) + '</span>' +
         '</div>' +
         '<div class="flex items-center gap-3">' +
           '<div class="text-right">' +
             '<span class="text-[10px] uppercase font-bold text-slate-400 block">Total Batch Collect</span>' +
-            '<span class="font-mono text-2xl font-black text-emerald-400">' + money(totalPrice) + '</span>' +
+            '<span class="font-mono text-2xl font-black text-emerald-400">' + esc(money(totalPrice)) + '</span>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1814,13 +1988,17 @@ tailwind.config = {
     var tab = TABS.filter(function(t){ return t.k === filter; })[0];
     var list = jobs.filter(tab.test);
     if(!list.length){
-      $('list').innerHTML = '<div class="bg-slate-850/60 border border-slate-800/80 rounded-2xl p-8 text-center text-slate-500 text-xs font-medium">Abhi koi job nahi hai iss category mein.</div>';
+      $('list').innerHTML = '<div class="bg-slate-850/60 border border-slate-800/80 rounded-2xl p-8 text-center text-slate-500 text-xs font-medium">' +
+        '<div class="w-10 h-10 rounded-xl bg-slate-800/80 text-slate-500 flex items-center justify-center mx-auto mb-2">' + icon('folderOpen', 'w-5 h-5') + '</div>' +
+        '<div>No jobs in this category yet.</div>' +
+      '</div>';
       return;
     }
     var groups = groupJobs(list);
-    $('list').innerHTML = groups.map(function(item){
+    var cardsHtml = groups.map(function(item){
       return item.isBatch ? batchCard(item) : card(item.job);
     }).join('');
+    $('list').innerHTML = cardsHtml;
 
     $('list').querySelectorAll('[data-approve]').forEach(function(b){ b.onclick = function(){ approveJob(b.dataset.approve, b); }; });
     $('list').querySelectorAll('[data-approve-batch]').forEach(function(b){ b.onclick = function(){ approveBatch(b.dataset.approveBatch, b); }; });
@@ -1845,7 +2023,7 @@ tailwind.config = {
   async function openFile(id){
     var j = find(id); if(!j || !j.file_path) return;
     try { window.open(await signedUrl(j, false), '_blank'); }
-    catch(e){ alert('File nahi khuli: ' + (e.message || e)); }
+    catch(e){ alert('Could not open file: ' + (e.message || e)); }
   }
 
   async function downloadFile(id){
@@ -1854,16 +2032,20 @@ tailwind.config = {
       var url = await signedUrl(j, true);
       var a = document.createElement('a'); a.href = url; a.download = j.file_name || 'document';
       document.body.appendChild(a); a.click(); a.remove();
-    } catch(e){ alert('Download nahi ho saka: ' + (e.message || e)); }
+    } catch(e){ alert('Could not download file: ' + (e.message || e)); }
   }
 
   async function approveJob(id, btn){
     var j = find(id); if(!j) return;
-    if(btn){ btn.disabled = true; btn.textContent = 'Spooling...'; }
+    var origHtml = btn ? btn.innerHTML : '';
+    if(btn){
+      btn.disabled = true;
+      btn.innerHTML = '<span class="inline-flex items-center gap-1.5">' + icon('print', 'w-4 h-4 animate-pulse') + '<span>Spooling...</span></span>';
+    }
     var u = await sb.from('jobs').update({ status: 'approved' }).eq('id', id);
     if(u.error){
-      alert('Print request error: ' + u.error.message);
-      if(btn){ btn.disabled = false; btn.textContent = '🖨️ Print Nikalo'; }
+      alert('Print request failed: ' + u.error.message);
+      if(btn){ btn.disabled = false; btn.innerHTML = origHtml; }
       return;
     }
     load();
@@ -1871,7 +2053,7 @@ tailwind.config = {
 
   async function requeue(id){
     var j = find(id); if(!j) return;
-    if(!confirm('Job #' + codeOf(j) + ' ko dobara printer par bhejna hai?')) return;
+    if(!confirm('Send Job #' + codeOf(j) + ' to the printer again?')) return;
     var u = await sb.from('jobs').update({ status: 'pending', print_error: null }).eq('id', id);
     if(u.error){ alert('Update failed: ' + u.error.message); return; }
     load();
@@ -1879,18 +2061,22 @@ tailwind.config = {
 
   async function reject(id){
     var j = find(id); if(!j) return;
-    if(!confirm('Job #' + codeOf(j) + ' ko reject karna hai?')) return;
+    if(!confirm('Reject Job #' + codeOf(j) + '?')) return;
     var u = await sb.from('jobs').update({ status: 'rejected' }).eq('id', id);
     if(u.error){ alert('Reject failed: ' + u.error.message); return; }
     load();
   }
 
   async function approveBatch(batchId, btn){
-    if(btn){ btn.disabled = true; btn.textContent = 'Spooling Batch...'; }
+    var origHtml = btn ? btn.innerHTML : '';
+    if(btn){
+      btn.disabled = true;
+      btn.innerHTML = '<span class="inline-flex items-center gap-1.5">' + icon('print', 'w-4 h-4 animate-pulse') + '<span>Spooling Batch...</span></span>';
+    }
     var u = await sb.from('jobs').update({ status: 'approved' }).eq('batch_id', batchId).eq('status', 'pending');
     if(u.error){
-      alert('Batch approve error: ' + u.error.message);
-      if(btn){ btn.disabled = false; btn.textContent = '🖨️ Sabhi Print Nikalo'; }
+      alert('Batch approval failed: ' + u.error.message);
+      if(btn){ btn.disabled = false; btn.innerHTML = origHtml; }
       return;
     }
     load();
@@ -1898,7 +2084,7 @@ tailwind.config = {
 
   async function requeueBatch(batchId){
     var code = (batchId || '').replace(/-/g, '').slice(0, 6).toUpperCase();
-    if(!confirm('Batch #' + code + ' ko dobara printer par bhejna hai?')) return;
+    if(!confirm('Send Batch #' + code + ' to the printer again?')) return;
     var u = await sb.from('jobs').update({ status: 'pending', print_error: null }).eq('batch_id', batchId);
     if(u.error){ alert('Requeue batch failed: ' + u.error.message); return; }
     load();
@@ -1906,7 +2092,7 @@ tailwind.config = {
 
   async function rejectBatch(batchId){
     var code = (batchId || '').replace(/-/g, '').slice(0, 6).toUpperCase();
-    if(!confirm('Batch #' + code + ' ki sabhi files ko reject karna hai?')) return;
+    if(!confirm('Reject all files in Batch #' + code + '?')) return;
     var u = await sb.from('jobs').update({ status: 'rejected' }).eq('batch_id', batchId);
     if(u.error){ alert('Reject batch failed: ' + u.error.message); return; }
     load();
@@ -2017,9 +2203,10 @@ tailwind.config = {
   }
 
   $('testJobBtn').onclick = async function(){
-    if(!confirm('Printer par ek diagnostic test page bhejna hai?')) return;
+    if(!confirm('Send a diagnostic test page to the printer?')) return;
+    var origHtml = $('testJobBtn').innerHTML;
     $('testJobBtn').disabled = true;
-    $('testJobBtn').textContent = 'Queuing...';
+    $('testJobBtn').innerHTML = '<span class="spin !w-3.5 !h-3.5"></span><span>Queuing...</span>';
     try {
       var blob = await createTestJobBlob();
       var id = genUUID();
@@ -2036,11 +2223,13 @@ tailwind.config = {
         var jsonLocal = await resLocal.json();
         filePath = jsonLocal.file_path;
       } else {
+        if(!sb || !sb.storage) throw new Error('Supabase storage is not configured.');
         filePath = id + '.png';
         var upRes = await sb.storage.from(B).upload(filePath, blob, { contentType: 'image/png' });
         if(upRes.error) throw upRes.error;
       }
 
+      if(!sb) throw new Error('Supabase client is not configured.');
       var row = {
         id: id,
         file_path: filePath,
@@ -2057,20 +2246,20 @@ tailwind.config = {
       var inRes = await sb.from('jobs').insert(row);
       if(inRes.error) throw inRes.error;
 
-      alert('Diagnostic test job (' + (storageMode === 'local' ? 'Local PC Disk' : 'Supabase Cloud') + ') queue mein jud gaya hai!\n\nAgent notification card mein Y dabayein.');
+      alert('Diagnostic test job (' + (storageMode === 'local' ? 'Local PC Disk' : 'Supabase Cloud') + ') added to the queue.\n\nConfirm Y on the agent notification prompt to print.');
       await load();
     } catch(err) {
-      alert('Test job bhejne mein dikkat hui: ' + (err.message || err));
+      alert('Failed to queue test job: ' + (err.message || err));
     } finally {
       $('testJobBtn').disabled = false;
-      $('testJobBtn').textContent = '🧪 Test Print';
+      $('testJobBtn').innerHTML = origHtml;
     }
   };
 
   // PWA Service Worker & Install Prompt for Admin Panel
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('sw.js?v=5').catch(function(){});
+      navigator.serviceWorker.register('sw.js?v=7').catch(function(){});
     });
   }
 
@@ -2091,7 +2280,7 @@ tailwind.config = {
         }
         deferredAdminPrompt = null;
       } else {
-        alert('Admin Panel ko Mobile mein install karne ke liye:\n\n1. Mobile Browser ke Menu (\u22ee) ya Share button par click karein.\n2. "Add to Home Screen" ya "Install app" chunein.');
+        alert('To install the Admin Panel on your device:\n\n1. Open the browser Menu or Share button.\n2. Select "Add to Home Screen" or "Install app".');
       }
     };
   }

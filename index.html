@@ -204,23 +204,16 @@ tailwind.config = {
   <header class="glass-header sticky top-0 z-30 border-b border-slate-800 text-white shadow-md">
     <div class="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-blue-400 flex items-center justify-center shadow-md shadow-brand-600/30">
-          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-          </svg>
-        </div>
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-blue-400 flex items-center justify-center shadow-md shadow-brand-600/30 text-white" data-cyber-icon="brandPrint" data-icon-cls="w-5 h-5 text-white"></div>
         <div>
-          <div>
-            <h1 id="shop" class="text-base font-extrabold tracking-tight">CyberPrint Pay</h1>
-            <p class="text-[11px] text-slate-400 font-medium">दुकान का डिजिटल प्रिंट व फाइल काउंटर</p>
-          </div>
+          <h1 id="shop" class="text-base font-extrabold tracking-tight">CyberPrint Pay</h1>
+          <p class="text-[11px] text-slate-400 font-medium">दुकान का डिजिटल प्रिंट व फाइल काउंटर</p>
+        </div>
       </div>
       <div class="flex items-center gap-2">
         <button id="installAppBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition active:scale-95">
-          <svg class="w-3.5 h-3.5 text-brand-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          Install App
+          <span data-cyber-icon="download" data-icon-cls="w-3.5 h-3.5 text-brand-400 shrink-0"></span>
+          <span>Install App</span>
         </button>
       </div>
     </div>
@@ -235,39 +228,58 @@ tailwind.config = {
       <div id="toolSliderPill" class="absolute top-1 bottom-1 left-1 w-[calc(25%-2px)] bg-white rounded-xl shadow-sm pointer-events-none transition-all duration-300" style="transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1); transform: translateX(0%);"></div>
       
       <button type="button" id="tabPrintBtn" class="relative z-10 flex-1 py-2 px-1 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 transition-colors duration-200 text-brand-600 tap-tactile whitespace-nowrap">
-        <span>🖨️</span> प्रिंट
+        <span data-cyber-icon="print" data-icon-cls="w-3.5 h-3.5 shrink-0"></span>
+        <span>प्रिंट</span>
       </button>
       
       <button type="button" id="tabDropBtn" class="relative z-10 flex-1 py-2 px-1 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition-colors duration-200 text-slate-600 hover:text-slate-900 tap-tactile whitespace-nowrap">
-        <span>📲</span> भेजें
+        <span data-cyber-icon="sendPc" data-icon-cls="w-3.5 h-3.5 shrink-0"></span>
+        <span>भेजें</span>
       </button>
 
       <button type="button" id="tabReceiveBtn" class="relative z-10 flex-1 py-2 px-1 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition-colors duration-200 text-slate-600 hover:text-slate-900 tap-tactile whitespace-nowrap">
-        <span>📥</span> लें
+        <span data-cyber-icon="receivePc" data-icon-cls="w-3.5 h-3.5 shrink-0"></span>
+        <span>लें</span>
       </button>
 
       <button type="button" id="tabToolsBtn" class="relative z-10 flex-1 py-2 px-1 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition-colors duration-200 text-slate-600 hover:text-slate-900 tap-tactile whitespace-nowrap">
-        <span>🛠️</span> टूल्स
+        <span data-cyber-icon="toolsSpark" data-icon-cls="w-3.5 h-3.5 shrink-0"></span>
+        <span>टूल्स</span>
       </button>
     </div>
 
     <!-- ================= TOOL 1: PRINT & PAY VIEW ================= -->
     <div id="toolPrintView">
 
+    <!-- Compact 3-Step Visual Progress Pill (Synced with #s1, #s2, #s3) -->
+    <div id="printStepProgress" class="bg-white border border-slate-200/90 rounded-2xl p-1.5 mb-3.5 shadow-2xs flex items-center justify-between gap-1" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1">
+      <div id="stepPill1" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-brand-600 text-white border border-brand-600 shadow-xs text-[11px] font-black transition-all">
+        <span data-step-badge class="w-4 h-4 rounded-full bg-white text-brand-700 text-[10px] font-extrabold flex items-center justify-center shrink-0">1</span>
+        <span class="truncate">फाइल चुनें</span>
+      </div>
+      <span class="text-slate-300 shrink-0" data-cyber-icon="arrowRight" data-icon-cls="w-3 h-3"></span>
+      <div id="stepPill2" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-slate-400 border border-transparent text-[11px] font-bold transition-all">
+        <span data-step-badge class="w-4 h-4 rounded-full bg-slate-200 text-slate-500 text-[10px] font-extrabold flex items-center justify-center shrink-0">2</span>
+        <span class="truncate">सेटिंग</span>
+      </div>
+      <span class="text-slate-300 shrink-0" data-cyber-icon="arrowRight" data-icon-cls="w-3 h-3"></span>
+      <div id="stepPill3" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-slate-400 border border-transparent text-[11px] font-bold transition-all">
+        <span data-step-badge class="w-4 h-4 rounded-full bg-slate-200 text-slate-500 text-[10px] font-extrabold flex items-center justify-center shrink-0">3</span>
+        <span class="truncate">टोकन</span>
+      </div>
+    </div>
+
     <!-- ================= STEP 1: UPLOAD (Minimal & Direct) ================= -->
     <section id="s1" class="space-y-3.5 step-enter">
       <div id="drop" class="border-2 border-dashed border-slate-300 hover:border-brand-500 bg-white hover:bg-brand-50/30 rounded-2xl p-7 text-center cursor-pointer transition-all duration-200 shadow-xs flex flex-col items-center justify-center group tap-tactile">
-        <div class="w-14 h-14 rounded-2xl bg-brand-50 group-hover:bg-brand-100/80 text-brand-600 flex items-center justify-center mb-3 transition shadow-xs">
-          <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-          </svg>
-        </div>
+        <div class="w-14 h-14 rounded-2xl bg-brand-50 group-hover:bg-brand-100/80 text-brand-600 flex items-center justify-center mb-3 transition shadow-xs" data-cyber-icon="uploadCloud" data-icon-cls="w-7 h-7"></div>
         <div class="text-base font-black text-slate-800">अपनी फाइलें चुनें (Photo या PDF)</div>
-        <p class="text-xs text-slate-500 mt-1">PDF डॉक्यूमेंट, फोटो, एडमिट कार्ड (एक साथ कई फाइलें चुन सकते हैं)</p>
+        <p class="text-xs text-slate-500 mt-1">PDF, Photo या Admit Card — एक साथ कई फाइलें चुन सकते हैं</p>
         <span class="mt-3.5 inline-flex items-center gap-1.5 bg-brand-600 group-hover:bg-brand-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition">
-          <span>📁</span> फाइलें चुनें (Browse Files)
+          <span data-cyber-icon="folderOpen" data-icon-cls="w-4 h-4"></span>
+          <span>फाइलें चुनें</span>
         </span>
-        <span class="text-[11px] text-slate-400 mt-2 font-medium">बड़ी से बड़ी फोटो या एक से अधिक PDF फाइलें भेज सकते हैं</span>
+        <span class="text-[11px] text-slate-400 mt-2 font-medium">बड़ी Photo या एक से अधिक PDF फाइलें सीधे भेज सकते हैं</span>
       </div>
       <input id="file" type="file" accept="application/pdf,image/jpeg,image/png" multiple class="hidden" />
       <input id="addMoreFileInput" type="file" accept="application/pdf,image/jpeg,image/png" multiple class="hidden" />
@@ -278,60 +290,65 @@ tailwind.config = {
       <!-- Smart Customer Tools Quick Strip -->
       <div class="bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-3 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-black text-indigo-950 uppercase tracking-wider">🛠️ स्मार्ट टूल्स (Self-Service)</span>
-          <span class="text-[10px] font-bold text-indigo-700">Free Phone Tool</span>
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-black text-indigo-950 tracking-wide">
+            <span class="w-5 h-5 rounded-md bg-indigo-100 text-indigo-600 inline-flex items-center justify-center" data-cyber-icon="toolsSpark" data-icon-cls="w-3.5 h-3.5"></span>
+            <span>स्मार्ट टूल्स</span>
+          </span>
+          <span class="text-[10px] font-bold text-indigo-700 bg-indigo-100/80 px-2 py-0.5 rounded-full">मुफ़्त मोबाइल टूल</span>
         </div>
         <div class="grid grid-cols-3 gap-2">
           <button type="button" id="quickOpenScannerBtn" class="bg-white hover:border-indigo-400 border border-indigo-200 rounded-xl p-2 text-center shadow-2xs transition tap-tactile">
-            <div class="text-lg leading-none mb-1">📷</div>
+            <div class="w-9 h-9 mx-auto mb-1.5 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center" data-cyber-icon="docScan" data-icon-cls="w-5 h-5"></div>
             <div class="text-[11px] font-black text-slate-800 leading-tight">Doc Scan</div>
-            <div class="text-[9px] text-slate-500">Clean PDF</div>
+            <div class="text-[9px] text-slate-500 mt-0.5">साफ़ PDF बनाएं</div>
           </button>
           <button type="button" id="quickOpenIdBtn" class="bg-white hover:border-blue-400 border border-indigo-200 rounded-xl p-2 text-center shadow-2xs transition tap-tactile">
-            <div class="text-lg leading-none mb-1">💳</div>
-            <div class="text-[11px] font-black text-slate-800 leading-tight">ID Joiner</div>
-            <div class="text-[9px] text-slate-500">Aadhaar/PAN</div>
+            <div class="w-9 h-9 mx-auto mb-1.5 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center" data-cyber-icon="idCardPair" data-icon-cls="w-5 h-5"></div>
+            <div class="text-[11px] font-black text-slate-800 leading-tight">ID Card</div>
+            <div class="text-[9px] text-slate-500 mt-0.5">आगे-पीछे A4 पर</div>
           </button>
           <button type="button" id="quickOpenResizerBtn" class="bg-white hover:border-emerald-400 border border-indigo-200 rounded-xl p-2 text-center shadow-2xs transition tap-tactile">
-            <div class="text-lg leading-none mb-1">⚖️</div>
+            <div class="w-9 h-9 mx-auto mb-1.5 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center" data-cyber-icon="resizer" data-icon-cls="w-5 h-5"></div>
             <div class="text-[11px] font-black text-slate-800 leading-tight">KB Resizer</div>
-            <div class="text-[9px] text-slate-500">SSC/UPSC</div>
+            <div class="text-[9px] text-slate-500 mt-0.5">SSC / UPSC साइज</div>
           </button>
         </div>
       </div>
 
       <!-- Quick Switch to File Drop Card -->
       <div class="bg-purple-50/70 border border-purple-200/80 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
-          <span class="text-xl">📲</span>
-          <div>
-            <div class="text-xs font-black text-slate-800">बिना WhatsApp के फोटो भेजें?</div>
-            <div class="text-[11px] text-slate-600">फुल HD क्वालिटी में सीधे कंप्यूटर पर ट्रांसफर करें</div>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center shrink-0" data-cyber-icon="sendPc" data-icon-cls="w-5 h-5"></div>
+          <div class="min-w-0">
+            <div class="text-xs font-black text-slate-800">बिना WhatsApp के Photo भेजें?</div>
+            <div class="text-[11px] text-slate-600">असली HD क्वालिटी में सीधे दुकान के PC पर भेजें</div>
           </div>
         </div>
-        <button type="button" id="cardSwitchToDropBtn" class="bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl shrink-0 transition active:scale-95 shadow-xs tap-tactile">
-          भेजें &rarr;
+        <button type="button" id="cardSwitchToDropBtn" class="bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl shrink-0 transition active:scale-95 shadow-xs tap-tactile inline-flex items-center gap-1">
+          <span>भेजें</span>
+          <span data-cyber-icon="arrowRight" data-icon-cls="w-3.5 h-3.5"></span>
         </button>
       </div>
 
       <!-- Quick Switch to Receive from PC Card -->
       <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
-          <span class="text-xl">📥</span>
-          <div>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0" data-cyber-icon="receivePc" data-icon-cls="w-5 h-5"></div>
+          <div class="min-w-0">
             <div class="text-xs font-black text-slate-800">दुकानदार से फाइल लेनी है?</div>
-            <div class="text-[11px] text-slate-600">एडमिट कार्ड या स्कैन फोटो अपने फोन में डाउनलोड करें</div>
+            <div class="text-[11px] text-slate-600">Admit Card या स्कैन फाइल अपने फोन में डाउनलोड करें</div>
           </div>
         </div>
-        <button type="button" id="cardSwitchToReceiveBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl shrink-0 transition active:scale-95 shadow-xs tap-tactile">
-          डाउनलोड करें &rarr;
+        <button type="button" id="cardSwitchToReceiveBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl shrink-0 transition active:scale-95 shadow-xs tap-tactile inline-flex items-center gap-1">
+          <span>लें</span>
+          <span data-cyber-icon="arrowRight" data-icon-cls="w-3.5 h-3.5"></span>
         </button>
       </div>
 
       <!-- Privacy Info -->
       <div class="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 font-medium">
-        <span>🔒</span>
-        <span>आपकी प्राइवेसी सुरक्षित है • फाइल प्रिंट होते ही सुरक्षित हट जाती है</span>
+        <span data-cyber-icon="shieldLock" data-icon-cls="w-3.5 h-3.5 text-slate-400 shrink-0"></span>
+        <span>आपकी प्राइवेसी सुरक्षित है • प्रिंट होते ही फाइल अपने-आप हट जाती है</span>
       </div>
     </section>
 
@@ -340,18 +357,20 @@ tailwind.config = {
       
       <!-- Multi-Document Queue Tray -->
       <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2.5">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-              <span>📚</span> Chune Gaye Documents (<span id="queueCount">1</span>)
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs font-black text-slate-800 tracking-wide flex items-center gap-1.5">
+              <span class="w-6 h-6 rounded-lg bg-brand-50 text-brand-600 inline-flex items-center justify-center shrink-0" data-cyber-icon="folderOpen" data-icon-cls="w-3.5 h-3.5"></span>
+              <span>चुनी गई फाइलें (<span id="queueCount">1</span>)</span>
             </span>
           </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" id="addMoreFileBtn" class="text-xs text-brand-600 hover:text-brand-700 font-extrabold px-2.5 py-1 bg-brand-50 hover:bg-brand-100 rounded-lg transition active:scale-95 flex items-center gap-1">
-              <span>➕</span> Aur File Jodein
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="addMoreFileBtn" class="text-xs text-brand-600 hover:text-brand-700 font-extrabold px-2.5 py-1 bg-brand-50 hover:bg-brand-100 rounded-lg transition active:scale-95 inline-flex items-center gap-1">
+              <span data-cyber-icon="plus" data-icon-cls="w-3.5 h-3.5"></span>
+              <span>और फाइल जोड़ें</span>
             </button>
             <button type="button" id="resetQueueBtn" class="text-xs text-slate-400 hover:text-slate-600 font-bold px-2 py-1 rounded-lg">
-              Reset
+              रीसेट
             </button>
           </div>
         </div>
@@ -363,28 +382,28 @@ tailwind.config = {
         <div id="batchSettingsBanner" class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2" style="display:none">
           <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700 select-none">
             <input type="checkbox" id="batchApplyAllCheckbox" checked class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300" />
-            <span>Sabhi files par ek sath settings apply karein</span>
+            <span>सभी फाइलों पर एक जैसी सेटिंग लगाएं</span>
           </label>
         </div>
       </div>
 
       <!-- Document Live Preview Card (Auto Visible Above Print Type) -->
       <div id="previewCard" class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs" >
-        <div class="flex items-center justify-between mb-2.5">
-          <span class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 min-w-0">
+        <div class="flex items-center justify-between mb-2.5 gap-2">
+          <span class="text-xs font-bold text-slate-800 tracking-wide flex items-center gap-1.5 min-w-0">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-            <span class="shrink-0">Live Preview:</span>
+            <span class="shrink-0">लाइव प्रीव्यू:</span>
             <span id="previewDocName" class="text-brand-600 font-black truncate max-w-[150px] inline-block">document.pdf</span>
           </span>
           <span id="previewPageIndicator" class="text-[10px] font-bold text-brand-600 bg-brand-50 border border-brand-200 px-2.5 py-0.5 rounded-full shrink-0">
-            Page 1 of 1
+            पेज 1 / 1
           </span>
         </div>
 
         <!-- Preview Viewport / Desk Simulation -->
         <div id="previewViewport" class="bg-slate-200/80 rounded-2xl p-3 flex flex-col items-center justify-center min-h-[220px] max-h-80 overflow-hidden border border-slate-300/70 relative shadow-inner">
           <div id="previewLoading" class="text-xs text-slate-500 font-medium flex items-center gap-2">
-            <span class="spin border-slate-400 border-t-brand-600"></span> Document preview taiyaar ho raha hai...
+            <span class="spin border-slate-400 border-t-brand-600"></span> प्रीव्यू तैयार हो रहा है...
           </div>
           
           <!-- Realistic Simulated Paper Sheet -->
@@ -396,49 +415,49 @@ tailwind.config = {
 
             <!-- Sheet Bottom Info Pill -->
             <div id="sheetStatusBadge" class="absolute bottom-1.5 right-1.5 bg-slate-900/85 backdrop-blur-xs text-white text-[9px] font-mono font-bold px-2 py-0.5 rounded shadow pointer-events-none">
-              A4 · B&amp;W · Portrait
+              A4 · B&amp;W · सीधा
             </div>
 
             <!-- Warning if excluded from page range -->
             <div id="excludedWarning" class="absolute inset-0 bg-slate-900/75 backdrop-blur-xs flex flex-col items-center justify-center text-white p-3 text-center" >
-              <span class="text-2xl mb-1">🚫</span>
-              <span class="text-xs font-black">Ye Page Print Nahi Hoga</span>
-              <span class="text-[10px] text-slate-300 mt-0.5">Selected range se bahar hai</span>
+              <div class="w-10 h-10 rounded-full bg-rose-500/20 text-rose-300 flex items-center justify-center mb-1.5" data-cyber-icon="ban" data-icon-cls="w-5 h-5"></div>
+              <span class="text-xs font-black">यह पेज प्रिंट नहीं होगा</span>
+              <span class="text-[10px] text-slate-300 mt-0.5">चुनी गई रेंज से बाहर है</span>
             </div>
           </div>
         </div>
 
         <!-- Multi-page PDF Page Selector Strip -->
         <div id="pdfPagesStrip" class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center gap-2 overflow-x-auto pb-1" >
-          <span class="text-[11px] font-bold text-slate-500 shrink-0">Pages:</span>
+          <span class="text-[11px] font-bold text-slate-500 shrink-0">पेज:</span>
           <div id="pdfPagePills" class="flex items-center gap-1.5"></div>
         </div>
       </div>
 
       <!-- Print Mode: B&W vs Color (Large Friendly Buttons) -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">
-          1. Print Type Chunein
+        <label class="block text-xs font-bold text-slate-700 tracking-wide mb-2.5">
+          1. प्रिंट का प्रकार चुनें
         </label>
         <div class="grid grid-cols-2 gap-2.5" id="modeGroup">
           <label class="mode-card relative flex flex-col p-3 border-2 border-brand-500 bg-brand-50/50 rounded-xl cursor-pointer transition">
             <input type="radio" name="mode" value="bw" checked class="hidden" />
             <div class="flex items-center justify-between">
-              <span class="text-base">🖤</span>
-              <span class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-xs">₹5 / pg</span>
+              <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center" data-cyber-icon="monochrome" data-icon-cls="w-4 h-4"></div>
+              <span class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-xs">₹5 / पेज</span>
             </div>
-            <span class="text-xs font-bold text-slate-900 mt-2">Black &amp; White</span>
-            <span class="text-[10px] text-slate-500">Regular document print</span>
+            <span class="text-xs font-bold text-slate-900 mt-2">B&amp;W प्रिंट</span>
+            <span class="text-[10px] text-slate-500">सामान्य डॉक्यूमेंट के लिए</span>
           </label>
 
           <label class="mode-card relative flex flex-col p-3 border border-slate-200 bg-white hover:border-slate-300 rounded-xl cursor-pointer transition">
             <input type="radio" name="mode" value="color" class="hidden" />
             <div class="flex items-center justify-between">
-              <span class="text-base">🎨</span>
-              <span class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-xs">₹10 / pg</span>
+              <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center" data-cyber-icon="colorPalette" data-icon-cls="w-4 h-4"></div>
+              <span class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-xs">₹10 / पेज</span>
             </div>
-            <span class="text-xs font-bold text-slate-900 mt-2">Colour Print</span>
-            <span class="text-[10px] text-slate-500">Photo ya color sheets</span>
+            <span class="text-xs font-bold text-slate-900 mt-2">Colour प्रिंट</span>
+            <span class="text-[10px] text-slate-500">Photo या रंगीन पेज के लिए</span>
           </label>
         </div>
       </div>
@@ -446,8 +465,8 @@ tailwind.config = {
       <!-- Copies Counter -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex items-center justify-between">
         <div>
-          <div class="text-xs font-bold text-slate-800">2. Kitni Copies Chahiyein?</div>
-          <div class="text-[11px] text-slate-500">Total number of sets</div>
+          <div class="text-xs font-bold text-slate-800">2. कितनी Copy चाहिए?</div>
+          <div class="text-[11px] text-slate-500">कुल कॉपी / सेट की संख्या</div>
         </div>
         <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
           <button type="button" id="copyMinus" class="w-8 h-8 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-bold text-base flex items-center justify-center shadow-xs active:scale-95 transition">
@@ -463,26 +482,26 @@ tailwind.config = {
       <!-- Pages Selection: All vs Range -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
         <div class="flex items-center justify-between mb-2.5">
-          <div class="text-xs font-bold text-slate-800">3. Kaunse Pages Chahiyein?</div>
+          <div class="text-xs font-bold text-slate-800">3. कौन-से पेज प्रिंट करने हैं?</div>
           <span id="ptot" class="text-[11px] font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full"></span>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" id="allpages" class="py-2.5 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-bold text-xs transition">
-            Saare Pages (All)
+            सभी पेज (All)
           </button>
           <button type="button" id="rangeLbl" class="py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:border-slate-300 transition">
-            Select Pages (Range)
+            पेज चुनें (Range)
           </button>
         </div>
 
         <!-- Range Inputs (Hidden until Range clicked) -->
         <div id="rangeInputsBox" class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2" hidden>
-          <span class="text-xs text-slate-600 font-medium">Page Range:</span>
+          <span class="text-xs text-slate-600 font-medium">पेज नंबर:</span>
           <div class="flex items-center gap-1.5">
             <input id="from" type="number" min="1" value="1" class="w-14 py-1 px-2 border border-slate-200 rounded-lg text-center font-mono text-xs font-bold" />
-            <span class="text-xs text-slate-400 font-medium">se</span>
+            <span class="text-xs text-slate-400 font-medium">से</span>
             <input id="to" type="number" min="1" value="1" class="w-14 py-1 px-2 border border-slate-200 rounded-lg text-center font-mono text-xs font-bold" />
-            <span class="text-xs text-slate-400 font-medium">tak</span>
+            <span class="text-xs text-slate-400 font-medium">तक</span>
           </div>
         </div>
       </div>
@@ -492,24 +511,25 @@ tailwind.config = {
         <details class="group">
           <summary class="flex items-center justify-between text-xs font-bold text-slate-700 cursor-pointer list-none">
             <span class="flex items-center gap-1.5">
-              <span>⚙️</span> Additional Settings (Paper / Sides)
+              <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 inline-flex items-center justify-center" data-cyber-icon="sliders" data-icon-cls="w-3.5 h-3.5"></span>
+              <span>अन्य सेटिंग (पेपर साइज / दिशा)</span>
             </span>
             <span class="text-slate-400 group-open:rotate-180 transition-transform">&darr;</span>
           </summary>
           <div class="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-100">
             <div>
-              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Paper Size</label>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">पेपर साइज</label>
               <select id="paper" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs font-medium">
-                <option value="A4" selected>A4 (Standard)</option>
-                <option value="A3">A3 (Large)</option>
-                <option value="Legal">Legal</option>
+                <option value="A4" selected>A4 (सामान्य)</option>
+                <option value="A3">A3 (बड़ा)</option>
+                <option value="Legal">Legal (लंबा)</option>
               </select>
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-500 mb-1">Orientation</label>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1">पेज की दिशा</label>
               <select id="orient" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs font-medium">
-                <option value="portrait" selected>Portrait (Sidha)</option>
-                <option value="landscape">Landscape (Aada)</option>
+                <option value="portrait" selected>सीधा (Portrait)</option>
+                <option value="landscape">आड़ा (Landscape)</option>
               </select>
             </div>
           </div>
@@ -520,8 +540,8 @@ tailwind.config = {
       <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-4 shadow-md">
         <div class="flex items-center justify-between">
           <div>
-            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-bold block">Kul Rashi (Total Bill)</span>
-            <div id="billFormula" class="text-xs text-slate-300 font-medium mt-0.5">1 page × 1 copy × ₹5 (B&W)</div>
+            <span class="text-[11px] tracking-wide text-slate-400 font-bold block">कुल राशि</span>
+            <div id="billFormula" class="text-xs text-slate-300 font-medium mt-0.5">1 पेज × 1 Copy × ₹5 (B&amp;W)</div>
           </div>
           <div class="text-right">
             <span id="total" class="font-mono text-3xl font-black text-emerald-400">₹5</span>
@@ -532,13 +552,15 @@ tailwind.config = {
 
       <!-- Submit Button -->
       <button id="submit" type="button" class="w-full py-3.5 px-4 bg-brand-600 hover:bg-brand-500 active:scale-[0.99] text-white font-extrabold text-sm rounded-2xl shadow-md shadow-brand-600/30 transition flex items-center justify-center gap-2">
-        <span>Print Request Bhejo</span>
-        <span>&rarr;</span>
+        <span data-cyber-icon="print" data-icon-cls="w-4 h-4"></span>
+        <span>प्रिंट के लिए भेजें</span>
+        <span data-cyber-icon="arrowRight" data-icon-cls="w-4 h-4"></span>
       </button>
 
       <div class="text-center">
-        <button type="button" id="cancelToStep1Btn" class="text-xs text-slate-500 hover:text-slate-800 font-medium">
-          &larr; Cancel karke nayi file chunein
+        <button type="button" id="cancelToStep1Btn" class="text-xs text-slate-500 hover:text-slate-800 font-medium inline-flex items-center justify-center gap-1">
+          <span data-cyber-icon="arrowLeft" data-icon-cls="w-3.5 h-3.5"></span>
+          <span>रद्द करें और दूसरी फाइल चुनें</span>
         </button>
       </div>
     </section>
@@ -548,17 +570,18 @@ tailwind.config = {
       
       <!-- Big Token Banner -->
       <div class="token-banner bg-gradient-to-br from-brand-50 via-white to-blue-50 border-2 border-brand-300 rounded-3xl p-5 text-center shadow-sm">
-        <div class="text-xs font-bold text-brand-700 uppercase tracking-wider">Aapka Print Token Number</div>
+        <div class="text-xs font-bold text-brand-700 tracking-wide">आपका प्रिंट टोकन नंबर</div>
         <div id="jobno" class="font-mono text-5xl font-black text-brand-900 tracking-wider my-1">#------</div>
-        <p class="text-xs text-brand-600 font-medium">Ye Token Code Counter Operator ko batayein</p>
+        <p class="text-xs text-brand-600 font-medium">यह टोकन नंबर काउंटर पर दुकानदार को बताएं</p>
       </div>
 
       <!-- Live Order Tracker + Printer Animation -->
       <div id="statusTracker" class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-3.5 shadow-xs">
         <div class="flex items-center gap-3">
           <div id="trackerSpin" class="w-4 h-4 border-2 border-amber-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+          <span id="trackerIcon" class="hidden shrink-0"></span>
           <div class="text-xs font-bold">
-            <span id="trackerMsg">Counter verification ka intezaar hai...</span>
+            <span id="trackerMsg">काउंटर से मंजूरी का इंतज़ार है...</span>
           </div>
         </div>
 
@@ -570,7 +593,7 @@ tailwind.config = {
               <div id="printBar" class="h-full w-0 rounded-full transition-all duration-500"
                    style="background-image:repeating-linear-gradient(45deg,#2563eb 0 8px,#3b82f6 8px 16px)"></div>
             </div>
-            <div id="printMeta" class="text-[11px] text-slate-500 font-semibold text-center mt-1.5">Page 1 / 1 &middot; lagbhag</div>
+            <div id="printMeta" class="text-[11px] text-slate-500 font-semibold text-center mt-1.5">पेज 1 / 1 · अनुमानित</div>
           </div>
         </div>
       </div>
@@ -578,11 +601,12 @@ tailwind.config = {
       <!-- Batch Documents Progress List (Visible when multiple files) -->
       <div id="batchProgressCard" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs" style="display:none">
         <div class="flex items-center justify-between mb-2.5">
-          <span class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-            <span>📑</span> Batch Documents (<span id="batchTotalCountTxt">0</span>)
+          <span class="text-xs font-bold text-slate-800 tracking-wide flex items-center gap-1.5">
+            <span class="w-6 h-6 rounded-lg bg-brand-50 text-brand-600 inline-flex items-center justify-center shrink-0" data-cyber-icon="folderOpen" data-icon-cls="w-3.5 h-3.5"></span>
+            <span>प्रिंट होने वाली फाइलें (<span id="batchTotalCountTxt">0</span>)</span>
           </span>
           <span id="batchCompletedBadge" class="text-[10px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
-            0 Done
+            0 तैयार
           </span>
         </div>
         <div id="batchProgressItems" class="space-y-2"></div>
@@ -590,27 +614,28 @@ tailwind.config = {
 
       <!-- Payment Info: show amount only -->
       <div class="bg-white border border-slate-200 rounded-3xl p-5 text-center shadow-xs">
-        <div class="text-xs font-extrabold text-slate-800 mb-1">Print Ka Kharcha</div>
-        <div class="text-[11px] text-slate-500 mb-3">Counter par operator ko bata dein — cash ya koi bhi tarika</div>
+        <div class="text-xs font-extrabold text-slate-800 mb-1">प्रिंट का कुल खर्च</div>
+        <div class="text-[11px] text-slate-500 mb-3">काउंटर पर दुकानदार को भुगतान करें — नकद या ऑनलाइन</div>
 
         <div class="flex items-center justify-center gap-2">
-          <span class="text-xs text-slate-500 font-medium">Total Amount:</span>
+          <span class="text-xs text-slate-500 font-medium">कुल राशि:</span>
           <span id="payamt" class="font-mono text-xl font-black text-slate-900">₹0</span>
         </div>
       </div>
 
       <!-- Cash / Counter Fallback Card -->
       <div class="bg-slate-100/80 border border-slate-200 rounded-2xl p-3.5 flex items-start gap-3">
-        <span class="text-xl">🏪</span>
+        <div class="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 shadow-2xs" data-cyber-icon="storeCounter" data-icon-cls="w-5 h-5"></div>
         <div class="text-xs text-slate-600">
-          <b class="text-slate-900 block mb-0.5">Counter par amount batayein</b>
-          Token <b id="tokenRef" class="text-brand-600">#------</b> counter operator ko dikhayein.
+          <b class="text-slate-900 block mb-0.5">काउंटर पर टोकन दिखाएं</b>
+          टोकन <b id="tokenRef" class="text-brand-600">#------</b> काउंटर पर दुकानदार को दिखाएं।
         </div>
       </div>
 
       <!-- Finish / Print Again Button -->
-      <button id="again" type="button" class="w-full py-3 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition">
-        ➕ Ek Aur Document Print Karein
+      <button id="again" type="button" class="w-full py-3 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5">
+        <span data-cyber-icon="plus" data-icon-cls="w-4 h-4"></span>
+        <span>एक और फाइल प्रिंट करें</span>
       </button>
 
     </section>
@@ -623,25 +648,23 @@ tailwind.config = {
       <!-- Friendly Banner: Bina WhatsApp ke Photo Bhejein -->
       <div class="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-2xl p-4 text-white shadow-sm text-center">
         <div class="inline-flex items-center gap-1.5 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1">
-          <span>✨</span> डायरेक्ट कंप्यूटर ट्रांसफर
+          <span data-cyber-icon="sparkles" data-icon-cls="w-3.5 h-3.5"></span>
+          <span>डायरेक्ट कंप्यूटर ट्रांसफर</span>
         </div>
-        <h2 class="text-base font-black">बिना WhatsApp के फोटो भेजें</h2>
-        <p class="text-xs text-purple-100 mt-0.5">फोटो की क्वालिटी धुंधली नहीं होगी • सीधे दुकान के PC में पहुंचेगी</p>
+        <h2 class="text-base font-black">बिना WhatsApp के Photo भेजें</h2>
+        <p class="text-xs text-purple-100 mt-0.5">Photo की क्वालिटी कम नहीं होगी • सीधे दुकान के PC में पहुंचेगी</p>
       </div>
 
       <!-- Main Drop Card -->
       <div id="dropzoneEl" class="border-2 border-dashed border-purple-300 hover:border-purple-500 bg-white hover:bg-purple-50/30 rounded-2xl p-7 text-center cursor-pointer transition-all duration-200 shadow-xs flex flex-col items-center justify-center group tap-tactile">
-        <div class="w-14 h-14 rounded-2xl bg-purple-50 group-hover:bg-purple-100/80 text-purple-600 flex items-center justify-center mb-3 transition shadow-xs">
-          <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-          </svg>
-        </div>
-        <div class="text-base font-black text-slate-800">फोटो या डॉक्यूमेंट चुनें</div>
-        <p class="text-xs text-slate-500 mt-1">Photo, PDF, Resume ya Documents</p>
+        <div class="w-14 h-14 rounded-2xl bg-purple-50 group-hover:bg-purple-100/80 text-purple-600 flex items-center justify-center mb-3 transition shadow-xs" data-cyber-icon="uploadCloud" data-icon-cls="w-7 h-7"></div>
+        <div class="text-base font-black text-slate-800">Photo या डॉक्यूमेंट चुनें</div>
+        <p class="text-xs text-slate-500 mt-1">Photo, PDF, Resume या कोई भी डॉक्यूमेंट</p>
         <span class="mt-3.5 inline-flex items-center gap-1.5 bg-purple-600 group-hover:bg-purple-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition">
-          <span>📁</span> फाइल चुनें (Browse)
+          <span data-cyber-icon="folderOpen" data-icon-cls="w-4 h-4"></span>
+          <span>फाइलें चुनें</span>
         </span>
-        <span class="text-[11px] text-slate-400 mt-2 font-medium">एक साथ कई फोटो भी चुन सकते हैं</span>
+        <span class="text-[11px] text-slate-400 mt-2 font-medium">एक साथ कई Photo भी चुन सकते हैं</span>
       </div>
       <input id="dropFileInput" type="file" multiple class="hidden" />
 
@@ -661,23 +684,25 @@ tailwind.config = {
 
       <!-- Action Button -->
       <button id="dropUploadBtn" type="button" class="w-full py-3.5 px-4 bg-purple-600 hover:bg-purple-500 active:scale-[0.99] text-white font-extrabold text-sm rounded-2xl shadow-md shadow-purple-600/30 transition flex items-center justify-center gap-2 tap-tactile" style="display:none">
-        <span>🚀 कंप्यूटर में भेजें</span>
+        <span data-cyber-icon="sendPc" data-icon-cls="w-4 h-4"></span>
+        <span>कंप्यूटर में भेजें</span>
       </button>
 
       <!-- Success Card -->
       <div id="dropSuccessCard" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-5 text-center shadow-sm" style="display:none">
-        <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl mx-auto mb-2 font-bold">
-          ✓
-        </div>
+        <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-2" data-cyber-icon="checkCircle" data-icon-cls="w-6 h-6"></div>
         <h3 class="text-base font-extrabold text-emerald-800">फाइल कंप्यूटर में पहुंच गई!</h3>
         <p id="dropSuccessDesc" class="text-xs text-emerald-700 mt-1 font-medium">दुकानदार के PC में फाइल सुरक्षित सेव हो गई है।</p>
         
         <div class="mt-4 flex gap-2">
-          <button id="dropSendMoreBtn" type="button" class="flex-1 py-2.5 px-3 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-xs font-bold rounded-xl transition tap-tactile">
-            ➕ और भेजें
+          <button id="dropSendMoreBtn" type="button" class="flex-1 py-2.5 px-3 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1 tap-tactile">
+            <span data-cyber-icon="plus" data-icon-cls="w-3.5 h-3.5"></span>
+            <span>और भेजें</span>
           </button>
           <button id="dropSwitchToPrintBtn" type="button" class="flex-1 py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm tap-tactile">
-            <span>🖨️</span> प्रिंट निकालें &rarr;
+            <span data-cyber-icon="print" data-icon-cls="w-3.5 h-3.5"></span>
+            <span>प्रिंट निकालें</span>
+            <span data-cyber-icon="arrowRight" data-icon-cls="w-3.5 h-3.5"></span>
           </button>
         </div>
       </div>
@@ -685,8 +710,9 @@ tailwind.config = {
       <!-- Quick Helper info -->
       <div class="bg-slate-100/80 border border-slate-200 rounded-2xl p-3 flex items-center justify-between text-xs">
         <span class="text-slate-500">प्रिंट निकालना है?</span>
-        <button type="button" id="dropFooterPrintLink" class="font-bold text-brand-600 hover:text-brand-700 underline">
-          प्रिंट काउंटर पर जाएं &rarr;
+        <button type="button" id="dropFooterPrintLink" class="font-bold text-brand-600 hover:text-brand-700 underline inline-flex items-center gap-1">
+          <span>प्रिंट काउंटर पर जाएं</span>
+          <span data-cyber-icon="arrowRight" data-icon-cls="w-3.5 h-3.5"></span>
         </button>
       </div>
 
@@ -698,16 +724,17 @@ tailwind.config = {
       <!-- Friendly Banner -->
       <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-2xl p-4 text-white shadow-sm text-center">
         <div class="inline-flex items-center gap-1.5 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1">
-          <span>📥</span> कंप्यूटर से मोबाइल में
+          <span data-cyber-icon="receivePc" data-icon-cls="w-3.5 h-3.5"></span>
+          <span>कंप्यूटर से मोबाइल में</span>
         </div>
         <h2 class="text-base font-black">कंप्यूटर से अपने फोन में फाइल लें</h2>
-        <p class="text-xs text-emerald-100 mt-0.5">एडमिट कार्ड, रिजल्ट, फॉर्म या स्कैन डॉक्यूमेंट तुरंत पाएं</p>
+        <p class="text-xs text-emerald-100 mt-0.5">Admit Card, Result, फॉर्म या स्कैन डॉक्यूमेंट तुरंत पाएं</p>
       </div>
 
       <!-- Prominent QR Scanner CTA Button -->
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
         <button id="openScannerBtn" type="button" class="w-full py-3.5 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.99] text-white font-black text-sm rounded-2xl shadow-md shadow-emerald-600/30 transition flex items-center justify-center gap-2.5 tap-tactile">
-          <span class="text-lg">📷</span>
+          <span data-cyber-icon="qrScan" data-icon-cls="w-5 h-5"></span>
           <span>कैमरे से QR कोड स्कैन करें</span>
         </button>
         <p class="text-[11px] text-slate-500 text-center font-medium">दुकानदार के PC स्क्रीन पर दिख रहे QR कोड को स्कैन करें</p>
@@ -715,7 +742,7 @@ tailwind.config = {
         <!-- Divider -->
         <div class="flex items-center gap-3 my-1">
           <div class="h-px bg-slate-200 flex-1"></div>
-          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">या 6 अंकों का कोड डालें</span>
+          <span class="text-[11px] font-bold text-slate-400 tracking-wide">या 6 अंकों का कोड डालें</span>
           <div class="h-px bg-slate-200 flex-1"></div>
         </div>
 
@@ -726,7 +753,8 @@ tailwind.config = {
         </div>
 
         <button id="receiveSearchBtn" type="button" class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-white font-bold text-xs rounded-xl transition flex items-center justify-center gap-2 tap-tactile">
-          <span>🔍 कोड से फाइल खोजें</span>
+          <span data-cyber-icon="search" data-icon-cls="w-4 h-4"></span>
+          <span>कोड से फाइल खोजें</span>
         </button>
 
         <div id="receiveErr" class="bg-rose-50 border border-rose-200 text-rose-700 p-3 rounded-xl text-xs font-medium text-center" hidden></div>
@@ -741,9 +769,7 @@ tailwind.config = {
       <!-- Found File Download Card -->
       <div id="receiveFileCard" class="bg-emerald-50/80 border-2 border-emerald-300 rounded-2xl p-4 shadow-sm" style="display:none">
         <div class="flex items-center gap-3">
-          <div id="receiveFileIcon" class="w-12 h-12 rounded-xl bg-white border border-emerald-200 text-emerald-600 flex items-center justify-center text-2xl shrink-0 shadow-xs">
-            📄
-          </div>
+          <div id="receiveFileIcon" class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"></div>
           <div class="min-w-0 flex-1">
             <div id="receiveFileName" class="text-xs font-black text-slate-900 truncate">document.pdf</div>
             <div id="receiveFileMeta" class="text-[11px] text-emerald-800 font-medium">0.85 MB • तैयार है</div>
@@ -751,23 +777,27 @@ tailwind.config = {
         </div>
 
         <div class="mt-2.5 inline-flex items-center gap-1.5 bg-emerald-100/80 text-emerald-800 text-[10px] font-bold px-2.5 py-1 rounded-lg">
-          <span>✓</span> 4G/5G मोबाइल डेटा व दुकान के Wi-Fi दोनों पर चलेगा
+          <span data-cyber-icon="checkCircle" data-icon-cls="w-3.5 h-3.5 text-emerald-700 shrink-0"></span>
+          <span>4G/5G मोबाइल डेटा और दुकान के Wi-Fi दोनों पर चलेगा</span>
         </div>
 
         <button type="button" id="receiveDownloadBtn" class="mt-3 w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-black text-sm rounded-xl shadow-md shadow-emerald-600/30 transition flex items-center justify-center gap-2 text-center tap-tactile">
-          <span>⬇️ मोबाइल में डाउनलोड करें</span>
+          <span data-cyber-icon="download" data-icon-cls="w-4 h-4"></span>
+          <span>फोन में डाउनलोड करें</span>
         </button>
 
         <button type="button" id="receiveWifiDownloadBtn" class="mt-2 w-full py-2.5 px-3 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 text-center tap-tactile" style="display:none">
-          <span>⚡ दुकान के Wi-Fi से डायरेक्ट डाउनलोड</span>
+          <span data-cyber-icon="bolt" data-icon-cls="w-4 h-4 text-emerald-600"></span>
+          <span>दुकान के Wi-Fi से तेज़ डाउनलोड</span>
         </button>
       </div>
 
       <!-- Quick Helper info -->
       <div class="bg-slate-100/80 border border-slate-200 rounded-2xl p-3 flex items-center justify-between text-xs">
         <span class="text-slate-500">प्रिंट भी निकालना है?</span>
-        <button type="button" id="receiveFooterPrintLink" class="font-bold text-brand-600 hover:text-brand-700 underline">
-          प्रिंट काउंटर पर जाएं &rarr;
+        <button type="button" id="receiveFooterPrintLink" class="font-bold text-brand-600 hover:text-brand-700 underline inline-flex items-center gap-1">
+          <span>प्रिंट काउंटर पर जाएं</span>
+          <span data-cyber-icon="arrowRight" data-icon-cls="w-3.5 h-3.5"></span>
         </button>
       </div>
 
@@ -782,15 +812,15 @@ tailwind.config = {
   <div id="qrScannerModal" class="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-between p-4 backdrop-blur-md" style="display:none">
     <!-- Modal Header -->
     <div class="w-full max-w-sm flex items-center justify-between text-white pt-2">
-      <div class="flex items-center gap-2">
-        <span class="text-xl">📷</span>
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0" data-cyber-icon="camera" data-icon-cls="w-5 h-5"></div>
         <div>
           <div class="text-sm font-black">QR कोड स्कैन करें</div>
           <div class="text-[11px] text-slate-300">दुकानदार के PC स्क्रीन का QR सामने रखें</div>
         </div>
       </div>
-      <button type="button" id="closeScannerBtn" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 text-white flex items-center justify-center font-bold text-base transition tap-tactile">
-        ✕
+      <button type="button" id="closeScannerBtn" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 text-white flex items-center justify-center transition tap-tactile" aria-label="बंद करें">
+        <span data-cyber-icon="close" data-icon-cls="w-4 h-4"></span>
       </button>
     </div>
 
@@ -815,8 +845,9 @@ tailwind.config = {
 
     <!-- Bottom Instruction Pill -->
     <div class="w-full max-w-sm pb-4 text-center">
-      <div class="bg-white/10 text-white/90 text-xs py-2.5 px-4 rounded-xl backdrop-blur-xs font-semibold shadow-xs">
-        ✨ कोड स्कैन होते ही फाइल अपने आप खुल जाएगी
+      <div class="bg-white/10 text-white/90 text-xs py-2.5 px-4 rounded-xl backdrop-blur-xs font-semibold shadow-xs inline-flex items-center justify-center gap-1.5">
+        <span data-cyber-icon="sparkles" data-icon-cls="w-4 h-4 text-emerald-300 shrink-0"></span>
+        <span>कोड स्कैन होते ही फाइल अपने-आप खुल जाएगी</span>
       </div>
     </div>
   </div>
@@ -826,20 +857,41 @@ tailwind.config = {
     <div class="w-full max-w-lg mx-auto flex items-center justify-between gap-2 text-white">
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2 flex-wrap">
-          <div id="docCropTitle" class="text-sm font-black truncate">डॉक्यूमेंट क्रॉप व स्कैन</div>
-          <span id="docCropConfBadge" class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">✨ Auto-Detected</span>
+          <span class="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-300 inline-flex items-center justify-center shrink-0" data-cyber-icon="crop" data-icon-cls="w-4 h-4"></span>
+          <div id="docCropTitle" class="text-sm font-black truncate">बॉर्डर ठीक करें</div>
+          <span id="docCropConfBadge" class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
+            <span data-cyber-icon="sparkles" data-icon-cls="w-3 h-3"></span>
+            <span>ऑटो सेट</span>
+          </span>
         </div>
-        <div class="text-[10px] text-slate-400">कोने (●) खींचकर तिरछा ठीक करें • किनारे (▬) से सरकाएं</div>
+        <div class="text-[10px] text-slate-400 mt-0.5">कोने या किनारे खींचकर डॉक्यूमेंट सीधा करें</div>
       </div>
-      <button type="button" id="docCropCloseBtn" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-base flex items-center justify-center shrink-0">✕</button>
+      <button type="button" id="docCropCloseBtn" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0" aria-label="बंद करें">
+        <span data-cyber-icon="close" data-icon-cls="w-4 h-4"></span>
+      </button>
     </div>
 
     <div class="w-full max-w-lg mx-auto flex flex-wrap items-center justify-center gap-1.5 py-1.5">
-      <button type="button" id="docCropScanPreviewBtn" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1"><span>✨</span><span>Scan Preview</span></button>
-      <button type="button" id="docCropAutoBtn" class="px-2.5 py-1.5 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition">🎯 Auto</button>
-      <button type="button" id="docCropRotLeftBtn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition">↺ 90°</button>
-      <button type="button" id="docCropRotRightBtn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition">↻ 90°</button>
-      <button type="button" id="docCropFullBtn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition">⬜ Full</button>
+      <button type="button" id="docCropScanPreviewBtn" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1">
+        <span data-cyber-icon="sparkles" data-icon-cls="w-3.5 h-3.5"></span>
+        <span>स्कैन देखें</span>
+      </button>
+      <button type="button" id="docCropAutoBtn" class="px-2.5 py-1.5 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition inline-flex items-center gap-1">
+        <span data-cyber-icon="autoTarget" data-icon-cls="w-3.5 h-3.5"></span>
+        <span>ऑटो सेट</span>
+      </button>
+      <button type="button" id="docCropRotLeftBtn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition inline-flex items-center gap-1">
+        <span data-cyber-icon="rotateLeft" data-icon-cls="w-3.5 h-3.5"></span>
+        <span>90°</span>
+      </button>
+      <button type="button" id="docCropRotRightBtn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition inline-flex items-center gap-1">
+        <span data-cyber-icon="rotateRight" data-icon-cls="w-3.5 h-3.5"></span>
+        <span>90°</span>
+      </button>
+      <button type="button" id="docCropFullBtn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition inline-flex items-center gap-1">
+        <span data-cyber-icon="frameFull" data-icon-cls="w-3.5 h-3.5"></span>
+        <span>पूरा फ़ोटो</span>
+      </button>
       <div id="docCropAspectGroup" class="inline-flex items-center gap-0.5 bg-slate-900 border border-slate-700/80 rounded-lg p-0.5">
         <button type="button" data-aspect="auto" class="px-2 py-1 rounded text-[11px] font-bold bg-indigo-600 text-white transition">Auto</button>
         <button type="button" data-aspect="a4" class="px-2 py-1 rounded text-[11px] font-bold text-slate-300 hover:text-white transition">A4</button>
@@ -850,13 +902,17 @@ tailwind.config = {
 
     <div class="w-full max-w-lg mx-auto flex-1 flex items-center justify-center relative overflow-hidden bg-slate-900 rounded-2xl border border-slate-800 p-2">
       <canvas id="docCropCanvas" style="touch-action:none" class="max-h-full max-w-full rounded cursor-crosshair shadow-lg"></canvas>
-      <img id="docCropEnhancedImg" style="display:none" class="max-h-full max-w-full object-contain rounded shadow-lg" alt="Enhanced Scan Preview" />
-      <span id="docCropScanTag" style="display:none" class="absolute top-3 left-3 bg-emerald-600/90 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow">✨ Enhanced Scan Preview</span>
+      <img id="docCropEnhancedImg" style="display:none" class="max-h-full max-w-full object-contain rounded shadow-lg" alt="स्कैन प्रीव्यू" />
+      <span id="docCropScanTag" style="display:none" class="absolute top-3 left-3 bg-emerald-600/90 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow inline-flex items-center gap-1">
+        <span data-cyber-icon="sparkles" data-icon-cls="w-3 h-3"></span>
+        <span>साफ़ स्कैन प्रीव्यू</span>
+      </span>
     </div>
 
     <div class="w-full max-w-lg mx-auto pt-3">
-      <button type="button" id="docCropApplyBtn" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm rounded-xl shadow-lg transition tap-tactile">
-        ✓ क्रॉप सेव करें (Apply)
+      <button type="button" id="docCropApplyBtn" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm rounded-xl shadow-lg transition tap-tactile flex items-center justify-center gap-1.5">
+        <span data-cyber-icon="checkCircle" data-icon-cls="w-4 h-4"></span>
+        <span>क्रॉप सेव करें</span>
       </button>
     </div>
   </div>
@@ -866,8 +922,9 @@ tailwind.config = {
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="config.js?v=4"></script>
-<script src="doc-engine.js?v=6"></script>
-<script src="doc-tools-ui.js?v=6"></script>
+<script src="icons.js?v=7"></script>
+<script src="doc-engine.js?v=7"></script>
+<script src="doc-tools-ui.js?v=7"></script>
 <script>
 (function(){
   var C = window.CYBERPRINT_CONFIG || {};
@@ -912,6 +969,65 @@ tailwind.config = {
       return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
     });
   }
+  function iconSvg(key, cls){
+    var c = cls || 'w-4 h-4';
+    if(window.CyberIcons && typeof window.CyberIcons.svg === 'function'){
+      return window.CyberIcons.svg(key, c);
+    }
+    return '<svg class="' + esc(c) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
+  }
+  function fileBadgeHtml(name, cls){
+    if(window.CyberIcons && typeof window.CyberIcons.fileBadge === 'function'){
+      return window.CyberIcons.fileBadge(name, cls || 'w-9 h-9 rounded-lg');
+    }
+    return '<span class="' + esc(cls || 'w-9 h-9 rounded-lg') + ' inline-flex items-center justify-center bg-slate-100 text-slate-600 border border-slate-200 shrink-0">' + iconSvg('fileGeneric', 'w-4 h-4') + '</span>';
+  }
+  function hydrateStaticIcons(){
+    document.querySelectorAll('[data-cyber-icon]').forEach(function(el){
+      var key = el.getAttribute('data-cyber-icon');
+      var cls = el.getAttribute('data-icon-cls') || 'w-4 h-4';
+      if(key) el.innerHTML = iconSvg(key, cls);
+    });
+    var rIcon = $('receiveFileIcon');
+    if(rIcon) rIcon.innerHTML = fileBadgeHtml('document.pdf', 'w-12 h-12 rounded-xl shadow-xs');
+  }
+  function syncPrintStepProgress(){
+    var wrap = $('printStepProgress');
+    if(!wrap) return;
+    var step = ($('s3') && !$('s3').hidden) ? 3 : (($('s2') && !$('s2').hidden) ? 2 : 1);
+    wrap.setAttribute('aria-valuenow', String(step));
+    for(var n = 1; n <= 3; n++){
+      var pill = $('stepPill' + n);
+      if(!pill) continue;
+      var badge = pill.querySelector('[data-step-badge]');
+      if(n < step){
+        pill.className = 'flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-bold transition-all';
+        if(badge){
+          badge.className = 'w-4 h-4 flex items-center justify-center shrink-0 text-emerald-600';
+          badge.innerHTML = iconSvg('checkCircle', 'w-4 h-4');
+        }
+      } else if(n === step){
+        var isDoneStep = (step === 3);
+        pill.className = isDoneStep
+          ? 'flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-emerald-600 text-white border border-emerald-600 shadow-xs text-[11px] font-black transition-all'
+          : 'flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-brand-600 text-white border border-brand-600 shadow-xs text-[11px] font-black transition-all';
+        if(badge){
+          badge.className = isDoneStep
+            ? 'w-4 h-4 rounded-full bg-white text-emerald-700 text-[10px] font-extrabold flex items-center justify-center shrink-0'
+            : 'w-4 h-4 rounded-full bg-white text-brand-700 text-[10px] font-extrabold flex items-center justify-center shrink-0';
+          badge.textContent = String(n);
+        }
+      } else {
+        pill.className = 'flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-slate-400 border border-transparent text-[11px] font-bold transition-all';
+        if(badge){
+          badge.className = 'w-4 h-4 rounded-full bg-slate-200 text-slate-500 text-[10px] font-extrabold flex items-center justify-center shrink-0';
+          badge.textContent = String(n);
+        }
+      }
+    }
+  }
+  hydrateStaticIcons();
+  syncPrintStepProgress();
   function reveal(el, cls){
     if(!el) return;
     cls = cls || 'token-reveal';
@@ -1040,14 +1156,16 @@ tailwind.config = {
     if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
     if($('s3') && !$('s3').hidden){
       $('s3').hidden = true;
+      if($('s1')) $('s1').hidden = false;
       selectedFiles = [];
       currentBatchId = null;
       currentJobId = null;
       currentBatchJobs = [];
       if($('submit')){
         $('submit').disabled = false;
-        $('submit').innerHTML = '<span>Print Request Bhejo</span><span>&rarr;</span>';
+        $('submit').innerHTML = iconSvg('print', 'w-4 h-4') + '<span>प्रिंट के लिए भेजें</span>' + iconSvg('arrowRight', 'w-4 h-4');
       }
+      syncPrintStepProgress();
     }
     switchTool('print', true);
     await addFiles([file]);
@@ -1118,7 +1236,7 @@ tailwind.config = {
       );
     } catch(err){
       console.error("Camera start error:", err);
-      alert("कैमरा शुरू नहीं हो सका: " + (err.message || "कृपया ब्राउज़र में कैमरा परमिशन Allow करें"));
+      alert("कैमरा शुरू नहीं हो सका: " + (err.message || "कृपया ब्राउज़र में कैमरा की अनुमति दें"));
       stopQrScanner();
     }
   }
@@ -1210,10 +1328,10 @@ tailwind.config = {
       nameEl.textContent = fn;
       var isDirectLocal = primaryUrl.includes('/api/pc-share-download/') || (!activeReceiveCloudUrl && !!activeReceiveLocalUrl);
       var szStr = preloadedSize ? formatBytes(preloadedSize) : 'तैयार है';
-      metaEl.textContent = szStr + (isDirectLocal ? ' • ⚡ Wi-Fi डायरेक्ट से तैयार है (बिना क्लाउड)' : ' • सीधे डाउनलोड करें');
+      metaEl.textContent = szStr + (isDirectLocal ? ' • दुकान के Wi-Fi से तैयार है' : ' • सीधे डाउनलोड करें');
       dlBtn.setAttribute('data-url', primaryUrl);
       dlBtn.setAttribute('data-name', fn);
-      iconEl.textContent = getDropFileIcon(fn);
+      iconEl.innerHTML = fileBadgeHtml(fn, 'w-12 h-12 rounded-xl shadow-xs');
 
       var wifiBtn = $('receiveWifiDownloadBtn');
       if(wifiBtn){
@@ -1259,11 +1377,11 @@ tailwind.config = {
             load.style.display = 'none';
             nameEl.textContent = aData.file.name;
             activeReceiveFileName = aData.file.name;
-            metaEl.textContent = formatBytes(aData.file.size) + ' • ⚡ Wi-Fi डायरेक्ट से तैयार है (बिना क्लाउड)';
+            metaEl.textContent = formatBytes(aData.file.size) + ' • दुकान के Wi-Fi से तैयार है';
             activeReceiveLocalUrl = aData.file.url;
             dlBtn.setAttribute('data-url', aData.file.url);
             dlBtn.setAttribute('data-name', aData.file.name);
-            iconEl.textContent = getDropFileIcon(aData.file.name);
+            iconEl.innerHTML = fileBadgeHtml(aData.file.name, 'w-12 h-12 rounded-xl shadow-xs');
             card.style.display = 'block';
             reveal(card, 'token-reveal');
             agentFound = true;
@@ -1291,11 +1409,11 @@ tailwind.config = {
             load.style.display = 'none';
             nameEl.textContent = j.file_name;
             activeReceiveFileName = j.file_name;
-            metaEl.textContent = 'तैयार है • ⚡ दुकान के Wi-Fi से डायरेक्ट डाउनलोड (बिना क्लाउड)';
+            metaEl.textContent = 'तैयार है • दुकान के Wi-Fi से डाउनलोड करें';
             activeReceiveLocalUrl = localTarget;
             dlBtn.setAttribute('data-url', localTarget);
             dlBtn.setAttribute('data-name', j.file_name);
-            iconEl.textContent = getDropFileIcon(j.file_name);
+            iconEl.innerHTML = fileBadgeHtml(j.file_name, 'w-12 h-12 rounded-xl shadow-xs');
             card.style.display = 'block';
             reveal(card, 'token-reveal');
             return;
@@ -1318,7 +1436,7 @@ tailwind.config = {
             activeReceiveCloudUrl = cloudDlUrl;
             dlBtn.setAttribute('data-url', cloudDlUrl);
             dlBtn.setAttribute('data-name', j.file_name);
-            iconEl.textContent = getDropFileIcon(j.file_name);
+            iconEl.innerHTML = fileBadgeHtml(j.file_name, 'w-12 h-12 rounded-xl shadow-xs');
             card.style.display = 'block';
             reveal(card, 'token-reveal');
             return;
@@ -1394,7 +1512,7 @@ tailwind.config = {
         document.body.removeChild(a);
         window.URL.revokeObjectURL(blobUrl);
         if(targetBtn){
-          targetBtn.innerHTML = '<span>✅ डाउनलोड पूरा हुआ!</span>';
+          targetBtn.innerHTML = iconSvg('checkCircle', 'w-4 h-4') + '<span>डाउनलोड हो गया!</span>';
           setTimeout(function(){
             targetBtn.innerHTML = origHTML;
             targetBtn.classList.remove('pointer-events-none', 'opacity-90');
@@ -1470,13 +1588,7 @@ tailwind.config = {
   }
 
   function getDropFileIcon(name){
-    var ext = name.split('.').pop().toLowerCase();
-    if(['jpg','jpeg','png','gif','webp','bmp'].indexOf(ext) >= 0) return '🖼️';
-    if(ext === 'pdf') return '📄';
-    if(['doc','docx'].indexOf(ext) >= 0) return '📝';
-    if(['xls','xlsx','csv'].indexOf(ext) >= 0) return '📊';
-    if(['zip','rar','7z'].indexOf(ext) >= 0) return '📦';
-    return '📁';
+    return fileBadgeHtml(name, 'w-9 h-9 rounded-lg');
   }
 
   async function detectDropNetworkMode(){
@@ -1550,19 +1662,19 @@ tailwind.config = {
     dropSelectedFiles.forEach(function(f, idx){
       html += '<div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-3 shadow-xs step-enter">' +
         '<div class="flex items-center gap-2.5 min-w-0">' +
-          '<div class="w-9 h-9 rounded-lg bg-purple-50 border border-purple-200 flex items-center justify-center text-base shrink-0">' + getDropFileIcon(f.name) + '</div>' +
+          fileBadgeHtml(f.name, 'w-9 h-9 rounded-lg') +
           '<div class="min-w-0">' +
-            '<div class="text-xs font-bold text-slate-800 truncate">' + f.name + '</div>' +
+            '<div class="text-xs font-bold text-slate-800 truncate">' + esc(f.name) + '</div>' +
             '<div class="text-[11px] text-slate-500 font-medium">' + formatBytes(f.size) + '</div>' +
           '</div>' +
         '</div>' +
-        '<button type="button" class="drop-remove-btn text-slate-400 hover:text-rose-600 text-lg font-bold p-1 transition tap-tactile" data-idx="' + idx + '">&times;</button>' +
+        '<button type="button" class="drop-remove-btn text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition tap-tactile flex items-center justify-center" data-idx="' + idx + '" title="हटाएं" aria-label="हटाएं">' + iconSvg('trash', 'w-4 h-4') + '</button>' +
       '</div>';
     });
     dropFileList.innerHTML = html;
     if(dropUploadBtn){
       dropUploadBtn.style.display = 'flex';
-      dropUploadBtn.textContent = '🚀 PC Par Bhejein (' + dropSelectedFiles.length + ' file' + (dropSelectedFiles.length > 1 ? 's' : '') + ')';
+      dropUploadBtn.innerHTML = iconSvg('sendPc', 'w-4 h-4') + '<span>कंप्यूटर में भेजें (' + dropSelectedFiles.length + ' फाइल)</span>';
     }
     if(dropSuccessCard) dropSuccessCard.style.display = 'none';
 
@@ -1591,7 +1703,7 @@ tailwind.config = {
     dropProgressBox.style.display = 'block';
     dropProgressFill.style.width = '0%';
     dropProgressPct.textContent = '0%';
-    dropProgressTxt.textContent = 'Local Wi-Fi se PC par transfer ho raha hai...';
+    dropProgressTxt.textContent = 'दुकान के Wi-Fi से PC में भेजा जा रहा है...';
 
     var fd = new FormData();
     dropSelectedFiles.forEach(function(f){
@@ -1610,7 +1722,7 @@ tailwind.config = {
         var pct = Math.round((e.loaded / e.total) * 100);
         dropProgressFill.style.width = pct + '%';
         dropProgressPct.textContent = pct + '%';
-        dropProgressTxt.textContent = pct < 100 ? 'Transfer ho raha hai (' + pct + '%)...' : 'PC par save ho raha hai...';
+        dropProgressTxt.textContent = pct < 100 ? 'भेजा जा रहा है (' + pct + '%)...' : 'PC में सेव हो रहा है...';
       }
     };
 
@@ -1618,7 +1730,7 @@ tailwind.config = {
       dropUploadBtn.disabled = false;
       dropProgressBox.style.display = 'none';
       if(xhr.status === 200){
-        showDropSuccess('Direct Local Wi-Fi se Operator PC ke Downloads folder mein save ho gayi!');
+        showDropSuccess('दुकान के Wi-Fi से सीधे कंप्यूटर में फाइल सेव हो गई है!');
       } else {
         uploadDropViaCloud();
       }
@@ -1637,7 +1749,7 @@ tailwind.config = {
 
   async function uploadDropViaCloud(){
     if(!sb){
-      alert('Cloud service configure nahi hai. Kripya counter Wi-Fi se connect karein.');
+      alert('क्लाउड सेवा उपलब्ध नहीं है। कृपया दुकान के Wi-Fi से जुड़ें।');
       dropUploadBtn.disabled = false;
       return;
     }
@@ -1646,7 +1758,7 @@ tailwind.config = {
     dropProgressBox.style.display = 'block';
     dropProgressFill.style.width = '10%';
     dropProgressPct.textContent = '10%';
-    dropProgressTxt.textContent = 'Mobile Data (4G/5G) se bheja ja raha hai...';
+    dropProgressTxt.textContent = 'मोबाइल डेटा (4G/5G) से भेजा जा रहा है...';
 
     try {
       var total = dropSelectedFiles.length;
@@ -1656,7 +1768,7 @@ tailwind.config = {
         var safe = f.name.replace(/[^\w.\-]+/g, '_');
         var path = 'drops/' + id + '/' + safe;
 
-        dropProgressTxt.textContent = 'Uploading (' + (i + 1) + '/' + total + '): ' + f.name;
+        dropProgressTxt.textContent = 'भेजा जा रहा है (' + (i + 1) + '/' + total + '): ' + f.name;
         var up = await sb.storage.from(C.BUCKET || 'jobs').upload(path, f, {
           contentType: f.type || 'application/octet-stream',
           upsert: false
@@ -1683,12 +1795,12 @@ tailwind.config = {
 
       dropProgressBox.style.display = 'none';
       dropUploadBtn.disabled = false;
-      showDropSuccess('Mobile Internet (4G/5G) se bheja gaya! Operator ke PC par save ho gaya.');
+      showDropSuccess('मोबाइल इंटरनेट (4G/5G) से फाइल दुकान के कंप्यूटर में सेव हो गई है!');
 
     } catch(err){
       dropProgressBox.style.display = 'none';
       dropUploadBtn.disabled = false;
-      alert('Upload fail hua: ' + (err.message || err));
+      alert('फाइल नहीं भेजी जा सकी: ' + (err.message || err));
     }
   }
 
@@ -1742,8 +1854,8 @@ tailwind.config = {
   }
 
   function allowed(f){
-    if(f.size > (C.MAX_FILE_MB || 50) * 1024 * 1024) return 'File bahut badi hai (Max ' + (C.MAX_FILE_MB || 50) + ' MB allow hai).';
-    if((C.ALLOWED_TYPES || []).indexOf(f.type) === -1) return 'Kewal PDF, JPG ya PNG files support hoti hain.';
+    if(f.size > (C.MAX_FILE_MB || 50) * 1024 * 1024) return 'फाइल बहुत बड़ी है (अधिकतम ' + (C.MAX_FILE_MB || 50) + ' MB अनुमत है)।';
+    if((C.ALLOWED_TYPES || []).indexOf(f.type) === -1) return 'केवल PDF, JPG या PNG फाइल ही चुनी जा सकती है।';
     return null;
   }
 
@@ -1773,11 +1885,11 @@ tailwind.config = {
       $('paperSheet').style.display = 'flex';
       canvas.style.display = 'block';
       $('imgPreviewEl').style.display = 'none';
-      $('previewPageIndicator').textContent = 'Page ' + num + ' of ' + currentPdfDoc.numPages;
+      $('previewPageIndicator').textContent = 'पेज ' + num + ' / ' + currentPdfDoc.numPages;
 
       updateLivePreviewAdjustment();
     } catch(err){
-      $('previewLoading').textContent = 'Preview draw nahi ho saka';
+      $('previewLoading').textContent = 'प्रीव्यू नहीं दिख सका';
     }
   }
 
@@ -1815,14 +1927,15 @@ tailwind.config = {
     }
 
     // 3. Status Badge on Sheet
-    var modeLbl = (mode === 'color') ? '🎨 Color' : '🖤 B&W';
-    var copyLbl = copies + (copies > 1 ? ' Copies' : ' Copy');
-    $('sheetStatusBadge').textContent = paper + ' · ' + (orient === 'landscape' ? 'Landscape' : 'Portrait') + ' · ' + modeLbl + ' · ' + copyLbl;
+    var modeLbl = (mode === 'color') ? 'Colour' : 'B&W';
+    var copyLbl = copies + ' Copy';
+    $('sheetStatusBadge').textContent = paper + ' · ' + (orient === 'landscape' ? 'आड़ा' : 'सीधा') + ' · ' + modeLbl + ' · ' + copyLbl;
 
     // 4. Page Range Check
     if(usingRange && currentPdfDoc && currentPdfDoc.numPages > 1){
-      var f = Math.max(1, Math.min(unitPages, parseInt($('from').value || '1', 10)));
-      var t = Math.max(1, Math.min(unitPages, parseInt($('to').value || String(unitPages), 10)));
+      var totalPdfPages = currentPdfDoc.numPages || 1;
+      var f = Math.max(1, Math.min(totalPdfPages, parseInt($('from').value || '1', 10)));
+      var t = Math.max(1, Math.min(totalPdfPages, parseInt($('to').value || String(totalPdfPages), 10)));
       if(f > t){ var tmp = f; f = t; t = tmp; }
 
       if(currentPdfPage >= f && currentPdfPage <= t){
@@ -1839,10 +1952,10 @@ tailwind.config = {
         if(isCurrent){
           btn.className = 'page-pill px-2.5 py-1 text-xs rounded-lg shadow-xs transition font-black ' +
             (inRange ? 'bg-brand-600 text-white ring-2 ring-brand-300' : 'bg-slate-800 text-rose-300 ring-2 ring-rose-400');
-          btn.textContent = 'P. ' + p + (inRange ? ' ✓' : ' ✗');
+          btn.textContent = 'P. ' + p;
         } else if(inRange){
           btn.className = 'page-pill px-2.5 py-1 bg-white border border-emerald-300 text-emerald-800 font-bold text-xs rounded-lg shadow-xs transition';
-          btn.textContent = 'P. ' + p + ' ✓';
+          btn.textContent = 'P. ' + p;
         } else {
           btn.className = 'page-pill px-2.5 py-1 bg-slate-100 border border-slate-200 text-slate-400 line-through font-medium text-xs rounded-lg transition opacity-60';
           btn.textContent = 'P. ' + p;
@@ -1880,17 +1993,18 @@ tailwind.config = {
         $('paperSheet').style.display = 'flex';
         $('imgPreviewEl').style.display = 'block';
         $('pdfCanvasEl').style.display = 'none';
-        $('previewPageIndicator').textContent = 'Photo (1 of 1)';
+        $('previewPageIndicator').textContent = 'Photo (1 / 1)';
         updateLivePreviewAdjustment();
       };
     } else if(f.type === 'application/pdf'){
       try {
-        if(item.pdfDoc){
-          currentPdfDoc = item.pdfDoc;
+        var activeItem = selectedFiles[activeFileIndex];
+        if(activeItem && activeItem.pdfDoc){
+          currentPdfDoc = activeItem.pdfDoc;
         } else {
           var buf = await f.arrayBuffer();
           currentPdfDoc = await pdfjsLib.getDocument({data: buf}).promise;
-          item.pdfDoc = currentPdfDoc;
+          if(activeItem) activeItem.pdfDoc = currentPdfDoc;
         }
         var total = currentPdfDoc.numPages || 1;
 
@@ -1900,7 +2014,7 @@ tailwind.config = {
             pills += '<button type="button" class="page-pill ' + (i === 1 ? 'bg-brand-600 text-white font-black' : 'bg-white border border-slate-200 text-slate-700 font-bold') + ' px-2.5 py-1 text-xs rounded-lg shadow-xs transition" data-page="' + i + '">P. ' + i + '</button>';
           }
           if(total > 12){
-            pills += '<span class="text-[10px] text-slate-400 font-medium">+' + (total - 12) + ' more</span>';
+            pills += '<span class="text-[10px] text-slate-400 font-medium">+' + (total - 12) + ' और</span>';
           }
           $('pdfPagePills').innerHTML = pills;
           $('pdfPagesStrip').style.display = 'flex';
@@ -1914,7 +2028,7 @@ tailwind.config = {
         }
         await renderPdfPage(1);
       } catch(e){
-        $('previewLoading').textContent = 'PDF Preview available nahi hai';
+        $('previewLoading').textContent = 'PDF प्रीव्यू उपलब्ध नहीं है';
       }
     }
   }
@@ -1924,28 +2038,24 @@ tailwind.config = {
     var countEl = $('queueCount');
     var bannerEl = $('batchSettingsBanner');
     if(!listEl) return;
-    if(countEl) countEl.textContent = selectedFiles.length + ' File' + (selectedFiles.length > 1 ? 's' : '');
+    if(countEl) countEl.textContent = selectedFiles.length;
     if(bannerEl) bannerEl.style.display = selectedFiles.length > 1 ? 'flex' : 'none';
 
     var html = '';
     selectedFiles.forEach(function(item, idx){
       var isActive = (idx === activeFileIndex);
-      var isPdf = item.type === 'application/pdf';
-      var modeBadge = item.mode === 'color' ? '<span class="text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded text-[10px] font-bold">Color</span>' : '<span class="text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-[10px] font-bold">B&W</span>';
-      var copyBadge = item.copies > 1 ? '<span class="text-brand-600 bg-brand-50 border border-brand-200 px-1.5 py-0.5 rounded text-[10px] font-bold">' + item.copies + ' Copies</span>' : '';
-      var rangeBadge = item.pageRange ? '<span class="text-purple-600 bg-purple-50 border border-purple-200 px-1.5 py-0.5 rounded text-[10px] font-bold">p.' + item.pageRange + '</span>' : '';
+      var modeBadge = item.mode === 'color' ? '<span class="text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded text-[10px] font-bold">Colour</span>' : '<span class="text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-[10px] font-bold">B&W</span>';
+      var copyBadge = item.copies > 1 ? '<span class="text-brand-600 bg-brand-50 border border-brand-200 px-1.5 py-0.5 rounded text-[10px] font-bold">' + item.copies + ' Copy</span>' : '';
+      var rangeBadge = item.pageRange ? '<span class="text-purple-600 bg-purple-50 border border-purple-200 px-1.5 py-0.5 rounded text-[10px] font-bold">पेज ' + item.pageRange + '</span>' : '';
 
       html += '<div class="file-item-card flex items-center justify-between p-2.5 rounded-xl border transition cursor-pointer ' +
         (isActive ? 'border-brand-500 bg-brand-50/50 ring-1 ring-brand-300' : 'border-slate-200 bg-white hover:border-slate-300') + '" data-idx="' + idx + '">' +
         '<div class="flex items-center gap-2.5 min-w-0 flex-1">' +
-          '<div class="w-8 h-8 rounded-lg flex items-center justify-center font-black text-[11px] shrink-0 ' +
-            (isPdf ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-blue-50 text-blue-600 border border-blue-200') + '">' +
-            (isPdf ? 'PDF' : 'IMG') +
-          '</div>' +
+          fileBadgeHtml(item.name, 'w-8 h-8 rounded-lg') +
           '<div class="min-w-0 flex-1">' +
             '<div class="text-xs font-bold text-slate-800 truncate">' + esc(item.name) + '</div>' +
             '<div class="text-[11px] text-slate-500 font-medium flex items-center gap-1.5 mt-0.5 flex-wrap">' +
-              '<span>' + item.effPages + ' pg' + (item.effPages > 1 ? 's' : '') + '</span>' +
+              '<span>' + item.effPages + ' पेज</span>' +
               '<span>&bull;</span>' +
               '<span>' + (item.size / 1024 / 1024).toFixed(2) + ' MB</span>' +
               modeBadge +
@@ -1955,8 +2065,8 @@ tailwind.config = {
           '</div>' +
         '</div>' +
         '<div class="flex items-center gap-1.5 shrink-0 ml-2">' +
-          (isActive ? '<span class="text-[10px] font-bold text-brand-600 bg-brand-100 px-2 py-0.5 rounded-full">Viewing</span>' : '') +
-          (selectedFiles.length > 1 ? '<button type="button" class="del-file-btn w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center text-sm font-bold transition" data-del="' + idx + '" title="Hatao">&times;</button>' : '') +
+          (isActive ? '<span class="text-[10px] font-bold text-brand-600 bg-brand-100 px-2 py-0.5 rounded-full">दिख रहा है</span>' : '') +
+          (selectedFiles.length > 1 ? '<button type="button" class="del-file-btn w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition" data-del="' + idx + '" title="हटाएं" aria-label="हटाएं">' + iconSvg('trash', 'w-4 h-4') + '</button>' : '') +
         '</div>' +
       '</div>';
     });
@@ -2016,7 +2126,7 @@ tailwind.config = {
 
     $('from').max = item.pages;
     $('to').max = item.pages;
-    $('ptot').textContent = '(' + item.pages + ' Pages)';
+    $('ptot').textContent = '(' + item.pages + ' पेज)';
 
     renderFileQueue();
     showPreview(item.file);
@@ -2080,6 +2190,7 @@ tailwind.config = {
     var s2 = $('s2');
     s2.hidden = false;
     reveal(s2, 'step-enter');
+    syncPrintStepProgress();
     renderFileQueue();
     switchActiveFile(selectedFiles.length - 1);
   }
@@ -2144,10 +2255,10 @@ tailwind.config = {
 
     $('total').textContent = money(totalAmount);
     if(selectedFiles.length > 1){
-      $('billFormula').textContent = selectedFiles.length + ' documents \u00b7 Total ' + totalSheets + ' sheets to print';
+      $('billFormula').textContent = selectedFiles.length + ' फाइलें · कुल ' + totalSheets + ' पेज प्रिंट होंगे';
     } else if(curr){
       var sRate = curr.mode === 'color' ? (C.PRICE_COLOR || 10) : (C.PRICE_BW || 5);
-      $('billFormula').textContent = curr.effPages + ' page' + (curr.effPages > 1 ? 's' : '') + ' \u00d7 ' + curr.copies + ' copy \u00d7 \u20b9' + sRate + (curr.mode === 'color' ? ' (Color)' : ' (B&W)');
+      $('billFormula').textContent = curr.effPages + ' पेज \u00d7 ' + curr.copies + ' Copy \u00d7 \u20b9' + sRate + (curr.mode === 'color' ? ' (Colour)' : ' (B&W)');
     }
 
     updateLivePreviewAdjustment();
@@ -2297,7 +2408,7 @@ tailwind.config = {
     if(!meta) return;
     var shown = animState.finished ? animState.sidesTotal
               : Math.min(animState.sidesTotal, animState.sidesDone + 1);
-    meta.textContent = 'Page ' + shown + ' / ' + animState.sidesTotal + ' \u00b7 lagbhag';
+    meta.textContent = 'पेज ' + shown + ' / ' + animState.sidesTotal + ' \u00b7 अनुमानित';
   }
 
   function stopTicker(){ if(animState.ticker){ clearInterval(animState.ticker); animState.ticker = null; } }
@@ -2365,7 +2476,7 @@ tailwind.config = {
 
   // One place that turns a job status into banner, copy and animation segment
   function setJobState(st, row){
-    var tracker = $('statusTracker'), spin = $('trackerSpin'), msg = $('trackerMsg');
+    var tracker = $('statusTracker'), spin = $('trackerSpin'), icon = $('trackerIcon'), msg = $('trackerMsg');
     var wrap = $('printAnimWrap'), prog = $('printProgress');
     if(!tracker || !msg) return;
     animState.status = st;
@@ -2375,7 +2486,8 @@ tailwind.config = {
     if(st === 'pending' || st === 'approved'){
       // segment 1 loops until the operator approves or rejects
       tracker.className = 'bg-amber-50 border border-amber-200 text-amber-800 ' + base;
-      msg.textContent = 'Connecting\u2026';
+      if(icon) icon.classList.add('hidden');
+      msg.textContent = 'काउंटर से जुड़ रहा है\u2026';
       if(wrap && printAnim){
         // the animation replaces the spinner while it is available
         if(spin) spin.style.display = 'none';
@@ -2389,7 +2501,8 @@ tailwind.config = {
     } else if(st === 'printing'){
       tracker.className = 'bg-blue-50 border border-blue-200 text-blue-800 ' + base;
       if(spin) spin.style.display = 'none';
-      msg.textContent = 'Machine mein print nikal raha hai\u2026';
+      if(icon) icon.classList.add('hidden');
+      msg.textContent = 'प्रिंटर से प्रिंट निकल रहा है\u2026';
       if(wrap && printAnim){
         wrap.hidden = false;
         if(prog) prog.hidden = false;
@@ -2398,7 +2511,11 @@ tailwind.config = {
     } else if(st === 'printed'){
       tracker.className = 'bg-emerald-50 border border-emerald-200 text-emerald-800 ' + base;
       if(spin) spin.style.display = 'none';
-      msg.textContent = '\uD83C\uDF89 Badhai ho! Print taiyaar hai, counter se collect karein!';
+      if(icon){
+        icon.innerHTML = iconSvg('checkCircle', 'w-5 h-5 text-emerald-600');
+        icon.classList.remove('hidden');
+      }
+      msg.textContent = 'प्रिंट तैयार है! काउंटर से अपना प्रिंट ले लें।';
       stopTicker();
       if($('printBar')) $('printBar').style.width = '100%';
       if(printAnim){ if(wrap) wrap.hidden = false; if(prog) prog.hidden = false; finishAnim(); }
@@ -2406,7 +2523,11 @@ tailwind.config = {
     } else if(st === 'rejected' || st === 'failed' || st === 'cancelled'){
       tracker.className = 'bg-rose-50 border border-rose-200 text-rose-800 ' + base;
       if(spin) spin.style.display = 'none';
-      msg.textContent = '\u274C Request cancel ho gayi: ' + ((row && row.print_error) || 'Counter par poochhein');
+      if(icon){
+        icon.innerHTML = iconSvg('ban', 'w-5 h-5 text-rose-600');
+        icon.classList.remove('hidden');
+      }
+      msg.textContent = 'प्रिंट रद्द हो गया: ' + ((row && row.print_error) || 'काउंटर पर जानकारी लें');
       stopTicker();
       if(printAnim){ printAnim.pause(); printAnim.goToAndStop(SEG.idle, true); animState.seg = 'idle'; }
       if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
@@ -2462,11 +2583,11 @@ tailwind.config = {
     }
 
     card.style.display = 'block';
-    if(countTxt) countTxt.textContent = currentBatchJobs.length + ' Files';
+    if(countTxt) countTxt.textContent = currentBatchJobs.length;
 
     var doneCount = currentBatchJobs.filter(function(j){ return j.status === 'printed'; }).length;
     if(badge){
-      badge.textContent = doneCount + ' / ' + currentBatchJobs.length + ' Done';
+      badge.textContent = doneCount + ' / ' + currentBatchJobs.length + ' तैयार';
       badge.className = (doneCount === currentBatchJobs.length)
         ? 'text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full'
         : 'text-[10px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full';
@@ -2477,13 +2598,13 @@ tailwind.config = {
       var st = j.status;
       var stPill = '';
       if(st === 'printed'){
-        stPill = '<span class="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full text-[10px] font-bold">Printed ✓</span>';
+        stPill = '<span class="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1">' + iconSvg('checkCircle', 'w-3 h-3') + '<span>तैयार</span></span>';
       } else if(st === 'printing' || st === 'approved'){
-        stPill = '<span class="text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1"><span class="spin border-blue-400 border-t-blue-600"></span> Chhap Raha Hai</span>';
+        stPill = '<span class="text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1"><span class="spin border-blue-400 border-t-blue-600"></span><span>प्रिंट हो रहा है</span></span>';
       } else if(st === 'failed' || st === 'rejected'){
-        stPill = '<span class="text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full text-[10px] font-bold">Cancel</span>';
+        stPill = '<span class="text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1">' + iconSvg('ban', 'w-3 h-3') + '<span>रद्द</span></span>';
       } else {
-        stPill = '<span class="text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full text-[10px] font-bold">Queue</span>';
+        stPill = '<span class="text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full text-[10px] font-bold">कतार में</span>';
       }
 
       html += '<div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">' +
@@ -2528,7 +2649,7 @@ tailwind.config = {
 
       for(var i = 0; i < selectedFiles.length; i++){
         var item = selectedFiles[i];
-        btn.innerHTML = '<span class="spin mr-2"></span> File ' + (i + 1) + '/' + selectedFiles.length + ' upload ho rahi hai\u2026';
+        btn.innerHTML = '<span class="spin mr-2"></span><span>फाइल ' + (i + 1) + '/' + selectedFiles.length + ' भेजी जा रही है\u2026</span>';
         var fileId = genUUID();
         var safe = item.name.replace(/[^\w.\-]+/g, '_');
         var path = '';
@@ -2543,7 +2664,7 @@ tailwind.config = {
             method: 'POST',
             body: fd
           });
-          if(!upRes.ok) throw new Error('Local PC transfer fail hua (' + item.name + ').');
+          if(!upRes.ok) throw new Error('कंप्यूटर से जुड़ नहीं सका (' + item.name + ')।');
           var upJson = await upRes.json();
           path = upJson.file_path || ('local://' + fileId + '_' + safe);
         } else {
@@ -2596,6 +2717,7 @@ tailwind.config = {
       var s3 = $('s3');
       s3.hidden = false;
       reveal(s3, 'step-enter');
+      syncPrintStepProgress();
 
       var tokenBanner = s3.querySelector('.token-banner');
       if(tokenBanner) reveal(tokenBanner, 'token-reveal');
@@ -2611,9 +2733,9 @@ tailwind.config = {
         try { await sb.storage.from(C.BUCKET || 'jobs').remove([uploadedPaths[k]]); } catch(_){}
       }
       $('s2err').hidden = false;
-      $('s2err').textContent = 'Upload nahi ho saka: ' + (e.message || e);
+      $('s2err').textContent = 'फाइल नहीं भेजी जा सकी: ' + (e.message || e);
       btn.disabled = false;
-      btn.innerHTML = '<span>Print Request Bhejo 🚀</span>';
+      btn.innerHTML = iconSvg('print', 'w-4 h-4') + '<span>प्रिंट के लिए भेजें</span>' + iconSvg('arrowRight', 'w-4 h-4');
     }
   };
 
@@ -2626,7 +2748,7 @@ tailwind.config = {
   // PWA Service Worker & Install Prompt
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('sw.js?v=6').catch(function(){});
+      navigator.serviceWorker.register('sw.js?v=7').catch(function(){});
     });
   }
 
@@ -2647,7 +2769,7 @@ tailwind.config = {
         }
         deferredPrompt = null;
       } else {
-        alert('Mobile mein App install karne ke liye:\n\n1. Browser ke 3-dots (\u22ee) ya Share button par click karein.\n2. "Add to Home screen" ya "Install app" chunein.');
+        alert('फोन में ऐप इंस्टॉल करने के लिए:\n\n1. ब्राउज़र के ऊपर तीन-डॉट मेनू या Share बटन पर टैप करें।\n2. "Add to Home screen" या "Install app" चुनें।');
       }
     };
   }
@@ -2660,6 +2782,7 @@ tailwind.config = {
     if($('s1')) $('s1').hidden = true;
     if($('s2')) $('s2').hidden = true;
     if($('s3')) $('s3').hidden = false;
+    syncPrintStepProgress();
     if($('jobno')) $('jobno').textContent = '#DEMO';
     loadPrintAnim(function(){
       if(demoState === 'printed') setJobState('printed', { page_count: demoPages, copies: demoCopies });
