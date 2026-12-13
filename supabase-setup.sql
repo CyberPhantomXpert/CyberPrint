@@ -6,7 +6,7 @@
 create extension if not exists pgcrypto;
 
 create table if not exists public.jobs (
-  id           uuid primary key,
+  id           uuid primary key default gen_random_uuid(),
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
   customer_name text,
@@ -44,6 +44,7 @@ alter table public.jobs add column if not exists batch_index  int default 1;
 alter table public.jobs add column if not exists batch_total_files int default 1;
 create index if not exists idx_jobs_batch_id on public.jobs(batch_id);
 alter table public.jobs alter column file_path drop not null;
+alter table public.jobs alter column id set default gen_random_uuid();
 
 -- 2. Keep updated_at fresh on every change -----------------------------------
 create or replace function public.touch_updated_at() returns trigger as $$
@@ -98,9 +99,11 @@ create policy "agent can update status" on public.agent_status
   for update to authenticated using (true) with check (true);
 
 -- 5. Private storage bucket and its access rules -----------------------------
-insert into storage.buckets (id, name, public)
-values ('jobs','jobs', false)
-on conflict (id) do nothing;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('jobs', 'jobs', false, 52428800, null)
+on conflict (id) do update set
+  file_size_limit = 52428800,
+  allowed_mime_types = null;
 
 drop policy if exists "anon can upload job files" on storage.objects;
 create policy "anon can upload job files" on storage.objects
@@ -108,7 +111,9 @@ create policy "anon can upload job files" on storage.objects
 
 drop policy if exists "anon can update job files" on storage.objects;
 create policy "anon can update job files" on storage.objects
-  for update to anon, authenticated with check (bucket_id = 'jobs');
+  for update to anon, authenticated
+  using (bucket_id = 'jobs')
+  with check (bucket_id = 'jobs');
 
 drop policy if exists "operator can read job files" on storage.objects;
 create policy "operator can read job files" on storage.objects

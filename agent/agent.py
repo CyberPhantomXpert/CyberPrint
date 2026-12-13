@@ -11,6 +11,7 @@ import time
 import json
 import re
 import socket
+import uuid
 import atexit
 import datetime
 import shutil
@@ -261,7 +262,8 @@ def delete_pc_share(code, agent_ref=None):
                 safe_fn = re.sub(r'[^\w.\-]+', '_', share.get('name', 'file'))
                 storage_path = f"pc_shares/{code}/{safe_fn}"
             if storage_path:
-                del_url = f"{agent_ref.sb_url}/storage/v1/object/jobs/{storage_path}"
+                encoded_storage = urllib.parse.quote(storage_path, safe="/")
+                del_url = f"{agent_ref.sb_url}/storage/v1/object/jobs/{encoded_storage}"
                 del_req = urllib.request.Request(
                     del_url,
                     headers={
@@ -275,10 +277,11 @@ def delete_pc_share(code, agent_ref=None):
                         pass
                 except Exception:
                     pass
-            # Mark Supabase job as cancelled & file_deleted
+            # Mark Supabase job as cancelled & file_deleted (percent-encode '#' and '%' so '#' is not a URL fragment)
+            like_pat = urllib.parse.quote(f"PC_SHARE#{code}%", safe="")
             agent_ref.api_request(
                 "PATCH",
-                f"/rest/v1/jobs?note=like.PC_SHARE#{code}%",
+                f"/rest/v1/jobs?note=like.{like_pat}",
                 body={"file_deleted": True, "status": "cancelled"}
             )
         except Exception as e:
@@ -618,16 +621,20 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
 
             code = ""
             local_only = False
+            skip_cloud = False
             if "?" in self.path:
                 qs = urllib.parse.parse_qs(self.path.split("?")[1])
                 code = qs.get("code", [""])[0].strip().upper()
                 local_only = qs.get("local_only", ["0"])[0] in ("1", "true", "True") or qs.get("no_cloud", ["0"])[0] in ("1", "true", "True")
+                skip_cloud = qs.get("skip_cloud", ["0"])[0] in ("1", "true", "True")
             if not code:
                 code = str(random.randint(100000, 999999))
 
             f = files[0]
             raw_name = f["filename"]
-            safe_name = re.sub(r'[^\w.\-]+', '_', raw_name)
+            safe_name = re.sub(r'[^\w.\-]+', '_', raw_name).strip('._')
+            if not safe_name:
+                safe_name = f"file_{code}"
             shares_dir = Path(__file__).parent / "pc_shares"
             shares_dir.mkdir(parents=True, exist_ok=True)
             target_path = shares_dir / f"{code}_{safe_name}"
@@ -641,11 +648,12 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
             storage_path = ""
             storage_type = "local" if local_only else "cloud"
 
-            if not local_only and self.agent_ref and self.agent_ref.sb_url:
+            if not local_only and not skip_cloud and self.agent_ref and self.agent_ref.sb_url:
                 try:
                     self.agent_ref.ensure_token()
                     storage_path = f"pc_shares/{code}/{safe_name}"
-                    up_url = f"{self.agent_ref.sb_url}/storage/v1/object/jobs/{storage_path}"
+                    encoded_storage_path = urllib.parse.quote(storage_path, safe="/")
+                    up_url = f"{self.agent_ref.sb_url}/storage/v1/object/jobs/{encoded_storage_path}"
                     up_req = urllib.request.Request(
                         up_url,
                         data=f["data"],
@@ -660,7 +668,7 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                     with urllib.request.urlopen(up_req, timeout=30) as up_res:
                         pass
 
-                    sign_url = f"{self.agent_ref.sb_url}/storage/v1/object/sign/jobs/{storage_path}"
+                    sign_url = f"{self.agent_ref.sb_url}/storage/v1/object/sign/jobs/{encoded_storage_path}"
                     sign_payload = json.dumps({"expiresIn": 86400 * 7}).encode("utf-8")
                     sign_req = urllib.request.Request(
                         sign_url,
@@ -682,13 +690,14 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
             elif local_only:
                 log(f"⚡ Local-Only PC Share #{code} '{raw_name}' created (Zero Cloud Storage used)")
 
-            # Optional: Register lightweight job record in Supabase DB for code lookup without storage usage
-            if self.agent_ref and getattr(self.agent_ref, "sb_url", None):
+            # Register lightweight job record in Supabase DB for code lookup unless skipped
+            if not skip_cloud and self.agent_ref and getattr(self.agent_ref, "sb_url", None):
                 try:
                     self.agent_ref.api_request(
                         "POST",
                         "/rest/v1/jobs",
                         body={
+                            "id": str(uuid.uuid4()),
                             "file_name": raw_name,
                             "file_path": storage_path if cloud_download_url else f"local://{code}_{safe_name}",
                             "file_type": "application/octet-stream",
@@ -701,7 +710,7 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                         }
                     )
                 except Exception as db_ex:
-                    pass
+                    log(f"Warning: PC Share DB insert failed #{code}: {db_ex}")
 
             # Also record in persistent shares_meta.json
             meta = get_pc_shares_meta()
@@ -900,7 +909,7 @@ class PrintAgent:
                     headers["Authorization"] = f"Bearer {self.access_token}"
                     continue
                 raise RuntimeError(f"HTTP {e.code}: {err_text}")
-            except urllib.error.URLError as e:
+            except (urllib.error.URLError, TimeoutError, socket.timeout) as e:
                 if attempt == 0:
                     time.sleep(1)
                     continue
@@ -968,12 +977,15 @@ class PrintAgent:
         self.api_request("PATCH", f"/rest/v1/jobs?id=eq.{job_id}", body={"status": "rejected"})
 
     def signed_url(self, file_path):
+        encoded_path = urllib.parse.quote(str(file_path), safe="/")
         res = self.api_request(
             "POST",
-            f"/storage/v1/object/sign/{self.bucket}/{file_path}",
+            f"/storage/v1/object/sign/{self.bucket}/{encoded_path}",
             body={"expiresIn": 300}
         )
         signed_path = res["signedURL"]
+        if not signed_path.startswith("/"):
+            signed_path = "/" + signed_path
         return f"{self.sb_url}/storage/v1{signed_path}"
 
     def beep(self):
@@ -1548,15 +1560,16 @@ class PrintAgent:
                 pass
 
     def sweep_expired(self):
-        cutoff = (datetime.datetime.now(datetime.timezone.utc)
-                  - datetime.timedelta(minutes=self.retain_minutes)).isoformat()
+        # Format in UTC 'Z' and URL-encode so '+' in '+00:00' is never decoded as a space by PostgREST
+        cutoff_dt = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=self.retain_minutes)
+        cutoff = urllib.parse.quote(cutoff_dt.strftime("%Y-%m-%dT%H:%M:%SZ"), safe="")
         rows = self.api_request(
             "GET",
             f"/rest/v1/jobs?created_at=lt.{cutoff}&file_path=not.is.null"
-            f"&select=id,file_path,status") or []
+            f"&select=id,file_path,status&order=created_at.asc&limit=100") or []
         if not rows:
             return
-        ids = ",".join(r["id"] for r in rows)
+        ids = urllib.parse.quote(",".join(r["id"] for r in rows), safe=",")
         paths = [r["file_path"] for r in rows
                  if r["file_path"] and not r["file_path"].startswith("local://")]
         if paths:
@@ -1596,60 +1609,71 @@ class PrintAgent:
         while True:
             try:
                 self.heartbeat("idle")
-                if time.time() - self.last_sweep > 300:
-                    self.sweep_expired()
-                    self.last_sweep = time.time()
                 pending = self.get_pending_jobs()
                 if pending:
-                    first = pending[0]
-                    note = first.get("note") or ""
-                    if first.get("customer_name") == "COMMAND":
-                        if "OPEN_DOWNLOADS" in note:
+                    handled_special = False
+                    print_candidates = []
+                    for row in pending:
+                        note = row.get("note") or ""
+                        cname = row.get("customer_name") or ""
+                        if cname == "COMMAND":
+                            if "OPEN_DOWNLOADS" in note:
+                                try:
+                                    os.startfile(str(self.downloads_dir))
+                                    log("📂 Opened downloads folder via remote command")
+                                except Exception as ex:
+                                    log(f"Error opening downloads folder: {ex}")
                             try:
-                                os.startfile(str(self.downloads_dir))
-                                log("📂 Opened downloads folder via remote command")
-                            except Exception as ex:
-                                log(f"Error opening downloads folder: {ex}")
-                        try:
-                            self.api_request("PATCH", f"/rest/v1/jobs?id=eq.{first['id']}", body={"status": "cancelled", "note": "COMMAND_DONE"})
-                        except Exception:
-                            pass
-                        time.sleep(0.5)
-                        continue
-                    if "PC_SHARE" in note or first.get("customer_name") == "PC_TO_MOBILE":
-                        try:
-                            self.api_request("PATCH", f"/rest/v1/jobs?id=eq.{first['id']}", body={"status": "cancelled"})
-                        except Exception:
-                            pass
-                        time.sleep(0.5)
-                        continue
-                    if "FILE_DROP" in note:
-                        self.process_cloud_file_drop(first)
-                        time.sleep(0.5)
-                        continue
+                                self.api_request("PATCH", f"/rest/v1/jobs?id=eq.{row['id']}", body={"status": "cancelled", "note": "COMMAND_DONE"})
+                            except Exception:
+                                pass
+                            handled_special = True
+                        elif "PC_SHARE" in note or cname == "PC_TO_MOBILE":
+                            try:
+                                self.api_request("PATCH", f"/rest/v1/jobs?id=eq.{row['id']}", body={"status": "cancelled"})
+                            except Exception:
+                                pass
+                            handled_special = True
+                        elif "FILE_DROP" in note:
+                            self.process_cloud_file_drop(row)
+                            handled_special = True
+                        else:
+                            print_candidates.append(row)
 
-                    # Group batch jobs if batch_id exists
-                    batch_id = first.get("batch_id")
-                    if batch_id:
-                        batch_jobs = [j for j in pending if j.get("batch_id") == batch_id]
-                    else:
-                        batch_jobs = [first]
+                    if print_candidates:
+                        first = print_candidates[0]
+                        batch_id = first.get("batch_id")
+                        if batch_id:
+                            batch_jobs = [j for j in print_candidates if j.get("batch_id") == batch_id]
+                        else:
+                            batch_jobs = [first]
 
-                    all_approved = all(j.get("status") == "approved" for j in batch_jobs)
-                    if all_approved:
-                        code = (batch_id.replace("-", "")[:6].upper()) if batch_id else first["id"].replace("-", "")[:6].upper()
-                        log(f"job(s) #{code} ({len(batch_jobs)} file(s)) approved via admin panel - printing sequentially...")
-                        for j in batch_jobs:
-                            self.process_print(j)
-                    else:
-                        decision = self.notify_job(batch_jobs)
-                        if decision == "Y":
+                        all_approved = all(j.get("status") == "approved" for j in batch_jobs)
+                        if all_approved:
+                            code = (batch_id.replace("-", "")[:6].upper()) if batch_id else first["id"].replace("-", "")[:6].upper()
+                            log(f"job(s) #{code} ({len(batch_jobs)} file(s)) approved via admin panel - printing sequentially...")
                             for j in batch_jobs:
                                 self.process_print(j)
-                        elif decision == "N":
-                            for j in batch_jobs:
-                                self.reject_job(j["id"])
-                                log(f"rejected #{j['id']}")
+                        else:
+                            decision = self.notify_job(batch_jobs)
+                            if decision == "Y":
+                                for j in batch_jobs:
+                                    self.process_print(j)
+                            elif decision == "N":
+                                for j in batch_jobs:
+                                    self.reject_job(j["id"])
+                                    log(f"rejected #{j['id']}")
+                    elif handled_special:
+                        time.sleep(0.5)
+                        continue
+
+                if time.time() - self.last_sweep > 300:
+                    try:
+                        self.sweep_expired()
+                    except Exception as sweep_err:
+                        log(f"sweep error (non-fatal): {sweep_err}")
+                    finally:
+                        self.last_sweep = time.time()
             except Exception as e:
                 log(f"loop error: {e}")
 

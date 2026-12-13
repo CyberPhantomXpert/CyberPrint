@@ -1198,12 +1198,493 @@
   }
 
   // ---------------------------------------------------------------------------
+  // 4. PASSPORT & STAMP PHOTO STUDIO STATE & LOGIC
+  // ---------------------------------------------------------------------------
+  var passportState = {
+    slots: [], // { baseCanvas, corners, rotation, aspectHint, copies }
+    activeSlotIdx: 0,
+    paper: '4x6', // '4x6' | 'a4'
+    sizeKey: '35x45',
+    totalCount: 8,
+    nameText: '',
+    dateText: '',
+    brightness: 0,
+    contrast: 0,
+    border: true,
+    additionalOpen: false,
+    resultJpgBlob: null,
+    resultPdfBlob: null,
+    resultPreviewUrl: '',
+    resultMeta: '',
+    resultStamp: ''
+  };
+
+  function ppFormatTodayDdMmYyyy() {
+    var d = new Date();
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear();
+  }
+
+  function renderPassportSlotsStrip() {
+    var strip = $('ppSlotsList');
+    if (!strip) return;
+    if (passportState.slots.length <= 1) {
+      strip.style.display = 'none';
+      return;
+    }
+    strip.style.display = 'flex';
+    strip.innerHTML = passportState.slots.map(function (sl, idx) {
+      var active = idx === passportState.activeSlotIdx;
+      var thumb = E.stepResizeCanvas(sl.baseCanvas, 80, Math.max(40, Math.round(80 * (sl.baseCanvas.height / Math.max(1, sl.baseCanvas.width)))));
+      return '<div class="relative shrink-0 p-1 rounded-xl border-2 ' + (active ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white') + '">' +
+        '<button type="button" data-pp-slot="' + idx + '" class="block text-center">' +
+          '<img src="' + thumb.toDataURL('image/jpeg', 0.72) + '" class="w-12 h-14 object-cover rounded-lg" alt="Photo ' + (idx + 1) + '" />' +
+          '<span class="block text-[10px] font-bold text-slate-700 mt-0.5">' + sl.copies + 'x</span>' +
+        '</button>' +
+        '<button type="button" data-pp-del-slot="' + idx + '" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow" aria-label="हटाएं">×</button>' +
+      '</div>';
+    }).join('');
+
+    strip.querySelectorAll('[data-pp-slot]').forEach(function (b) {
+      b.onclick = function () {
+        passportState.activeSlotIdx = parseInt(b.dataset.ppSlot, 10) || 0;
+        renderPassportSlotsStrip();
+      };
+    });
+    strip.querySelectorAll('[data-pp-del-slot]').forEach(function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation();
+        var idx = parseInt(b.dataset.ppDelSlot, 10);
+        if (passportState.slots.length <= 1) return;
+        passportState.slots.splice(idx, 1);
+        passportState.activeSlotIdx = Math.max(0, Math.min(passportState.activeSlotIdx, passportState.slots.length - 1));
+        rebuildPassportSheet();
+      };
+    });
+  }
+
+  async function addPassportPhotoFile(file, asExtraSlot) {
+    var loader = $('ppLoadingBanner');
+    if (loader) loader.style.display = 'flex';
+    try {
+      var loaded = await E.loadSourcePages(file);
+      var canvas = loaded.canvases[0];
+      var slot = {
+        baseCanvas: canvas,
+        corners: E.cloneCorners(E.FULL_FRAME_CORNERS),
+        rotation: 0,
+        aspectHint: passportState.sizeKey === '50x50' ? '1:1' : 'free',
+        copies: asExtraSlot ? 4 : passportState.totalCount
+      };
+      if (asExtraSlot && passportState.slots.length) {
+        passportState.slots.push(slot);
+        passportState.activeSlotIdx = passportState.slots.length - 1;
+      } else {
+        passportState.slots = [slot];
+        passportState.activeSlotIdx = 0;
+      }
+      if ($('ppEmptyState')) $('ppEmptyState').style.display = 'none';
+      if ($('ppWorkspace')) $('ppWorkspace').style.display = 'block';
+      await rebuildPassportSheet();
+    } catch (err) {
+      alert('फ़ोटो लोड नहीं हो सकी: ' + (err.message || err));
+    } finally {
+      if (loader) loader.style.display = 'none';
+    }
+  }
+
+  async function rebuildPassportSheet() {
+    if (!passportState.slots.length) return;
+    var cap = E.getPassportCapacity(passportState.sizeKey, passportState.paper);
+    var range = $('ppCountRange');
+    if (range) {
+      range.max = String(cap.max);
+      if (passportState.totalCount > cap.max) passportState.totalCount = cap.max;
+      range.value = String(passportState.totalCount);
+    }
+    if ($('ppCountValLabel')) $('ppCountValLabel').textContent = passportState.totalCount + ' फोटो (Max ' + cap.max + ')';
+    if ($('ppPaper4x6Btn') && $('ppPaperA4Btn')) {
+      var is46 = passportState.paper === '4x6';
+      $('ppPaper4x6Btn').className = is46
+        ? 'py-2.5 px-3 rounded-xl text-xs font-black bg-blue-600 text-white shadow-xs transition tap-tactile'
+        : 'py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition tap-tactile';
+      $('ppPaperA4Btn').className = !is46
+        ? 'py-2.5 px-3 rounded-xl text-xs font-black bg-blue-600 text-white shadow-xs transition tap-tactile'
+        : 'py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition tap-tactile';
+    }
+
+    if (passportState.slots.length === 1) {
+      passportState.slots[0].copies = Math.min(cap.max, Math.max(1, passportState.totalCount));
+    } else {
+      // Split copies cleanly across slots up to cap.max when multi-photo is used
+      var each = Math.max(1, Math.floor(passportState.totalCount / passportState.slots.length));
+      passportState.slots.forEach(function (sl, i) {
+        sl.copies = (i === 0)
+          ? Math.max(1, passportState.totalCount - each * (passportState.slots.length - 1))
+          : each;
+      });
+    }
+    renderPassportSlotsStrip();
+
+    var prepared = passportState.slots.map(function (sl) {
+      var cropped = E.applyCropAndRotate(sl.baseCanvas, sl.corners, sl.rotation, { aspectHint: sl.aspectHint || 'free' });
+      var tile = E.renderPassportTile(cropped, {
+        sizeKey: passportState.sizeKey,
+        nameText: passportState.nameText,
+        dateText: passportState.dateText,
+        brightness: passportState.brightness,
+        contrast: passportState.contrast,
+        border: passportState.border
+      });
+      return { tileCanvas: tile, copies: sl.copies };
+    });
+
+    var composed = E.composePassportSheet(prepared, {
+      sizeKey: passportState.sizeKey,
+      paper: passportState.paper
+    });
+
+    var stamp = dateStamp();
+    passportState.resultStamp = stamp;
+    passportState.resultJpgBlob = await E.canvasToBlob(composed.sheetCanvas, 'image/jpeg', 0.94);
+
+    var pdfSource = passportState.paper === 'a4' ? composed.sheetCanvas : E.rotateCanvasClockwise(composed.sheetCanvas, 90);
+    var jpgBytes = await E.canvasToJpegBytes(pdfSource, 0.94);
+    var pageWpt = passportState.paper === 'a4' ? 595.28 : 288.0;
+    var pageHpt = passportState.paper === 'a4' ? 841.89 : 432.0;
+    var pdfBytes = E.buildPdfFromJpegPages([{
+      jpegBytes: jpgBytes,
+      imgW: pdfSource.width,
+      imgH: pdfSource.height,
+      pageWpt: pageWpt,
+      pageHpt: pageHpt
+    }], { pageMode: 'fit' });
+    passportState.resultPdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+
+    if (passportState.resultPreviewUrl) URL.revokeObjectURL(passportState.resultPreviewUrl);
+    passportState.resultPreviewUrl = URL.createObjectURL(passportState.resultJpgBlob);
+    passportState.resultMeta = composed.placedCount + ' फोटो · ' + (passportState.paper === 'a4' ? 'A4 शीट' : '4×6 पेपर');
+
+    if ($('ppPreviewImg')) $('ppPreviewImg').src = passportState.resultPreviewUrl;
+    if ($('ppOutputMeta')) $('ppOutputMeta').textContent = passportState.resultMeta;
+    if ($('ppResultCard')) $('ppResultCard').style.display = 'block';
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. SELF-ATTESTED PHOTO MAKER STATE & LOGIC
+  // ---------------------------------------------------------------------------
+  var selfAttestState = {
+    baseCanvas: null,
+    corners: E.cloneCorners(E.FULL_FRAME_CORNERS),
+    rotation: 0,
+    aspectHint: 'free',
+    sigMode: 'draw', // 'draw' | 'upload'
+    uploadedSigCanvas: null,
+    hasDrawnStroke: false,
+    inkColor: 'blue', // 'blue' | 'black'
+    placement: 'overlay', // 'overlay' | 'white_band'
+    sizeKey: '35x45', // '35x45' | 'original'
+    labelText: 'Self Attested',
+    dateText: ppFormatTodayDdMmYyyy(),
+    resultJpgBlob: null,
+    resultPdfBlob: null,
+    resultPreviewUrl: '',
+    resultStamp: ''
+  };
+
+  function hasDrawnInk(padCanvas) {
+    if (!padCanvas || !selfAttestState.hasDrawnStroke) return false;
+    return true;
+  }
+
+  function clearSaSignaturePad() {
+    var c = $('saSigCanvas');
+    if (!c) return;
+    var ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    selfAttestState.hasDrawnStroke = false;
+    renderSelfAttestedPreview();
+  }
+
+  function initSaSignaturePad() {
+    var c = $('saSigCanvas');
+    if (!c) return;
+    var ctx = c.getContext('2d');
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.4;
+
+    var drawing = false;
+    var lastPt = null;
+    function getPos(e) {
+      var r = c.getBoundingClientRect();
+      var sx = c.width / Math.max(1, r.width);
+      var sy = c.height / Math.max(1, r.height);
+      return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
+    }
+    c.addEventListener('pointerdown', function (e) {
+      drawing = true;
+      c.setPointerCapture && c.setPointerCapture(e.pointerId);
+      lastPt = getPos(e);
+      ctx.strokeStyle = selfAttestState.inkColor === 'black' ? '#0f172a' : '#1d4ed8';
+      ctx.beginPath();
+      ctx.moveTo(lastPt.x, lastPt.y);
+      ctx.lineTo(lastPt.x + 0.1, lastPt.y + 0.1);
+      ctx.stroke();
+      selfAttestState.hasDrawnStroke = true;
+    });
+    c.addEventListener('pointermove', function (e) {
+      if (!drawing) return;
+      var pt = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(lastPt.x, lastPt.y);
+      ctx.lineTo(pt.x, pt.y);
+      ctx.stroke();
+      lastPt = pt;
+    });
+    var endStroke = function () {
+      if (!drawing) return;
+      drawing = false;
+      renderSelfAttestedPreview();
+    };
+    c.addEventListener('pointerup', endStroke);
+    c.addEventListener('pointercancel', endStroke);
+  }
+
+  async function loadSaPhotoFile(file) {
+    try {
+      var loaded = await E.loadSourcePages(file);
+      selfAttestState.baseCanvas = loaded.canvases[0];
+      selfAttestState.corners = E.cloneCorners(E.FULL_FRAME_CORNERS);
+      selfAttestState.rotation = 0;
+      selfAttestState.aspectHint = 'free';
+      if ($('saWorkspace')) $('saWorkspace').style.display = 'block';
+      if ($('saEmptyState')) $('saEmptyState').style.display = 'none';
+      await renderSelfAttestedPreview();
+    } catch (err) {
+      alert('फ़ोटो लोड नहीं हुई: ' + (err.message || err));
+    }
+  }
+
+  async function loadSaSigImageFile(file) {
+    try {
+      var loaded = await E.loadSourcePages(file);
+      selfAttestState.uploadedSigCanvas = loaded.canvases[0];
+      selfAttestState.sigMode = 'upload';
+      if ($('saSigStatusBadge')) {
+        $('saSigStatusBadge').textContent = 'साइन फोटो सेट: ' + file.name;
+        $('saSigStatusBadge').style.display = 'inline-flex';
+      }
+      await renderSelfAttestedPreview();
+    } catch (err) {
+      alert('सिग्नेचर फोटो लोड नहीं हुई: ' + (err.message || err));
+    }
+  }
+
+  async function renderSelfAttestedPreview() {
+    if (!selfAttestState.baseCanvas) return;
+    var cropped = E.applyCropAndRotate(
+      selfAttestState.baseCanvas,
+      selfAttestState.corners,
+      selfAttestState.rotation,
+      { aspectHint: selfAttestState.aspectHint || 'free' }
+    );
+
+    var sigSrc = null;
+    if (selfAttestState.sigMode === 'upload' && selfAttestState.uploadedSigCanvas) {
+      sigSrc = selfAttestState.uploadedSigCanvas;
+    } else if (hasDrawnInk($('saSigCanvas'))) {
+      sigSrc = $('saSigCanvas');
+    }
+
+    var outCanvas = E.composeSelfAttestedPhoto(cropped, {
+      sizeKey: selfAttestState.sizeKey,
+      placement: selfAttestState.placement,
+      inkColor: selfAttestState.inkColor,
+      labelText: selfAttestState.labelText,
+      dateText: selfAttestState.dateText,
+      sigCanvas: sigSrc,
+      cleanSigBg: selfAttestState.sigMode === 'upload',
+      border: true
+    });
+
+    var stamp = dateStamp();
+    selfAttestState.resultStamp = stamp;
+    selfAttestState.resultJpgBlob = await E.canvasToBlob(outCanvas, 'image/jpeg', 0.94);
+    var jpgBytes = await E.canvasToJpegBytes(outCanvas, 0.94);
+    var pdfBytes = E.buildPdfFromJpegPages([{
+      jpegBytes: jpgBytes, imgW: outCanvas.width, imgH: outCanvas.height, dpi: 300
+    }], { pageMode: 'a4', marginPt: 36 });
+    selfAttestState.resultPdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+    selfAttestState.lastOutCanvas = outCanvas;
+
+    if (selfAttestState.resultPreviewUrl) URL.revokeObjectURL(selfAttestState.resultPreviewUrl);
+    selfAttestState.resultPreviewUrl = URL.createObjectURL(selfAttestState.resultJpgBlob);
+    if ($('saPreviewImg')) $('saPreviewImg').src = selfAttestState.resultPreviewUrl;
+    if ($('saDimsBadge')) $('saDimsBadge').textContent = outCanvas.width + ' × ' + outCanvas.height + ' px · ' + formatKb(selfAttestState.resultJpgBlob.size);
+    if ($('saResultCard')) $('saResultCard').style.display = 'block';
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. PDF MERGE, REORDER & PAGE EXTRACTOR STATE & LOGIC
+  // ---------------------------------------------------------------------------
+  var pdfToolsState = {
+    pages: [], // { sourceName, pageNum, canvas, thumbUrl, rotationDeg, selected }
+    targetMaxKb: 0, // 0 | 200 | 500
+    pageMode: 'fit', // 'fit' | 'a4'
+    resultBlob: null,
+    resultFilename: '',
+    resultMeta: ''
+  };
+
+  function renderPdfToolsList() {
+    var listEl = $('pdfToolsList');
+    if (!listEl) return;
+    if (!pdfToolsState.pages.length) {
+      if ($('pdfToolsWorkspace')) $('pdfToolsWorkspace').style.display = 'none';
+      if ($('pdfToolsEmptyState')) $('pdfToolsEmptyState').style.display = 'block';
+      return;
+    }
+    if ($('pdfToolsEmptyState')) $('pdfToolsEmptyState').style.display = 'none';
+    if ($('pdfToolsWorkspace')) $('pdfToolsWorkspace').style.display = 'block';
+
+    var selectedCount = pdfToolsState.pages.filter(function (p) { return p.selected; }).length;
+    if ($('pdfToolsCountBadge')) {
+      $('pdfToolsCountBadge').textContent = selectedCount + ' / ' + pdfToolsState.pages.length + ' पेज चुने गए';
+    }
+
+    listEl.innerHTML = pdfToolsState.pages.map(function (pg, idx) {
+      var borderCls = pg.selected ? 'border-indigo-300 bg-white' : 'border-slate-200 bg-slate-50 opacity-65';
+      return '<div class="flex items-center gap-2.5 p-2 rounded-xl border ' + borderCls + '">' +
+        '<input type="checkbox" data-pdf-sel="' + idx + '" ' + (pg.selected ? 'checked' : '') + ' class="w-4 h-4 accent-indigo-600 shrink-0 cursor-pointer" aria-label="पेज चुनें" />' +
+        '<img src="' + esc(pg.thumbUrl) + '" class="w-11 h-14 object-cover rounded-lg border border-slate-200 shrink-0 bg-slate-100" style="transform:rotate(' + pg.rotationDeg + 'deg)" alt="Page" />' +
+        '<div class="min-w-0 flex-1">' +
+          '<div class="text-xs font-bold text-slate-900 truncate">' + esc(pg.sourceName) + '</div>' +
+          '<div class="text-[11px] text-slate-500">पेज #' + pg.pageNum + (pg.rotationDeg ? ' · ' + pg.rotationDeg + '°' : '') + '</div>' +
+        '</div>' +
+        '<div class="flex items-center gap-1 shrink-0">' +
+          '<button type="button" data-pdf-up="' + idx + '" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold" ' + (idx === 0 ? 'disabled style="opacity:0.4"' : '') + ' title="ऊपर">↑</button>' +
+          '<button type="button" data-pdf-dn="' + idx + '" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold" ' + (idx === pdfToolsState.pages.length - 1 ? 'disabled style="opacity:0.4"' : '') + ' title="नीचे">↓</button>' +
+          '<button type="button" data-pdf-rot="' + idx + '" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center justify-center" title="90° घुमाएं">' + btnIconSpan('rotateRight', 'w-3.5 h-3.5') + '</button>' +
+          '<button type="button" data-pdf-del="' + idx + '" class="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center" title="हटाएं">' + btnIconSpan('trash', 'w-3.5 h-3.5') + '</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    listEl.querySelectorAll('[data-pdf-sel]').forEach(function (chk) {
+      chk.onchange = function () {
+        var i = parseInt(chk.dataset.pdfSel, 10);
+        if (pdfToolsState.pages[i]) pdfToolsState.pages[i].selected = chk.checked;
+        if ($('pdfToolsResultCard')) $('pdfToolsResultCard').style.display = 'none';
+        renderPdfToolsList();
+      };
+    });
+    listEl.querySelectorAll('[data-pdf-up]').forEach(function (b) {
+      b.onclick = function () {
+        var i = parseInt(b.dataset.pdfUp, 10);
+        if (i <= 0) return;
+        var t = pdfToolsState.pages[i - 1];
+        pdfToolsState.pages[i - 1] = pdfToolsState.pages[i];
+        pdfToolsState.pages[i] = t;
+        renderPdfToolsList();
+      };
+    });
+    listEl.querySelectorAll('[data-pdf-dn]').forEach(function (b) {
+      b.onclick = function () {
+        var i = parseInt(b.dataset.pdfDn, 10);
+        if (i >= pdfToolsState.pages.length - 1) return;
+        var t = pdfToolsState.pages[i + 1];
+        pdfToolsState.pages[i + 1] = pdfToolsState.pages[i];
+        pdfToolsState.pages[i] = t;
+        renderPdfToolsList();
+      };
+    });
+    listEl.querySelectorAll('[data-pdf-rot]').forEach(function (b) {
+      b.onclick = function () {
+        var i = parseInt(b.dataset.pdfRot, 10);
+        if (pdfToolsState.pages[i]) {
+          pdfToolsState.pages[i].rotationDeg = (pdfToolsState.pages[i].rotationDeg + 90) % 360;
+        }
+        renderPdfToolsList();
+      };
+    });
+    listEl.querySelectorAll('[data-pdf-del]').forEach(function (b) {
+      b.onclick = function () {
+        var i = parseInt(b.dataset.pdfDel, 10);
+        pdfToolsState.pages.splice(i, 1);
+        renderPdfToolsList();
+      };
+    });
+  }
+
+  async function addPdfToolsFiles(fileList) {
+    var loader = $('pdfToolsLoadingBanner');
+    if (loader) loader.style.display = 'flex';
+    try {
+      var files = Array.prototype.slice.call(fileList || []);
+      for (var i = 0; i < files.length; i++) {
+        var f = files[i];
+        var loaded = await E.loadSourcePages(f);
+        loaded.canvases.forEach(function (c, idx) {
+          var th = E.stepResizeCanvas(c, 96, Math.max(48, Math.round(96 * (c.height / Math.max(1, c.width)))));
+          pdfToolsState.pages.push({
+            sourceName: f.name,
+            pageNum: idx + 1,
+            canvas: c,
+            thumbUrl: th.toDataURL('image/jpeg', 0.72),
+            rotationDeg: 0,
+            selected: true
+          });
+        });
+      }
+      if ($('pdfToolsResultCard')) $('pdfToolsResultCard').style.display = 'none';
+      renderPdfToolsList();
+    } catch (err) {
+      alert('फ़ाइल लोड नहीं हो सकी: ' + (err.message || err));
+    } finally {
+      if (loader) loader.style.display = 'none';
+    }
+  }
+
+  async function buildMergedPdfOutput() {
+    var btn = $('pdfToolsBuildBtn');
+    if (!btn) return;
+    var origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin mr-1.5"></span><span>PDF बन रही है...</span>';
+    try {
+      var res = await E.mergeAndOrganizePdfPages(pdfToolsState.pages, {
+        targetMaxKb: pdfToolsState.targetMaxKb,
+        pageMode: pdfToolsState.pageMode
+      });
+      pdfToolsState.resultBlob = new Blob([res.bytes], { type: 'application/pdf' });
+      pdfToolsState.resultFilename = 'merged_' + dateStamp() + '.pdf';
+      pdfToolsState.resultMeta = res.pageCount + ' पेज PDF · ' + formatKb(pdfToolsState.resultBlob.size);
+      if ($('pdfToolsResultMeta')) $('pdfToolsResultMeta').textContent = pdfToolsState.resultMeta;
+      if ($('pdfToolsResultCard')) $('pdfToolsResultCard').style.display = 'block';
+    } catch (err) {
+      alert('PDF नहीं बन सकी: ' + (err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // SUB-TOOL NAVIGATION & HTML TEMPLATE INJECTION
   // ---------------------------------------------------------------------------
   function switchSubTool(sub) {
     activeSubTool = sub || 'hub';
-    var views = ['Hub', 'Scanner', 'Id', 'Resizer'];
-    var map = { 'hub': 'Hub', 'scanner': 'Scanner', 'id-joiner': 'Id', 'resizer': 'Resizer' };
+    var views = ['Hub', 'Scanner', 'Id', 'Resizer', 'Passport', 'SelfAttest', 'Pdf'];
+    var map = {
+      'hub': 'Hub',
+      'scanner': 'Scanner',
+      'id-joiner': 'Id',
+      'resizer': 'Resizer',
+      'passport': 'Passport',
+      'self-attested': 'SelfAttest',
+      'pdf-tools': 'Pdf'
+    };
     var targetKey = map[activeSubTool] || 'Hub';
 
     views.forEach(function (k) {
@@ -1217,8 +1698,8 @@
     document.querySelectorAll('[data-subtool]').forEach(function (b) {
       var isAct = b.dataset.subtool === activeSubTool;
       b.className = isAct
-        ? 'flex-1 py-1.5 px-2 rounded-lg text-[11px] font-black bg-indigo-600 text-white shadow-xs transition tap-tactile whitespace-nowrap inline-flex items-center justify-center gap-1'
-        : 'flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 transition tap-tactile whitespace-nowrap inline-flex items-center justify-center gap-1';
+        ? 'shrink-0 py-1.5 px-2.5 rounded-lg text-[11px] font-black bg-indigo-600 text-white shadow-xs transition tap-tactile whitespace-nowrap inline-flex items-center justify-center gap-1'
+        : 'shrink-0 py-1.5 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 transition tap-tactile whitespace-nowrap inline-flex items-center justify-center gap-1';
     });
 
     try {
@@ -1273,8 +1754,11 @@
 
     return '' +
       '<!-- Sticky Sub-Tool Pill Switcher (shown inside active tool) -->' +
-      '<div id="toolsSubNavStrip" style="display:none" class="bg-white border border-slate-200 rounded-2xl p-1.5 flex items-center gap-1 shadow-xs">' +
+      '<div id="toolsSubNavStrip" style="display:none" class="bg-white border border-slate-200 rounded-2xl p-1.5 flex items-center gap-1 shadow-xs overflow-x-auto no-scrollbar">' +
         '<button type="button" id="toolsBackHubBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:bg-slate-100 shrink-0 inline-flex items-center justify-center" aria-label="पीछे जाएं">' + btnIconSpan('arrowLeft', 'w-4 h-4', '←') + '</button>' +
+        '<button type="button" data-subtool="passport">' + btnIconSpan('passport', 'w-3.5 h-3.5') + '<span>पासपोर्ट</span></button>' +
+        '<button type="button" data-subtool="self-attested">' + btnIconSpan('selfAttest', 'w-3.5 h-3.5') + '<span>Self Attest</span></button>' +
+        '<button type="button" data-subtool="pdf-tools">' + btnIconSpan('mergePdf', 'w-3.5 h-3.5') + '<span>PDF टूल्स</span></button>' +
         '<button type="button" data-subtool="scanner">' + btnIconSpan('docScan', 'w-3.5 h-3.5') + '<span>स्कैनर</span></button>' +
         '<button type="button" data-subtool="id-joiner">' + btnIconSpan('idCardPair', 'w-3.5 h-3.5') + '<span>ID Card</span></button>' +
         '<button type="button" data-subtool="resizer">' + btnIconSpan('resizer', 'w-3.5 h-3.5') + '<span>KB साइज़</span></button>' +
@@ -1284,11 +1768,44 @@
       '<div id="toolsSubHub" class="space-y-3 step-enter">' +
         '<div class="bg-gradient-to-r from-indigo-600 to-blue-600 rounded-2xl p-4 text-white shadow-sm text-center">' +
           '<div class="inline-flex items-center gap-1.5 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-1">' + btnIconSpan('toolsSpark', 'w-3.5 h-3.5') + '<span>स्मार्ट टूल्स</span></div>' +
-          '<h2 class="text-base font-black">डॉक्यूमेंट स्कैन, ID Card और KB साइज़</h2>' +
+          '<h2 class="text-base font-black">फोटो, Self-Attest, PDF व स्कैन टूल्स</h2>' +
           '<p class="text-xs text-indigo-100 mt-0.5">अपने फ़ोन पर तैयार करें — सेव करें या काउंटर पर प्रिंट भेजें</p>' +
         '</div>' +
 
         '<div class="space-y-2.5">' +
+          '<button type="button" data-open-sub="passport" class="w-full bg-white hover:border-blue-400 border-2 border-slate-200 rounded-2xl p-4 text-left shadow-xs flex items-center justify-between gap-3 transition tap-tactile">' +
+            '<div class="flex items-center gap-3">' +
+              '<div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center shrink-0">' + iconSvg('passport', 'w-6 h-6') + '</div>' +
+              '<div>' +
+                '<div class="text-sm font-black text-slate-900">पासपोर्ट व स्टैम्प Photo शीट</div>' +
+                '<div class="text-xs text-slate-500 mt-0.5">4×6 या A4 शीट पर फोटो बनाएं • नाम/तारीख पट्टी भी जोड़ें</div>' +
+              '</div>' +
+            '</div>' +
+            '<span class="text-sky-600 shrink-0 inline-flex items-center">' + btnIconSpan('arrowRight', 'w-4 h-4', '→') + '</span>' +
+          '</button>' +
+
+          '<button type="button" data-open-sub="self-attested" class="w-full bg-white hover:border-violet-400 border-2 border-slate-200 rounded-2xl p-4 text-left shadow-xs flex items-center justify-between gap-3 transition tap-tactile">' +
+            '<div class="flex items-center gap-3">' +
+              '<div class="w-12 h-12 rounded-2xl bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center shrink-0">' + iconSvg('selfAttest', 'w-6 h-6') + '</div>' +
+              '<div>' +
+                '<div class="text-sm font-black text-slate-900">Self-Attested फोटो मेकर</div>' +
+                '<div class="text-xs text-slate-500 mt-0.5">फोटो पर उँगली से साइन व तारीख जोड़कर फॉर्म के लिए सेव करें</div>' +
+              '</div>' +
+            '</div>' +
+            '<span class="text-violet-600 shrink-0 inline-flex items-center">' + btnIconSpan('arrowRight', 'w-4 h-4', '→') + '</span>' +
+          '</button>' +
+
+          '<button type="button" data-open-sub="pdf-tools" class="w-full bg-white hover:border-rose-400 border-2 border-slate-200 rounded-2xl p-4 text-left shadow-xs flex items-center justify-between gap-3 transition tap-tactile">' +
+            '<div class="flex items-center gap-3">' +
+              '<div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0">' + iconSvg('mergePdf', 'w-6 h-6') + '</div>' +
+              '<div>' +
+                '<div class="text-sm font-black text-slate-900">PDF जोड़ें, घुमाएं व अलग करें</div>' +
+                '<div class="text-xs text-slate-500 mt-0.5">कई PDF/फोटो को 1 PDF बनाएं या मनचाहे पेज निकालें</div>' +
+              '</div>' +
+            '</div>' +
+            '<span class="text-rose-600 shrink-0 inline-flex items-center">' + btnIconSpan('arrowRight', 'w-4 h-4', '→') + '</span>' +
+          '</button>' +
+
           '<button type="button" data-open-sub="scanner" class="w-full bg-white hover:border-indigo-400 border-2 border-slate-200 rounded-2xl p-4 text-left shadow-xs flex items-center justify-between gap-3 transition tap-tactile">' +
             '<div class="flex items-center gap-3">' +
               '<div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">' + iconSvg('docScan', 'w-6 h-6') + '</div>' +
@@ -1581,6 +2098,268 @@
             '<button type="button" id="resizerSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
           '</div>' +
         '</div>' +
+      '</div>' +
+
+      '<!-- SUB-TOOL 4: PASSPORT & STAMP PHOTO STUDIO -->' +
+      '<div id="toolsSubPassport" style="display:none" class="space-y-3.5 step-enter">' +
+        '<div id="ppLoadingBanner" style="display:none" class="bg-sky-50 border border-sky-200 text-sky-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
+          '<span class="spin border-sky-400 border-t-sky-700"></span><span>पासपोर्ट फोटो शीट बन रही है...</span>' +
+        '</div>' +
+
+        '<div id="ppEmptyState" class="bg-white border-2 border-dashed border-sky-300 rounded-2xl p-6 text-center space-y-3 shadow-xs">' +
+          '<div class="w-14 h-14 rounded-2xl bg-sky-50 text-sky-600 border border-sky-100 flex items-center justify-center mx-auto">' + iconSvg('passport', 'w-7 h-7') + '</div>' +
+          '<div>' +
+            '<h3 class="text-base font-black text-slate-900">पासपोर्ट फोटो शीट बनाएं</h3>' +
+            '<p class="text-xs text-slate-500 mt-0.5">कैमरे से फोटो लें या गैलरी से चुनें — 4×6 व A4 शीट तुरंत तैयार होगी</p>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-2.5 pt-1">' +
+            '<button type="button" id="ppCamBtn" class="py-3 px-3 bg-sky-600 hover:bg-sky-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('camera', 'w-4 h-4') + '<span>कैमरा खोलें</span></button>' +
+            '<button type="button" id="ppGalleryBtn" class="py-3 px-3 bg-slate-800 hover:bg-slate-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('folderOpen', 'w-4 h-4') + '<span>गैलरी से चुनें</span></button>' +
+          '</div>' +
+        '</div>' +
+        '<input id="ppCamInput" type="file" accept="image/*" capture="user" class="hidden" />' +
+        '<input id="ppFileInput" type="file" accept="image/*" class="hidden" />' +
+        '<input id="ppExtraFileInput" type="file" accept="image/*" class="hidden" />' +
+
+        '<div id="ppWorkspace" style="display:none" class="space-y-3">' +
+          '<div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-3">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="text-xs font-bold text-slate-700">शीट और फोटो संख्या</span>' +
+              '<button type="button" id="ppReplacePhotoBtn" class="text-xs font-bold text-sky-600 hover:text-sky-700">फोटो बदलें</button>' +
+            '</div>' +
+            '<div id="ppSlotsList" style="display:none" class="flex items-center gap-2 overflow-x-auto pb-1"></div>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+              '<button type="button" id="ppPaper4x6Btn" class="py-2.5 px-3 rounded-xl text-xs font-black bg-blue-600 text-white shadow-xs transition tap-tactile">4×6 फोटो पेपर</button>' +
+              '<button type="button" id="ppPaperA4Btn" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition tap-tactile">A4 शीट</button>' +
+            '</div>' +
+            '<div class="space-y-1.5">' +
+              '<div class="flex items-center justify-between text-xs">' +
+                '<span class="font-bold text-slate-600">फोटो की संख्या</span>' +
+                '<span id="ppCountValLabel" class="font-black text-blue-600">8 फोटो</span>' +
+              '</div>' +
+              '<input id="ppCountRange" type="range" min="1" max="8" value="8" class="w-full accent-blue-600" />' +
+              '<div class="flex flex-wrap gap-1.5">' +
+                '<button type="button" data-pp-qty="4" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">4 फोटो</button>' +
+                '<button type="button" data-pp-qty="8" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">8 फोटो</button>' +
+                '<button type="button" data-pp-qty="12" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">12 फोटो</button>' +
+                '<button type="button" data-pp-qty="30" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">30 फोटो</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<!-- COLLAPSIBLE ADDITIONAL SETTINGS (CHEVRON DOWN) -->' +
+          '<div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">' +
+            '<button type="button" id="ppAdditionalToggleBtn" aria-expanded="false" class="w-full px-3.5 py-3 flex items-center justify-between text-left bg-slate-50 hover:bg-slate-100 transition">' +
+              '<span class="inline-flex items-center gap-2 text-xs font-extrabold text-slate-800">' +
+                btnIconSpan('sliders', 'w-4 h-4 text-slate-600') +
+                '<span>अतिरिक्त सेटिंग्स (Additional Settings)</span>' +
+              '</span>' +
+              '<span id="ppAdditionalChevron" class="inline-flex items-center text-slate-500 transition-transform duration-200">' + btnIconSpan('chevronDown', 'w-4 h-4', '⌄') + '</span>' +
+            '</button>' +
+            '<div id="ppAdditionalPanel" style="display:none" class="p-3.5 border-t border-slate-200 space-y-3">' +
+              '<div>' +
+                '<label class="block text-[11px] font-bold text-slate-600 mb-1">फोटो साइज़ Preset</label>' +
+                '<select id="ppSizeSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800">' +
+                  '<option value="35x45" selected>35×45 mm — भारतीय पासपोर्ट / PAN / UPSC</option>' +
+                  '<option value="32x41">32×41 mm — SSC / UPPSC (A4 6×6 तक 36 फोटो)</option>' +
+                  '<option value="50x50">50×50 mm — US Visa / OCI (वर्गाकार)</option>' +
+                  '<option value="25x35">25×35 mm — स्टैम्प साइज़ (Stamp)</option>' +
+                  '<option value="30x40">30×40 mm — एडमिट कार्ड छोटा</option>' +
+                '</select>' +
+              '</div>' +
+              '<div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">' +
+                '<div class="text-[11px] font-bold text-slate-700">SSC नाम व तारीख पट्टी (फोटो के नीचे)</div>' +
+                '<input id="ppNameInput" type="text" placeholder="नाम (जैसे: AMAN KUMAR)" class="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold" />' +
+                '<div class="flex items-center gap-2">' +
+                  '<input id="ppDateInput" type="text" placeholder="तारीख (DD-MM-YYYY)" class="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold" />' +
+                  '<button type="button" id="ppTodayBtn" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold shrink-0">आज की तारीख</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="grid grid-cols-2 gap-2.5">' +
+                '<div>' +
+                  '<div class="flex justify-between text-[11px] font-bold text-slate-600 mb-1"><span>रोशनी</span><span id="ppBrightVal">0</span></div>' +
+                  '<input id="ppBrightRange" type="range" min="-35" max="35" value="0" class="w-full accent-blue-600" />' +
+                '</div>' +
+                '<div>' +
+                  '<div class="flex justify-between text-[11px] font-bold text-slate-600 mb-1"><span>कंट्रास्ट</span><span id="ppContrastVal">0</span></div>' +
+                  '<input id="ppContrastRange" type="range" min="-25" max="35" value="0" class="w-full accent-blue-600" />' +
+                '</div>' +
+              '</div>' +
+              '<label class="flex items-center justify-between text-xs font-bold text-slate-700 cursor-pointer pt-0.5">' +
+                '<span>कटिंग बॉर्डर लाइन (Cut Border)</span>' +
+                '<input id="ppBorderCheck" type="checkbox" checked class="w-4 h-4 accent-blue-600" />' +
+              '</label>' +
+              '<div class="grid grid-cols-2 gap-2 pt-1">' +
+                '<button type="button" id="ppCropBtn" class="py-2 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5">' + btnIconSpan('crop', 'w-3.5 h-3.5') + '<span>क्रॉप / घुमाएं</span></button>' +
+                '<button type="button" id="ppAddSlotBtn" class="py-2 px-2.5 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-xl inline-flex items-center justify-center gap-1.5">' + btnIconSpan('plus', 'w-3.5 h-3.5') + '<span>दूसरी फोटो जोड़ें</span></button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div id="ppResultCard" style="display:none" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 space-y-2.5 shadow-xs">' +
+            '<div class="flex items-center justify-between">' +
+              '<span class="inline-flex items-center gap-1.5 text-xs font-black text-emerald-900">' + btnIconSpan('checkCircle', 'w-4 h-4 text-emerald-600') + '<span>पासपोर्ट शीट तैयार है</span></span>' +
+              '<span id="ppOutputMeta" class="text-[11px] font-bold bg-white text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full"></span>' +
+            '</div>' +
+            '<div class="bg-white border border-emerald-200 rounded-xl p-2 flex items-center justify-center">' +
+              '<img id="ppPreviewImg" class="max-h-56 max-w-full object-contain rounded shadow-xs" alt="Passport Sheet Preview" />' +
+            '</div>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+              '<button type="button" id="ppDownloadJpgBtn" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('download', 'w-4 h-4') + '<span>JPG डाउनलोड</span></button>' +
+              '<button type="button" id="ppDownloadPdfBtn" class="py-2.5 px-3 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('filePdf', 'w-4 h-4') + '<span>PDF डाउनलोड</span></button>' +
+            '</div>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+              '<button type="button" id="ppSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('print', 'w-4 h-4') + '<span>प्रिंट भेजें</span></button>' +
+              '<button type="button" id="ppSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<!-- SUB-TOOL 5: SELF-ATTESTED PHOTO MAKER -->' +
+      '<div id="toolsSubSelfAttest" style="display:none" class="space-y-3.5 step-enter">' +
+        '<div id="saEmptyState" class="bg-white border-2 border-dashed border-violet-300 rounded-2xl p-6 text-center space-y-3 shadow-xs">' +
+          '<div class="w-14 h-14 rounded-2xl bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center mx-auto">' + iconSvg('selfAttest', 'w-7 h-7') + '</div>' +
+          '<div>' +
+            '<h3 class="text-base font-black text-slate-900">Self-Attested फोटो मेकर</h3>' +
+            '<p class="text-xs text-slate-500 mt-0.5">फोटो चुनें, उँगली से साइन करें और "Self Attested" स्टैम्प के साथ सेव/प्रिंट करें</p>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-2.5 pt-1">' +
+            '<button type="button" id="saCamBtn" class="py-3 px-3 bg-violet-600 hover:bg-violet-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('camera', 'w-4 h-4') + '<span>कैमरा खोलें</span></button>' +
+            '<button type="button" id="saGalleryBtn" class="py-3 px-3 bg-slate-800 hover:bg-slate-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('folderOpen', 'w-4 h-4') + '<span>गैलरी / PDF</span></button>' +
+          '</div>' +
+        '</div>' +
+        '<input id="saCamInput" type="file" accept="image/*" capture="user" class="hidden" />' +
+        '<input id="saPhotoInput" type="file" accept="image/*,application/pdf" class="hidden" />' +
+        '<input id="saSigFileInput" type="file" accept="image/*" class="hidden" />' +
+
+        '<div id="saWorkspace" style="display:none" class="space-y-3">' +
+          '<div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2.5">' +
+            '<div class="flex items-center justify-between">' +
+              '<span class="text-xs font-extrabold text-slate-800">1. हस्ताक्षर (Signature) जोड़ें</span>' +
+              '<div class="flex items-center gap-2">' +
+                '<button type="button" id="saCropPhotoBtn" class="text-[11px] font-bold text-slate-600 hover:text-slate-900">क्रॉप करें</button>' +
+                '<button type="button" id="saChangePhotoBtn" class="text-[11px] font-bold text-violet-600 hover:text-violet-700">फोटो बदलें</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">' +
+              '<button type="button" id="saModeDrawBtn" class="py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 shadow-xs">उँगली से साइन करें</button>' +
+              '<button type="button" id="saModeUploadBtn" class="py-1.5 rounded-lg text-xs font-bold text-slate-600">साइन की फोटो चुनें</button>' +
+            '</div>' +
+            '<div id="saDrawBox" class="space-y-1.5">' +
+              '<canvas id="saSigCanvas" width="460" height="150" class="w-full h-28 bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl touch-none cursor-crosshair"></canvas>' +
+              '<div class="flex items-center justify-between text-[11px]">' +
+                '<span class="text-slate-500">बॉक्स में अपना हस्ताक्षर बनाएं</span>' +
+                '<button type="button" id="saClearSigBtn" class="font-bold text-rose-600 hover:text-rose-700">साफ़ करें</button>' +
+              '</div>' +
+            '</div>' +
+            '<div id="saUploadBox" style="display:none" class="space-y-2 text-center bg-slate-50 border border-slate-200 rounded-xl p-3">' +
+              '<button type="button" id="saUploadSigBtn" class="py-2 px-4 bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5">' + btnIconSpan('signature', 'w-4 h-4') + '<span>हस्ताक्षर फोटो अपलोड करें</span></button>' +
+              '<div class="text-[11px] text-slate-500">सफेद कागज़ वाला बैकग्राउंड अपने आप हटेगा</div>' +
+              '<span id="saSigStatusBadge" style="display:none" class="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full"></span>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2.5">' +
+            '<div class="text-xs font-extrabold text-slate-800">2. अटेस्टेशन व स्टाइल</div>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+              '<input id="saLabelInput" type="text" value="Self Attested" placeholder="Self Attested" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />' +
+              '<div class="flex items-center gap-1">' +
+                '<input id="saDateInput" type="text" placeholder="तारीख (DD-MM-YYYY)" class="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />' +
+                '<button type="button" id="saTodayBtn" class="px-2 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-bold shrink-0">आज</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="grid grid-cols-3 gap-1.5 text-[11px]">' +
+              '<button type="button" id="saInkBlueBtn" class="py-2 rounded-xl font-black bg-blue-600 text-white">नीली स्याही</button>' +
+              '<button type="button" id="saInkBlackBtn" class="py-2 rounded-xl font-bold bg-slate-100 text-slate-700">काली स्याही</button>' +
+              '<button type="button" id="saSizeToggleBtn" class="py-2 rounded-xl font-bold bg-slate-100 text-slate-700">35×45 mm</button>' +
+            '</div>' +
+            '<div class="grid grid-cols-2 gap-1.5 text-[11px]">' +
+              '<button type="button" id="saPlaceOverlayBtn" class="py-2 rounded-xl font-black bg-violet-600 text-white">फोटो के ऊपर (Overlay)</button>' +
+              '<button type="button" id="saPlaceBandBtn" class="py-2 rounded-xl font-bold bg-slate-100 text-slate-700">नीचे सफेद पट्टी</button>' +
+            '</div>' +
+          '</div>' +
+
+          '<div id="saResultCard" style="display:none" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 space-y-2.5 shadow-xs">' +
+            '<div class="flex items-center justify-between">' +
+              '<span class="inline-flex items-center gap-1.5 text-xs font-black text-emerald-900">' + btnIconSpan('checkCircle', 'w-4 h-4 text-emerald-600') + '<span>Self-Attested फोटो तैयार है</span></span>' +
+              '<span id="saDimsBadge" class="text-[11px] font-bold bg-white text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full"></span>' +
+            '</div>' +
+            '<div class="bg-white border border-emerald-200 rounded-xl p-2 flex items-center justify-center">' +
+              '<img id="saPreviewImg" class="max-h-56 max-w-full object-contain rounded shadow-xs" alt="Self Attested Preview" />' +
+            '</div>' +
+            '<div class="grid grid-cols-3 gap-1.5">' +
+              '<button type="button" id="saDownloadJpgBtn" class="py-2.5 px-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black rounded-xl shadow-xs flex items-center justify-center gap-1 tap-tactile">' + btnIconSpan('download', 'w-3.5 h-3.5') + '<span>JPG</span></button>' +
+              '<button type="button" id="saDownload2050Btn" class="py-2.5 px-2 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-[11px] font-bold rounded-xl flex items-center justify-center gap-1 tap-tactile"><span>20-50KB</span></button>' +
+              '<button type="button" id="saDownloadPdfBtn" class="py-2.5 px-2 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-[11px] font-bold rounded-xl flex items-center justify-center gap-1 tap-tactile">' + btnIconSpan('filePdf', 'w-3.5 h-3.5') + '<span>PDF</span></button>' +
+            '</div>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+              '<button type="button" id="saSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('print', 'w-4 h-4') + '<span>प्रिंट भेजें</span></button>' +
+              '<button type="button" id="saSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<!-- SUB-TOOL 6: PDF MERGE, REORDER & EXTRACT -->' +
+      '<div id="toolsSubPdf" style="display:none" class="space-y-3.5 step-enter">' +
+        '<div id="pdfToolsLoadingBanner" style="display:none" class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
+          '<span class="spin border-rose-400 border-t-rose-700"></span><span>पेज लोड हो रहे हैं...</span>' +
+        '</div>' +
+
+        '<div id="pdfToolsEmptyState" class="bg-white border-2 border-dashed border-rose-300 rounded-2xl p-6 text-center space-y-3 shadow-xs">' +
+          '<div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto">' + iconSvg('mergePdf', 'w-7 h-7') + '</div>' +
+          '<div>' +
+            '<h3 class="text-base font-black text-slate-900">PDF जोड़ें, घुमाएं व पेज निकालें</h3>' +
+            '<p class="text-xs text-slate-500 mt-0.5">एक या कई PDF व फोटो चुनें — क्रम बदलें, मनचाहे पेज अलग करें या 200/500 KB में सेव करें</p>' +
+          '</div>' +
+          '<button type="button" id="pdfToolsPickBtn" class="w-full py-3 px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-2 tap-tactile">' + btnIconSpan('plus', 'w-4 h-4') + '<span>PDF या फोटो चुनें</span></button>' +
+        '</div>' +
+        '<input id="pdfToolsFileInput" type="file" accept="application/pdf,image/*" multiple class="hidden" />' +
+
+        '<div id="pdfToolsWorkspace" style="display:none" class="space-y-3">' +
+          '<div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span id="pdfToolsCountBadge" class="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full"></span>' +
+              '<div class="flex items-center gap-2 text-[11px] font-bold">' +
+                '<button type="button" id="pdfToolsSelAllBtn" class="text-indigo-600 hover:underline">सभी</button>' +
+                '<button type="button" id="pdfToolsSelNoneBtn" class="text-slate-500 hover:underline">कोई नहीं</button>' +
+                '<button type="button" id="pdfToolsAddMoreBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800">+ और जोड़ें</button>' +
+              '</div>' +
+            '</div>' +
+            '<div id="pdfToolsList" class="space-y-2 max-h-80 overflow-y-auto pr-0.5"></div>' +
+            '<div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">' +
+              '<div>' +
+                '<label class="block text-[11px] font-bold text-slate-600 mb-1">फ़ाइल साइज़ / क्वालिटी</label>' +
+                '<select id="pdfToolsTargetKbSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold">' +
+                  '<option value="0" selected>असली क्लैरिटी</option>' +
+                  '<option value="200">200 KB के अंदर</option>' +
+                  '<option value="500">500 KB के अंदर</option>' +
+                '</select>' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-[11px] font-bold text-slate-600 mb-1">पेज साइज़</label>' +
+                '<select id="pdfToolsPageModeSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold">' +
+                  '<option value="fit" selected>असली पेज साइज़</option>' +
+                  '<option value="a4">A4 प्रिंट रेडी</option>' +
+                '</select>' +
+              '</div>' +
+            '</div>' +
+            '<button type="button" id="pdfToolsBuildBtn" class="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('mergePdf', 'w-4 h-4') + '<span>PDF तैयार करें</span></button>' +
+          '</div>' +
+
+          '<div id="pdfToolsResultCard" style="display:none" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 space-y-2.5 shadow-xs">' +
+            '<div class="flex items-center justify-between">' +
+              '<span class="inline-flex items-center gap-1.5 text-xs font-black text-emerald-900">' + btnIconSpan('checkCircle', 'w-4 h-4 text-emerald-600') + '<span>PDF तैयार है</span></span>' +
+              '<span id="pdfToolsResultMeta" class="text-[11px] font-bold bg-white text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full"></span>' +
+            '</div>' +
+            '<button type="button" id="pdfToolsDownloadBtn" class="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('download', 'w-4 h-4') + '<span>PDF डाउनलोड करें</span></button>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+              '<button type="button" id="pdfToolsSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('print', 'w-4 h-4') + '<span>प्रिंट भेजें</span></button>' +
+              '<button type="button" id="pdfToolsSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
       '</div>';
   }
 
@@ -1787,6 +2566,267 @@
     $('resizerSendDropBtn').onclick = function () {
       if (!resizerState.resultBlob || !global.cyberprintDropFile) return;
       var file = new File([resizerState.resultBlob], resizerState.resultFilename, { type: resizerState.resultBlob.type });
+      global.cyberprintDropFile(file);
+    };
+
+    // Passport Photo Studio events
+    $('ppCamBtn').onclick = function () { $('ppCamInput').click(); };
+    $('ppGalleryBtn').onclick = function () { $('ppFileInput').click(); };
+    $('ppReplacePhotoBtn').onclick = function () { $('ppFileInput').click(); };
+    $('ppAddSlotBtn').onclick = function () { $('ppExtraFileInput').click(); };
+    $('ppCamInput').onchange = function (e) { if (e.target.files.length) addPassportPhotoFile(e.target.files[0], false); e.target.value = ''; };
+    $('ppFileInput').onchange = function (e) { if (e.target.files.length) addPassportPhotoFile(e.target.files[0], false); e.target.value = ''; };
+    $('ppExtraFileInput').onchange = function (e) { if (e.target.files.length) addPassportPhotoFile(e.target.files[0], true); e.target.value = ''; };
+
+    $('ppPaper4x6Btn').onclick = function () {
+      passportState.paper = '4x6';
+      var cap = E.getPassportCapacity(passportState.sizeKey, '4x6');
+      if (passportState.totalCount > cap.max) passportState.totalCount = cap.max;
+      rebuildPassportSheet();
+    };
+    $('ppPaperA4Btn').onclick = function () {
+      passportState.paper = 'a4';
+      var cap = E.getPassportCapacity(passportState.sizeKey, 'a4');
+      if (passportState.totalCount < 12 && cap.max >= 12) passportState.totalCount = 12;
+      rebuildPassportSheet();
+    };
+    $('ppCountRange').oninput = function () {
+      passportState.totalCount = parseInt($('ppCountRange').value || '1', 10);
+      rebuildPassportSheet();
+    };
+    document.querySelectorAll('[data-pp-qty]').forEach(function (b) {
+      b.onclick = function () {
+        var q = parseInt(b.dataset.ppQty, 10) || 4;
+        if (q > 8 && passportState.paper === '4x6') {
+          var capCheck = E.getPassportCapacity(passportState.sizeKey, '4x6');
+          if (q > capCheck.max) passportState.paper = 'a4';
+        }
+        passportState.totalCount = q;
+        rebuildPassportSheet();
+      };
+    });
+
+    $('ppAdditionalToggleBtn').onclick = function () {
+      passportState.additionalOpen = !passportState.additionalOpen;
+      $('ppAdditionalPanel').style.display = passportState.additionalOpen ? 'block' : 'none';
+      $('ppAdditionalToggleBtn').setAttribute('aria-expanded', passportState.additionalOpen ? 'true' : 'false');
+      if ($('ppAdditionalChevron')) {
+        $('ppAdditionalChevron').style.transform = passportState.additionalOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+      }
+    };
+
+    $('ppSizeSelect').onchange = function () {
+      passportState.sizeKey = $('ppSizeSelect').value || '35x45';
+      rebuildPassportSheet();
+    };
+    $('ppNameInput').oninput = function () {
+      passportState.nameText = $('ppNameInput').value;
+      rebuildPassportSheet();
+    };
+    $('ppDateInput').oninput = function () {
+      passportState.dateText = $('ppDateInput').value;
+      rebuildPassportSheet();
+    };
+    $('ppTodayBtn').onclick = function () {
+      var dStr = ppFormatTodayDdMmYyyy();
+      $('ppDateInput').value = dStr;
+      passportState.dateText = dStr;
+      rebuildPassportSheet();
+    };
+    $('ppBrightRange').oninput = function () {
+      passportState.brightness = parseInt($('ppBrightRange').value || '0', 10);
+      if ($('ppBrightVal')) $('ppBrightVal').textContent = String(passportState.brightness);
+      rebuildPassportSheet();
+    };
+    $('ppContrastRange').oninput = function () {
+      passportState.contrast = parseInt($('ppContrastRange').value || '0', 10);
+      if ($('ppContrastVal')) $('ppContrastVal').textContent = String(passportState.contrast);
+      rebuildPassportSheet();
+    };
+    $('ppBorderCheck').onchange = function () {
+      passportState.border = $('ppBorderCheck').checked;
+      rebuildPassportSheet();
+    };
+    $('ppCropBtn').onclick = function () {
+      var sl = passportState.slots[passportState.activeSlotIdx];
+      if (!sl) return;
+      openCropModal({
+        title: 'पासपोर्ट फोटो क्रॉप करें',
+        baseCanvas: sl.baseCanvas,
+        corners: sl.corners,
+        rotation: sl.rotation,
+        enhanceMode: 'color',
+        aspectHint: sl.aspectHint || 'free',
+        autoDetected: false,
+        confidence: 0,
+        onSave: function (newCorners, newRot, newAspect) {
+          sl.corners = newCorners;
+          sl.rotation = newRot;
+          sl.aspectHint = newAspect || 'free';
+          rebuildPassportSheet();
+        }
+      });
+    };
+    $('ppDownloadJpgBtn').onclick = function () {
+      if (passportState.resultJpgBlob) triggerBlobDownload(passportState.resultJpgBlob, 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.jpg');
+    };
+    $('ppDownloadPdfBtn').onclick = function () {
+      if (passportState.resultPdfBlob) triggerBlobDownload(passportState.resultPdfBlob, 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.pdf');
+    };
+    $('ppSendPrintBtn').onclick = function () {
+      if (!passportState.resultPdfBlob || !global.cyberprintQueueFile) return;
+      var fname = 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.pdf';
+      var file = new File([passportState.resultPdfBlob], fname, { type: 'application/pdf' });
+      global.cyberprintQueueFile(file, { colorMode: 'color', paper: passportState.paper === 'a4' ? 'A4' : '4x6' });
+    };
+    $('ppSendDropBtn').onclick = function () {
+      if (!passportState.resultPdfBlob || !global.cyberprintDropFile) return;
+      var fname = 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.pdf';
+      var file = new File([passportState.resultPdfBlob], fname, { type: 'application/pdf' });
+      global.cyberprintDropFile(file);
+    };
+
+    // Self-Attested Photo Maker events
+    initSaSignaturePad();
+    if ($('saDateInput')) $('saDateInput').value = selfAttestState.dateText;
+    $('saCamBtn').onclick = function () { $('saCamInput').click(); };
+    $('saGalleryBtn').onclick = function () { $('saPhotoInput').click(); };
+    $('saChangePhotoBtn').onclick = function () { $('saPhotoInput').click(); };
+    $('saCamInput').onchange = function (e) { if (e.target.files.length) loadSaPhotoFile(e.target.files[0]); e.target.value = ''; };
+    $('saPhotoInput').onchange = function (e) { if (e.target.files.length) loadSaPhotoFile(e.target.files[0]); e.target.value = ''; };
+    $('saUploadSigBtn').onclick = function () { $('saSigFileInput').click(); };
+    $('saSigFileInput').onchange = function (e) { if (e.target.files.length) loadSaSigImageFile(e.target.files[0]); e.target.value = ''; };
+    $('saClearSigBtn').onclick = clearSaSignaturePad;
+
+    $('saModeDrawBtn').onclick = function () {
+      selfAttestState.sigMode = 'draw';
+      $('saDrawBox').style.display = 'block';
+      $('saUploadBox').style.display = 'none';
+      $('saModeDrawBtn').className = 'py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 shadow-xs';
+      $('saModeUploadBtn').className = 'py-1.5 rounded-lg text-xs font-bold text-slate-600';
+      renderSelfAttestedPreview();
+    };
+    $('saModeUploadBtn').onclick = function () {
+      selfAttestState.sigMode = 'upload';
+      $('saDrawBox').style.display = 'none';
+      $('saUploadBox').style.display = 'block';
+      $('saModeUploadBtn').className = 'py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 shadow-xs';
+      $('saModeDrawBtn').className = 'py-1.5 rounded-lg text-xs font-bold text-slate-600';
+      renderSelfAttestedPreview();
+    };
+    $('saCropPhotoBtn').onclick = function () {
+      if (!selfAttestState.baseCanvas) return;
+      openCropModal({
+        title: 'फोटो क्रॉप करें',
+        baseCanvas: selfAttestState.baseCanvas,
+        corners: selfAttestState.corners,
+        rotation: selfAttestState.rotation,
+        enhanceMode: 'color',
+        aspectHint: selfAttestState.aspectHint || 'free',
+        autoDetected: false,
+        confidence: 0,
+        onSave: function (c, rot, asp) {
+          selfAttestState.corners = c;
+          selfAttestState.rotation = rot;
+          selfAttestState.aspectHint = asp || 'free';
+          renderSelfAttestedPreview();
+        }
+      });
+    };
+    $('saLabelInput').oninput = function () { selfAttestState.labelText = $('saLabelInput').value; renderSelfAttestedPreview(); };
+    $('saDateInput').oninput = function () { selfAttestState.dateText = $('saDateInput').value; renderSelfAttestedPreview(); };
+    $('saTodayBtn').onclick = function () {
+      var dStr = ppFormatTodayDdMmYyyy();
+      $('saDateInput').value = dStr;
+      selfAttestState.dateText = dStr;
+      renderSelfAttestedPreview();
+    };
+    $('saInkBlueBtn').onclick = function () {
+      selfAttestState.inkColor = 'blue';
+      $('saInkBlueBtn').className = 'py-2 rounded-xl font-black bg-blue-600 text-white';
+      $('saInkBlackBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
+      var pad = $('saSigCanvas');
+      if (pad) pad.getContext('2d').strokeStyle = '#1d4ed8';
+      renderSelfAttestedPreview();
+    };
+    $('saInkBlackBtn').onclick = function () {
+      selfAttestState.inkColor = 'black';
+      $('saInkBlackBtn').className = 'py-2 rounded-xl font-black bg-slate-900 text-white';
+      $('saInkBlueBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
+      var pad = $('saSigCanvas');
+      if (pad) pad.getContext('2d').strokeStyle = '#0f172a';
+      renderSelfAttestedPreview();
+    };
+    $('saSizeToggleBtn').onclick = function () {
+      selfAttestState.sizeKey = (selfAttestState.sizeKey === '35x45') ? 'original' : '35x45';
+      $('saSizeToggleBtn').textContent = (selfAttestState.sizeKey === '35x45') ? '35×45 mm' : 'Original साइज़';
+      renderSelfAttestedPreview();
+    };
+    $('saPlaceOverlayBtn').onclick = function () {
+      selfAttestState.placement = 'overlay';
+      $('saPlaceOverlayBtn').className = 'py-2 rounded-xl font-black bg-violet-600 text-white';
+      $('saPlaceBandBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
+      renderSelfAttestedPreview();
+    };
+    $('saPlaceBandBtn').onclick = function () {
+      selfAttestState.placement = 'white_band';
+      $('saPlaceBandBtn').className = 'py-2 rounded-xl font-black bg-violet-600 text-white';
+      $('saPlaceOverlayBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
+      renderSelfAttestedPreview();
+    };
+    $('saDownloadJpgBtn').onclick = function () {
+      if (selfAttestState.resultJpgBlob) triggerBlobDownload(selfAttestState.resultJpgBlob, 'self_attested_' + selfAttestState.resultStamp + '.jpg');
+    };
+    $('saDownload2050Btn').onclick = async function () {
+      if (!selfAttestState.lastOutCanvas) return;
+      var out = await E.compressImageToKb(selfAttestState.lastOutCanvas, { minKb: 20, maxKb: 50, targetW: 350, targetH: 450 });
+      var blob = new Blob([out.bytes], { type: 'image/jpeg' });
+      triggerBlobDownload(blob, 'self_attested_20_50kb_' + selfAttestState.resultStamp + '.jpg');
+    };
+    $('saDownloadPdfBtn').onclick = function () {
+      if (selfAttestState.resultPdfBlob) triggerBlobDownload(selfAttestState.resultPdfBlob, 'self_attested_' + selfAttestState.resultStamp + '.pdf');
+    };
+    $('saSendPrintBtn').onclick = function () {
+      if (!selfAttestState.resultPdfBlob || !global.cyberprintQueueFile) return;
+      var file = new File([selfAttestState.resultPdfBlob], 'self_attested_' + selfAttestState.resultStamp + '.pdf', { type: 'application/pdf' });
+      global.cyberprintQueueFile(file, { colorMode: 'color', paper: 'A4' });
+    };
+    $('saSendDropBtn').onclick = function () {
+      if (!selfAttestState.resultJpgBlob || !global.cyberprintDropFile) return;
+      var file = new File([selfAttestState.resultJpgBlob], 'self_attested_' + selfAttestState.resultStamp + '.jpg', { type: 'image/jpeg' });
+      global.cyberprintDropFile(file);
+    };
+
+    // PDF Merge / Reorder / Split events
+    $('pdfToolsPickBtn').onclick = function () { $('pdfToolsFileInput').click(); };
+    $('pdfToolsAddMoreBtn').onclick = function () { $('pdfToolsFileInput').click(); };
+    $('pdfToolsFileInput').onchange = function (e) { if (e.target.files.length) addPdfToolsFiles(e.target.files); e.target.value = ''; };
+    $('pdfToolsSelAllBtn').onclick = function () {
+      pdfToolsState.pages.forEach(function (p) { p.selected = true; });
+      renderPdfToolsList();
+    };
+    $('pdfToolsSelNoneBtn').onclick = function () {
+      pdfToolsState.pages.forEach(function (p) { p.selected = false; });
+      renderPdfToolsList();
+    };
+    $('pdfToolsTargetKbSelect').onchange = function () {
+      pdfToolsState.targetMaxKb = parseInt($('pdfToolsTargetKbSelect').value || '0', 10) || 0;
+    };
+    $('pdfToolsPageModeSelect').onchange = function () {
+      pdfToolsState.pageMode = $('pdfToolsPageModeSelect').value || 'fit';
+    };
+    $('pdfToolsBuildBtn').onclick = buildMergedPdfOutput;
+    $('pdfToolsDownloadBtn').onclick = function () {
+      if (pdfToolsState.resultBlob) triggerBlobDownload(pdfToolsState.resultBlob, pdfToolsState.resultFilename);
+    };
+    $('pdfToolsSendPrintBtn').onclick = function () {
+      if (!pdfToolsState.resultBlob || !global.cyberprintQueueFile) return;
+      var file = new File([pdfToolsState.resultBlob], pdfToolsState.resultFilename, { type: 'application/pdf' });
+      global.cyberprintQueueFile(file, { colorMode: 'color', paper: 'A4' });
+    };
+    $('pdfToolsSendDropBtn').onclick = function () {
+      if (!pdfToolsState.resultBlob || !global.cyberprintDropFile) return;
+      var file = new File([pdfToolsState.resultBlob], pdfToolsState.resultFilename, { type: 'application/pdf' });
       global.cyberprintDropFile(file);
     };
 

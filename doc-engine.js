@@ -2562,6 +2562,366 @@
     return { bytes: lastPdf, pageCount: curPages.length, width: curPages[0].width, height: curPages[0].height };
   }
 
+  // ---------------------------------------------------------------------------
+  // Passport & Stamp Photo Engine (300 DPI — 4x6 & A4 Sheets + DOP Strip)
+  // ---------------------------------------------------------------------------
+  var PASSPORT_SIZES = {
+    '35x45': { key: '35x45', label: '35×45 mm (पासपोर्ट / PAN / UPSC)', w: 413, h: 531, wMm: 35, hMm: 45 },
+    '32x41': { key: '32x41', label: '32×41 mm (SSC / UPPSC — A4 6×6)', w: 380, h: 485, wMm: 32, hMm: 41 },
+    '50x50': { key: '50x50', label: '50×50 mm (US Visa / OCI)', w: 591, h: 591, wMm: 50, hMm: 50 },
+    '25x35': { key: '25x35', label: '25×35 mm (स्टैम्प साइज़)', w: 295, h: 413, wMm: 25, hMm: 35 },
+    '30x40': { key: '30x40', label: '30×40 mm (एडमिट कार्ड छोटा)', w: 354, h: 472, wMm: 30, hMm: 40 }
+  };
+
+  function getPassportSheetSpec(paper) {
+    if (String(paper || '').toLowerCase() === 'a4') {
+      return { paper: 'A4', width: A4_WIDTH_PX, height: A4_HEIGHT_PX, marginX: 48, marginY: 94, gapX: 20, gapY: 22 };
+    }
+    return { paper: '4x6', width: 1800, height: 1200, marginX: 36, marginY: 36, gapX: 20, gapY: 22 };
+  }
+
+  function getPassportCapacity(sizeKey, paper) {
+    var spec = PASSPORT_SIZES[sizeKey] || PASSPORT_SIZES['35x45'];
+    var sheet = getPassportSheetSpec(paper);
+    var usableW = sheet.width - 2 * sheet.marginX;
+    var usableH = sheet.height - 2 * sheet.marginY;
+    var cols = Math.max(1, Math.floor((usableW + sheet.gapX) / (spec.w + sheet.gapX)));
+    var rows = Math.max(1, Math.floor((usableH + sheet.gapY) / (spec.h + sheet.gapY)));
+    return { cols: cols, rows: rows, max: cols * rows, spec: spec, sheet: sheet };
+  }
+
+  function _applyToneFilter(ctx, w, h, brightness, contrast) {
+    var b = parseInt(brightness || 0, 10) || 0;
+    var c = parseInt(contrast || 0, 10) || 0;
+    if (!b && !c) return;
+    var img = ctx.getImageData(0, 0, w, h);
+    var d = img.data;
+    var factor = (259 * (c + 255)) / Math.max(1, (255 * (259 - c)));
+    var bOff = b * 2.1;
+    for (var i = 0; i < d.length; i += 4) {
+      d[i] = Math.max(0, Math.min(255, factor * (d[i] + bOff - 128) + 128));
+      d[i + 1] = Math.max(0, Math.min(255, factor * (d[i + 1] + bOff - 128) + 128));
+      d[i + 2] = Math.max(0, Math.min(255, factor * (d[i + 2] + bOff - 128) + 128));
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function renderPassportTile(srcCanvas, opts) {
+    opts = opts || {};
+    var spec = PASSPORT_SIZES[opts.sizeKey] || PASSPORT_SIZES['35x45'];
+    var tile = createCanvas(spec.w, spec.h);
+    var ctx = tile.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, spec.w, spec.h);
+
+    var nameText = String(opts.nameText || '').trim();
+    var dateText = String(opts.dateText || '').trim();
+    var hasStrip = !!(nameText || dateText);
+    var stripH = hasStrip ? Math.round(spec.h * (nameText && dateText ? 0.165 : 0.115)) : 0;
+    var photoH = spec.h - stripH;
+
+    // Cover-fit source onto photo area without squishing faces
+    var srcW = srcCanvas.width || 1;
+    var srcH = srcCanvas.height || 1;
+    var scale = Math.max(spec.w / srcW, photoH / srcH);
+    var drawW = srcW * scale;
+    var drawH = srcH * scale;
+    var dx = (spec.w - drawW) * 0.5;
+    var dy = (photoH - drawH) * 0.35; // slight upward bias preserves head spacing
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, spec.w, photoH);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(srcCanvas, dx, dy, drawW, drawH);
+    ctx.restore();
+
+    _applyToneFilter(ctx, spec.w, photoH, opts.brightness, opts.contrast);
+
+    if (hasStrip) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, photoH, spec.w, stripH);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, photoH);
+      ctx.lineTo(spec.w, photoH);
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      var baseFontPx = Math.max(18, Math.round(spec.w * 0.056));
+      if (nameText && dateText) {
+        ctx.font = '700 ' + baseFontPx + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(nameText.toUpperCase().slice(0, 22), spec.w * 0.5, photoH + stripH * 0.34, spec.w - 16);
+        ctx.font = '700 ' + Math.round(baseFontPx * 0.92) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText('DOP: ' + dateText.slice(0, 18), spec.w * 0.5, photoH + stripH * 0.74, spec.w - 16);
+      } else {
+        var singleTxt = nameText ? nameText.toUpperCase().slice(0, 22) : ('DOP: ' + dateText.slice(0, 18));
+        ctx.font = '700 ' + baseFontPx + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(singleTxt, spec.w * 0.5, photoH + stripH * 0.52, spec.w - 16);
+      }
+    }
+
+    if (opts.border !== false) {
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, spec.w - 2, spec.h - 2);
+    }
+
+    return tile;
+  }
+
+  function composePassportSheet(slots, opts) {
+    opts = opts || {};
+    var sizeKey = opts.sizeKey || '35x45';
+    var cap = getPassportCapacity(sizeKey, opts.paper || '4x6');
+    var sheet = cap.sheet;
+    var spec = cap.spec;
+
+    var flatTiles = [];
+    for (var i = 0; i < slots.length; i++) {
+      var sl = slots[i];
+      if (!sl || !sl.tileCanvas) continue;
+      var n = Math.max(1, parseInt(sl.copies || 1, 10));
+      for (var k = 0; k < n && flatTiles.length < cap.max; k++) {
+        flatTiles.push(sl.tileCanvas);
+      }
+    }
+
+    var out = createCanvas(sheet.width, sheet.height);
+    var ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, sheet.width, sheet.height);
+
+    var gridW = cap.cols * spec.w + (cap.cols - 1) * sheet.gapX;
+    var startX = Math.max(sheet.marginX, Math.round((sheet.width - gridW) * 0.5));
+    var startY = sheet.marginY;
+
+    for (var idx = 0; idx < flatTiles.length; idx++) {
+      var col = idx % cap.cols;
+      var row = Math.floor(idx / cap.cols);
+      var px = startX + col * (spec.w + sheet.gapX);
+      var py = startY + row * (spec.h + sheet.gapY);
+      ctx.drawImage(flatTiles[idx], px, py, spec.w, spec.h);
+    }
+
+    return {
+      sheetCanvas: out,
+      placedCount: flatTiles.length,
+      capacity: cap.max,
+      cols: cap.cols,
+      rows: cap.rows,
+      tileW: spec.w,
+      tileH: spec.h,
+      paper: sheet.paper
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Self-Attested Photo & Signature Cleaner Engine
+  // ---------------------------------------------------------------------------
+  function cleanSignatureCanvas(sigCanvas, opts) {
+    opts = opts || {};
+    var w = sigCanvas.width || 1;
+    var h = sigCanvas.height || 1;
+    var out = createCanvas(w, h);
+    var ctx = out.getContext('2d');
+    ctx.drawImage(sigCanvas, 0, 0);
+
+    var img = ctx.getImageData(0, 0, w, h);
+    var d = img.data;
+    var removeBg = opts.removeBg !== false;
+    var inkColor = opts.inkColor || 'original'; // 'blue' | 'black' | 'original'
+    var recolor = inkColor === 'blue' ? [29, 78, 216] : (inkColor === 'black' ? [15, 23, 42] : null);
+
+    var minX = w, minY = h, maxX = -1, maxY = -1;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var i = (y * w + x) * 4;
+        var a = d[i + 3];
+        if (a < 10) continue;
+
+        if (removeBg) {
+          var lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          if (lum >= 205) {
+            d[i + 3] = 0;
+            continue;
+          }
+          var inkAlpha = Math.max(0, Math.min(255, Math.round((205 - lum) * 3.1)));
+          d[i + 3] = Math.min(a, inkAlpha);
+          if (d[i + 3] < 14) {
+            d[i + 3] = 0;
+            continue;
+          }
+        }
+
+        if (recolor) {
+          d[i] = recolor[0];
+          d[i + 1] = recolor[1];
+          d[i + 2] = recolor[2];
+        }
+
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+
+    if (maxX < minX || maxY < minY) return null;
+    var pad = 6;
+    var cx = Math.max(0, minX - pad);
+    var cy = Math.max(0, minY - pad);
+    var cw = Math.min(w - cx, (maxX - minX + 1) + pad * 2);
+    var ch = Math.min(h - cy, (maxY - minY + 1) + pad * 2);
+    var cropped = createCanvas(cw, ch);
+    cropped.getContext('2d').drawImage(out, cx, cy, cw, ch, 0, 0, cw, ch);
+    return cropped;
+  }
+
+  function composeSelfAttestedPhoto(photoCanvas, opts) {
+    opts = opts || {};
+    var sizeKey = opts.sizeKey || '35x45'; // 'original' or any PASSPORT_SIZES key
+    var placement = opts.placement || 'overlay'; // 'overlay' | 'white_band'
+    var labelText = opts.labelText !== undefined ? String(opts.labelText).trim() : 'Self Attested';
+    var dateText = opts.dateText !== undefined ? String(opts.dateText).trim() : '';
+    var inkHex = opts.inkColor === 'black' ? '#0f172a' : '#1d4ed8';
+
+    var targetW = photoCanvas.width || 413;
+    var targetH = photoCanvas.height || 531;
+    if (sizeKey !== 'original' && PASSPORT_SIZES[sizeKey]) {
+      targetW = PASSPORT_SIZES[sizeKey].w;
+      targetH = PASSPORT_SIZES[sizeKey].h;
+    } else if (Math.max(targetW, targetH) < 420) {
+      var up = 600 / Math.max(targetW, targetH);
+      targetW = Math.round(targetW * up);
+      targetH = Math.round(targetH * up);
+    }
+
+    var bandH = placement === 'white_band' ? Math.round(targetH * 0.24) : 0;
+    var out = createCanvas(targetW, targetH + bandH);
+    var ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    // Cover-draw photo into upper box
+    var pw = photoCanvas.width || 1;
+    var ph = photoCanvas.height || 1;
+    var sc = Math.max(targetW / pw, targetH / ph);
+    var dw = pw * sc;
+    var dh = ph * sc;
+    var dx = (targetW - dw) * 0.5;
+    var dy = (targetH - dh) * 0.35;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, targetW, targetH);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(photoCanvas, dx, dy, dw, dh);
+    ctx.restore();
+
+    var sigClean = opts.sigCanvas ? cleanSignatureCanvas(opts.sigCanvas, {
+      removeBg: opts.cleanSigBg !== false,
+      inkColor: opts.inkColor || 'blue'
+    }) : null;
+
+    var fontSize = Math.max(16, Math.round(targetW * 0.056));
+    var zoneTop = placement === 'white_band' ? targetH : Math.round(targetH * 0.67);
+    var zoneH = placement === 'white_band' ? bandH : (targetH - zoneTop);
+
+    if (placement === 'overlay') {
+      // Soft translucent scrim ONLY when light ink visibility needs legibility at very bottom
+      var grad = ctx.createLinearGradient(0, zoneTop - 8, 0, targetH);
+      grad.addColorStop(0, 'rgba(255,255,255,0.0)');
+      grad.addColorStop(0.35, 'rgba(255,255,255,0.52)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.78)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, zoneTop - 8, targetW, zoneH + 8);
+    } else {
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, targetH);
+      ctx.lineTo(targetW, targetH);
+      ctx.stroke();
+    }
+
+    var textTopY = zoneTop + Math.round(zoneH * 0.22);
+    if (labelText) {
+      ctx.fillStyle = inkHex;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 ' + fontSize + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(labelText.slice(0, 26), targetW * 0.5, textTopY, targetW - 20);
+    }
+
+    var sigStartY = labelText ? (textTopY + Math.round(fontSize * 0.65)) : (zoneTop + 4);
+    var sigAvailH = Math.max(24, (zoneTop + zoneH) - sigStartY - (dateText ? Math.round(fontSize * 1.15) : 6));
+    if (sigClean) {
+      var sigScale = Math.min((targetW * 0.72) / sigClean.width, sigAvailH / sigClean.height);
+      var sw = Math.max(12, Math.round(sigClean.width * sigScale));
+      var sh = Math.max(10, Math.round(sigClean.height * sigScale));
+      var sx = Math.round((targetW - sw) * 0.5);
+      var sy = sigStartY + Math.round((sigAvailH - sh) * 0.5);
+      ctx.drawImage(sigClean, sx, sy, sw, sh);
+    }
+
+    if (dateText) {
+      ctx.fillStyle = inkHex;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 ' + Math.round(fontSize * 0.85) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(dateText.slice(0, 20), targetW * 0.5, zoneTop + zoneH - Math.round(fontSize * 0.65), targetW - 20);
+    }
+
+    if (opts.border !== false) {
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, out.width - 2, out.height - 2);
+    }
+
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // PDF Merge, Reorder, Rotate & Page Extractor Engine
+  // ---------------------------------------------------------------------------
+  async function mergeAndOrganizePdfPages(pageEntries, opts) {
+    opts = opts || {};
+    var targetMaxKb = parseInt(opts.targetMaxKb || 0, 10) || 0;
+    var pageMode = opts.pageMode === 'a4' ? 'a4' : 'fit';
+    var prepared = [];
+
+    for (var i = 0; i < pageEntries.length; i++) {
+      var entry = pageEntries[i];
+      if (!entry || !entry.canvas || entry.selected === false) continue;
+      var deg = ((parseInt(entry.rotationDeg || 0, 10) % 360) + 360) % 360;
+      var c = deg ? rotateCanvasClockwise(entry.canvas, deg) : entry.canvas;
+      prepared.push(c);
+    }
+
+    if (!prepared.length) {
+      throw new Error('कृपया कम से कम 1 पेज चुनें।');
+    }
+
+    if (targetMaxKb > 0) {
+      return compressToPdfKb(prepared, { maxKb: targetMaxKb, minKb: 1 });
+    }
+
+    var jpegPages = [];
+    for (var p = 0; p < prepared.length; p++) {
+      var jb = await canvasToJpegBytes(prepared[p], 0.90);
+      jpegPages.push({ jpegBytes: jb, imgW: prepared[p].width, imgH: prepared[p].height, dpi: 150.0 });
+    }
+    var pdfBytes = buildPdfFromJpegPages(jpegPages, { pageMode: pageMode, dpi: 150.0, marginPt: pageMode === 'a4' ? 18 : 0 });
+    return { bytes: pdfBytes, pageCount: prepared.length, width: prepared[0].width, height: prepared[0].height };
+  }
+
   global.CyberDocEngine = {
     DPI: DPI,
     CARD_WIDTH_PX: CARD_WIDTH_PX,
@@ -2571,6 +2931,7 @@
     FULL_FRAME_CORNERS: FULL_FRAME_CORNERS,
     ENHANCE_MODES: ENHANCE_MODES,
     PORTAL_PRESETS: PORTAL_PRESETS,
+    PASSPORT_SIZES: PASSPORT_SIZES,
     createCanvas: createCanvas,
     cloneCanvas: cloneCanvas,
     cloneCorners: cloneCorners,
@@ -2590,6 +2951,13 @@
     enhanceDocument: enhanceDocument,
     composeIdCardSheet: composeIdCardSheet,
     compressImageToKb: compressImageToKb,
-    compressToPdfKb: compressToPdfKb
+    compressToPdfKb: compressToPdfKb,
+    getPassportSheetSpec: getPassportSheetSpec,
+    getPassportCapacity: getPassportCapacity,
+    renderPassportTile: renderPassportTile,
+    composePassportSheet: composePassportSheet,
+    cleanSignatureCanvas: cleanSignatureCanvas,
+    composeSelfAttestedPhoto: composeSelfAttestedPhoto,
+    mergeAndOrganizePdfPages: mergeAndOrganizePdfPages
   };
-})(window);
+})(typeof window !== 'undefined' ? window : globalThis);

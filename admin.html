@@ -441,6 +441,18 @@ tailwind.config = {
                 <span data-icon="toolsSpark" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
                 <span>All Tools Hub</span>
               </button>
+              <button type="button" data-admin-tool="passport" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition inline-flex items-center gap-1.5">
+                <span data-icon="passport" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Passport Photo</span>
+              </button>
+              <button type="button" data-admin-tool="self-attested" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition inline-flex items-center gap-1.5">
+                <span data-icon="selfAttest" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>Self-Attested</span>
+              </button>
+              <button type="button" data-admin-tool="pdf-tools" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition inline-flex items-center gap-1.5">
+                <span data-icon="mergePdf" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+                <span>PDF Merge</span>
+              </button>
               <button type="button" data-admin-tool="scanner" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition inline-flex items-center gap-1.5">
                 <span data-icon="docScan" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
                 <span>Doc Scanner</span>
@@ -474,6 +486,97 @@ tailwind.config = {
           </div>
         </div>
       </div>
+
+      <!-- Counter Desk Utility: Self-Attested Photo Maker -->
+      <section class="bg-slate-850 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <button type="button" id="adminSaToggleBtn" aria-expanded="false" class="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-slate-800/60 transition">
+          <div class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-violet-500/20 text-violet-400 border border-violet-500/30 inline-flex items-center justify-center shrink-0" data-icon="selfAttest" data-icon-cls="w-5 h-5"></span>
+            <div>
+              <div class="text-sm font-extrabold text-white">Self-Attested Photo Maker (Counter Studio)</div>
+              <div class="text-xs text-slate-400">Make signed Self-Attested photos for walk-in customers — export 20–50 KB JPG, PDF, or queue to printer</div>
+            </div>
+          </div>
+          <span id="adminSaChevron" class="inline-flex items-center text-slate-400 transition-transform duration-200" data-icon="chevronDown" data-icon-cls="w-5 h-5"></span>
+        </button>
+
+        <div id="adminSaPanel" style="display:none" class="p-4 sm:p-5 border-t border-slate-800 bg-slate-900/60 space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-7 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button type="button" id="adminSaPickPhotoBtn" class="py-2.5 px-3 bg-violet-600 hover:bg-violet-500 text-white text-xs font-extrabold rounded-xl transition inline-flex items-center justify-center gap-2">
+                  <span data-icon="passport" data-icon-cls="w-4 h-4"></span>
+                  <span id="adminSaPhotoBtnTxt">1. Select Photo / PDF</span>
+                </button>
+                <button type="button" id="adminSaPickSigBtn" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold rounded-xl transition inline-flex items-center justify-center gap-2">
+                  <span data-icon="signature" data-icon-cls="w-4 h-4 text-blue-400"></span>
+                  <span>Or Upload Sign Image</span>
+                </button>
+              </div>
+              <input id="adminSaPhotoInput" type="file" accept="image/*,application/pdf" class="hidden" />
+              <input id="adminSaSigInput" type="file" accept="image/*" class="hidden" />
+
+              <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-slate-300">2. Draw Signature (Mouse / Touchpad) <span id="adminSaSigModeTag" class="text-blue-400"></span></span>
+                  <button type="button" id="adminSaClearSigBtn" class="text-rose-400 hover:text-rose-300 font-bold">Clear Pad</button>
+                </div>
+                <canvas id="adminSaSigCanvas" width="460" height="130" class="w-full h-28 bg-white rounded-xl border border-slate-700 touch-none cursor-crosshair"></canvas>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input id="adminSaLabelInput" type="text" value="Self Attested" placeholder="Stamp Text (Self Attested)" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white" />
+                <div class="flex items-center gap-1.5">
+                  <input id="adminSaDateInput" type="text" placeholder="Date (DD-MM-YYYY)" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white" />
+                  <button type="button" id="adminSaTodayBtn" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">Today</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <select id="adminSaInkSelect" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 font-bold text-slate-200">
+                  <option value="blue" selected>Blue Ink</option>
+                  <option value="black">Black Ink</option>
+                </select>
+                <select id="adminSaPlaceSelect" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 font-bold text-slate-200">
+                  <option value="overlay" selected>Ink Overlay</option>
+                  <option value="white_band">White Band</option>
+                </select>
+                <select id="adminSaSizeSelect" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 font-bold text-slate-200">
+                  <option value="35x45" selected>35×45 mm</option>
+                  <option value="original">Original Size</option>
+                </select>
+                <select id="adminSaSheetCopies" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 font-bold text-slate-200">
+                  <option value="1" selected>Single Photo</option>
+                  <option value="8">4×6 Sheet (8x)</option>
+                  <option value="12">A4 Sheet (12x)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-extrabold text-white">Live Preview</span>
+                <span id="adminSaMeta" class="font-mono text-[11px] text-emerald-400">Select a photo to preview</span>
+              </div>
+              <div class="bg-slate-900 border border-slate-800 rounded-xl p-2 flex items-center justify-center min-h-[190px]">
+                <img id="adminSaPreviewImg" style="display:none" class="max-h-52 max-w-full object-contain rounded shadow" alt="Admin Self Attested Preview" />
+                <span id="adminSaEmptyHint" class="text-xs text-slate-500">No photo selected yet</span>
+              </div>
+              <div id="adminSaActions" style="display:none" class="space-y-2">
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button type="button" id="adminSaDlJpgBtn" class="py-2 px-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold rounded-xl transition">JPG</button>
+                  <button type="button" id="adminSaDl2050Btn" class="py-2 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl transition">20–50 KB</button>
+                  <button type="button" id="adminSaDlPdfBtn" class="py-2 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl transition">PDF</button>
+                </div>
+                <button type="button" id="adminSaQueuePrintBtn" class="w-full py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-extrabold rounded-xl transition inline-flex items-center justify-center gap-2">
+                  <span data-icon="print" data-icon-cls="w-4 h-4"></span>
+                  <span>Send to Counter Print Queue</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <!-- Filter Tabs Navigation -->
       <div id="tabs" class="flex flex-wrap gap-2 pt-2">
@@ -545,9 +648,11 @@ tailwind.config = {
   </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="qrcode.min.js"></script>
 <script src="config.js?v=4"></script>
-<script src="icons.js?v=7"></script>
+<script src="icons.js?v=8"></script>
+<script src="doc-engine.js?v=8"></script>
 <script>
 (function(){
   var C = window.CYBERPRINT_CONFIG || {};
@@ -792,16 +897,15 @@ tailwind.config = {
   };
 
   function getPrintToolUrl(){
+    var params = ['tool=print'];
+    if(storageMode === 'local') params.push('storage=local');
+    params.push('agent=' + lanIp + ':' + lanPort);
+    var q = '?' + params.join('&');
     if(qrAccessMode === 'lan'){
-      var base = 'http://' + lanIp + ':' + lanPort + '/index.html';
-      if(storageMode === 'local'){
-        base += '?storage=local&agent=' + lanIp + ':' + lanPort;
-      }
-      return base;
+      return 'http://' + lanIp + ':' + lanPort + '/index.html' + q;
     }
     var pBase = publicBaseUrl.replace(/\/+$/, '');
-    var query = storageMode === 'local' ? ('?storage=local&agent=' + lanIp + ':' + lanPort) : ('?agent=' + lanIp + ':' + lanPort);
-    return pBase + '/index.html' + query;
+    return pBase + '/index.html' + q;
   }
 
   function getDropToolUrl(){
@@ -1417,6 +1521,12 @@ tailwind.config = {
       }
     }
 
+    var maxCloudMb = Number(C.MAX_FILE_MB || 50);
+    if(!isLocalMode && f.size > maxCloudMb * 1024 * 1024){
+      alert('Cloud Share limit is ' + maxCloudMb + ' MB.\n\nFor larger files (up to 200 MB), use "Local Wi-Fi (No Cloud)" mode on http://localhost:8085/admin.html.');
+      return;
+    }
+
     var shareBox = $('pcShareBox');
     var prog = $('pcShareProgress');
     var progTxt = $('pcShareProgressText');
@@ -1430,7 +1540,10 @@ tailwind.config = {
     try {
       var shareCode = Math.floor(100000 + Math.random() * 900000).toString();
       var id = genUUID();
-      var safeName = f.name.replace(/[^\w.\-]+/g, '_');
+      var rawExtM = f.name.match(/^(.*?)(\.[A-Za-z0-9]{1,8})$/);
+      var extPart = rawExtM ? rawExtM[2].toLowerCase() : '';
+      var stemPart = (rawExtM ? rawExtM[1] : f.name).replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 64);
+      var safeName = (stemPart || ('share_' + shareCode)) + extPart;
       var path = 'pc_shares/' + shareCode + '/' + safeName;
       var cloudUrl = '';
       var localUrl = '';
@@ -1473,6 +1586,7 @@ tailwind.config = {
         }
       } else {
         // ================= CLOUD MODE (SUPABASE STORAGE) =================
+        var cloudUploadErr = null;
         if(sb && sb.storage){
           if(progTxt) progTxt.textContent = 'Uploading to cloud storage...';
           var up = await sb.storage.from(B).upload(path, f, {
@@ -1480,21 +1594,18 @@ tailwind.config = {
             upsert: false
           });
           if(up && up.error){
-            console.warn('Direct Supabase storage upload warning:', up.error);
+            cloudUploadErr = up.error;
+            console.warn('Direct Supabase storage upload error:', up.error);
           } else {
             try {
               var signRes = await sb.storage.from(B).createSignedUrl(path, 86400 * 7, { download: f.name });
               if(signRes && signRes.data && signRes.data.signedUrl){
                 cloudUrl = signRes.data.signedUrl;
+              } else if(signRes && signRes.error){
+                cloudUploadErr = signRes.error;
               }
-            } catch(signErr){}
-            if(!cloudUrl){
-              try {
-                var pubData = sb.storage.from(B).getPublicUrl(path, { download: f.name });
-                if(pubData && pubData.data && pubData.data.publicUrl){
-                  cloudUrl = pubData.data.publicUrl;
-                }
-              } catch(pubErr){}
+            } catch(signErr){
+              cloudUploadErr = signErr;
             }
             if(cloudUrl && !cloudUrl.includes('download=')){
               cloudUrl += (cloudUrl.includes('?') ? '&' : '?') + 'download=' + encodeURIComponent(f.name);
@@ -1502,7 +1613,7 @@ tailwind.config = {
           }
         }
 
-        // Also sync local copy if on HTTP
+        // Also sync local disk copy if on HTTP without re-uploading duplicate object to Supabase
         if(!isHttps){
           try {
             var agentHost = agentBase();
@@ -1510,7 +1621,7 @@ tailwind.config = {
             fd.append('file', f, f.name);
             var ctrl = new AbortController();
             var tId = setTimeout(function(){ ctrl.abort(); }, 4000);
-            var upRes = await fetch('http://' + agentHost + '/api/pc-share-upload?code=' + shareCode, {
+            var upRes = await fetch('http://' + agentHost + '/api/pc-share-upload?skip_cloud=1&code=' + shareCode, {
               method: 'POST',
               body: fd,
               signal: ctrl.signal
@@ -1523,21 +1634,32 @@ tailwind.config = {
           } catch(agentErr){}
         }
 
+        if(!cloudUrl && cloudUploadErr){
+          var errMsg = cloudUploadErr.message || String(cloudUploadErr);
+          if(/row-level security/i.test(errMsg)){
+            throw new Error(errMsg + ' (Run updated supabase-setup.sql and check admin Sign-In status)');
+          }
+          throw new Error(errMsg);
+        }
+
         if(sb && (cloudUrl || path)){
           try {
-            await sb.from('jobs').insert({
+            var insRes = await sb.from('jobs').insert({
               id: id,
               file_name: f.name,
-              file_path: path,
+              file_path: cloudUrl ? path : ('local://' + shareCode + '_' + safeName),
               file_type: f.type || 'application/octet-stream',
               page_count: 1,
               copies: 1,
               color_mode: 'bw',
               status: 'pending',
               customer_name: 'PC_TO_MOBILE',
-              note: 'PC_SHARE#' + shareCode + '#' + (cloudUrl || '')
+              note: 'PC_SHARE#' + shareCode + '#' + (cloudUrl || ('local://' + localUrl))
             });
-          } catch(sbErr){}
+            if(insRes && insRes.error) console.warn('PC Share DB insert error:', insRes.error);
+          } catch(sbErr){
+            console.warn('PC Share DB insert exception:', sbErr);
+          }
         }
       }
 
@@ -2256,10 +2378,251 @@ tailwind.config = {
     }
   };
 
+  // ===========================================================================
+  // ADMIN SELF-ATTESTED PHOTO MAKER (Powered by shared CyberDocEngine)
+  // ===========================================================================
+  (function initAdminSelfAttested(){
+    var E = window.CyberDocEngine;
+    if(!E) return;
+    if(window.pdfjsLib && !window.pdfjsLib.GlobalWorkerOptions.workerSrc){
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    }
+
+    var p = function(n){ return String(n).padStart(2, '0'); };
+    var todayDdMmYyyy = function(){
+      var d = new Date();
+      return p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear();
+    };
+
+    var sa = {
+      open: false,
+      baseCanvas: null,
+      uploadedSigCanvas: null,
+      sigMode: 'draw',
+      hasDrawn: false,
+      resultJpgBlob: null,
+      resultPdfBlob: null,
+      singleCanvas: null,
+      previewUrl: '',
+      paperMode: 'A4'
+    };
+
+    if($('adminSaDateInput')) $('adminSaDateInput').value = todayDdMmYyyy();
+
+    if($('adminSaToggleBtn')){
+      $('adminSaToggleBtn').onclick = function(){
+        sa.open = !sa.open;
+        $('adminSaPanel').style.display = sa.open ? 'block' : 'none';
+        $('adminSaToggleBtn').setAttribute('aria-expanded', sa.open ? 'true' : 'false');
+        if($('adminSaChevron')) $('adminSaChevron').style.transform = sa.open ? 'rotate(180deg)' : 'rotate(0deg)';
+      };
+    }
+
+    var pad = $('adminSaSigCanvas');
+    if(pad){
+      var ctx = pad.getContext('2d');
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 3.2;
+      var drawing = false, lastPt = null;
+      var ptOf = function(e){
+        var r = pad.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (pad.width / Math.max(1, r.width)), y: (e.clientY - r.top) * (pad.height / Math.max(1, r.height)) };
+      };
+      pad.addEventListener('pointerdown', function(e){
+        drawing = true;
+        sa.sigMode = 'draw';
+        sa.hasDrawn = true;
+        if($('adminSaSigModeTag')) $('adminSaSigModeTag').textContent = '(Pad Active)';
+        pad.setPointerCapture && pad.setPointerCapture(e.pointerId);
+        lastPt = ptOf(e);
+        ctx.strokeStyle = ($('adminSaInkSelect').value === 'black') ? '#0f172a' : '#1d4ed8';
+        ctx.beginPath();
+        ctx.moveTo(lastPt.x, lastPt.y);
+        ctx.lineTo(lastPt.x + 0.1, lastPt.y + 0.1);
+        ctx.stroke();
+      });
+      pad.addEventListener('pointermove', function(e){
+        if(!drawing) return;
+        var pt = ptOf(e);
+        ctx.beginPath();
+        ctx.moveTo(lastPt.x, lastPt.y);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+        lastPt = pt;
+      });
+      var endDraw = function(){
+        if(!drawing) return;
+        drawing = false;
+        rebuildAdminSa();
+      };
+      pad.addEventListener('pointerup', endDraw);
+      pad.addEventListener('pointercancel', endDraw);
+    }
+
+    async function rebuildAdminSa(){
+      if(!sa.baseCanvas) return;
+      var ink = $('adminSaInkSelect') ? $('adminSaInkSelect').value : 'blue';
+      var placement = $('adminSaPlaceSelect') ? $('adminSaPlaceSelect').value : 'overlay';
+      var sizeKey = $('adminSaSizeSelect') ? $('adminSaSizeSelect').value : '35x45';
+      var copies = parseInt($('adminSaSheetCopies') ? $('adminSaSheetCopies').value : '1', 10) || 1;
+      var sigSrc = (sa.sigMode === 'upload' && sa.uploadedSigCanvas) ? sa.uploadedSigCanvas : (sa.hasDrawn ? pad : null);
+
+      var single = E.composeSelfAttestedPhoto(sa.baseCanvas, {
+        sizeKey: sizeKey,
+        placement: placement,
+        inkColor: ink,
+        labelText: $('adminSaLabelInput') ? $('adminSaLabelInput').value : 'Self Attested',
+        dateText: $('adminSaDateInput') ? $('adminSaDateInput').value : '',
+        sigCanvas: sigSrc,
+        cleanSigBg: sa.sigMode === 'upload',
+        border: true
+      });
+      sa.singleCanvas = single;
+
+      var finalCanvas = single;
+      if(copies > 1){
+        var sheetPaper = copies <= 8 ? '4x6' : 'a4';
+        sa.paperMode = copies <= 8 ? '4x6' : 'A4';
+        var tileSpecKey = sizeKey === 'original' ? '35x45' : sizeKey;
+        var tile = E.renderPassportTile(single, { sizeKey: tileSpecKey, border: false });
+        var composed = E.composePassportSheet([{ tileCanvas: tile, copies: copies }], { sizeKey: tileSpecKey, paper: sheetPaper });
+        finalCanvas = composed.sheetCanvas;
+      } else {
+        sa.paperMode = 'A4';
+      }
+
+      sa.resultJpgBlob = await E.canvasToBlob(finalCanvas, 'image/jpeg', 0.94);
+      var pdfSrc = (copies > 1 && copies <= 8) ? E.rotateCanvasClockwise(finalCanvas, 90) : finalCanvas;
+      var jpgBytes = await E.canvasToJpegBytes(pdfSrc, 0.94);
+      var pdfBytes = (copies > 1 && copies <= 8)
+        ? E.buildPdfFromJpegPages([{ jpegBytes: jpgBytes, imgW: pdfSrc.width, imgH: pdfSrc.height, pageWpt: 288, pageHpt: 432 }], { pageMode: 'fit' })
+        : E.buildPdfFromJpegPages([{ jpegBytes: jpgBytes, imgW: pdfSrc.width, imgH: pdfSrc.height, dpi: 300 }], { pageMode: 'a4', marginPt: copies > 1 ? 0 : 36 });
+      sa.resultPdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+
+      if(sa.previewUrl) URL.revokeObjectURL(sa.previewUrl);
+      sa.previewUrl = URL.createObjectURL(sa.resultJpgBlob);
+      $('adminSaPreviewImg').src = sa.previewUrl;
+      $('adminSaPreviewImg').style.display = 'block';
+      $('adminSaEmptyHint').style.display = 'none';
+      $('adminSaActions').style.display = 'block';
+      $('adminSaMeta').textContent = finalCanvas.width + '×' + finalCanvas.height + 'px · ' + Math.round(sa.resultJpgBlob.size / 1024) + ' KB';
+    }
+
+    if($('adminSaPickPhotoBtn')) $('adminSaPickPhotoBtn').onclick = function(){ $('adminSaPhotoInput').click(); };
+    if($('adminSaPickSigBtn')) $('adminSaPickSigBtn').onclick = function(){ $('adminSaSigInput').click(); };
+    if($('adminSaPhotoInput')) $('adminSaPhotoInput').onchange = async function(e){
+      if(!e.target.files.length) return;
+      try {
+        var f = e.target.files[0];
+        var loaded = await E.loadSourcePages(f);
+        sa.baseCanvas = loaded.canvases[0];
+        if($('adminSaPhotoBtnTxt')) $('adminSaPhotoBtnTxt').textContent = f.name.slice(0, 22);
+        await rebuildAdminSa();
+      } catch(err){ alert('Could not load image: ' + (err.message || err)); }
+      e.target.value = '';
+    };
+    if($('adminSaSigInput')) $('adminSaSigInput').onchange = async function(e){
+      if(!e.target.files.length) return;
+      try {
+        var loaded = await E.loadSourcePages(e.target.files[0]);
+        sa.uploadedSigCanvas = loaded.canvases[0];
+        sa.sigMode = 'upload';
+        if($('adminSaSigModeTag')) $('adminSaSigModeTag').textContent = '(Uploaded Image)';
+        await rebuildAdminSa();
+      } catch(err){ alert('Could not load signature: ' + (err.message || err)); }
+      e.target.value = '';
+    };
+    if($('adminSaClearSigBtn')) $('adminSaClearSigBtn').onclick = function(){
+      if(pad) pad.getContext('2d').clearRect(0, 0, pad.width, pad.height);
+      sa.hasDrawn = false;
+      sa.uploadedSigCanvas = null;
+      sa.sigMode = 'draw';
+      if($('adminSaSigModeTag')) $('adminSaSigModeTag').textContent = '';
+      rebuildAdminSa();
+    };
+    if($('adminSaTodayBtn')) $('adminSaTodayBtn').onclick = function(){
+      $('adminSaDateInput').value = todayDdMmYyyy();
+      rebuildAdminSa();
+    };
+    ['adminSaLabelInput', 'adminSaDateInput'].forEach(function(id){
+      if($(id)) $(id).oninput = rebuildAdminSa;
+    });
+    ['adminSaInkSelect', 'adminSaPlaceSelect', 'adminSaSizeSelect', 'adminSaSheetCopies'].forEach(function(id){
+      if($(id)) $(id).onchange = rebuildAdminSa;
+    });
+
+    function dlBlob(blob, filename){
+      var u = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = u;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(u); }, 4000);
+    }
+
+    if($('adminSaDlJpgBtn')) $('adminSaDlJpgBtn').onclick = function(){
+      if(sa.resultJpgBlob) dlBlob(sa.resultJpgBlob, 'self_attested_' + todayDdMmYyyy() + '.jpg');
+    };
+    if($('adminSaDlPdfBtn')) $('adminSaDlPdfBtn').onclick = function(){
+      if(sa.resultPdfBlob) dlBlob(sa.resultPdfBlob, 'self_attested_' + todayDdMmYyyy() + '.pdf');
+    };
+    if($('adminSaDl2050Btn')) $('adminSaDl2050Btn').onclick = async function(){
+      if(!sa.singleCanvas) return;
+      var out = await E.compressImageToKb(sa.singleCanvas, { minKb: 20, maxKb: 50, targetW: 350, targetH: 450 });
+      dlBlob(new Blob([out.bytes], { type: 'image/jpeg' }), 'self_attested_20_50kb_' + todayDdMmYyyy() + '.jpg');
+    };
+    if($('adminSaQueuePrintBtn')) $('adminSaQueuePrintBtn').onclick = async function(){
+      if(!sa.resultPdfBlob || !sb) return;
+      var btn = $('adminSaQueuePrintBtn');
+      var orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = 'Queuing...';
+      try {
+        var id = genUUID();
+        var fname = 'self_attested_' + todayDdMmYyyy() + '.pdf';
+        var filePath = '';
+        if(storageMode === 'local'){
+          var fd = new FormData();
+          fd.append('file', sa.resultPdfBlob, fname);
+          var resLocal = await fetch('http://' + lanIp + ':' + lanPort + '/local-print-upload?id=' + id, { method: 'POST', body: fd });
+          if(!resLocal.ok) throw new Error('Local upload failed');
+          filePath = (await resLocal.json()).file_path;
+        } else {
+          filePath = id + '.pdf';
+          var upRes = await sb.storage.from(B).upload(filePath, sa.resultPdfBlob, { contentType: 'application/pdf' });
+          if(upRes.error) throw upRes.error;
+        }
+        var inRes = await sb.from('jobs').insert({
+          id: id,
+          file_path: filePath,
+          file_name: fname,
+          file_size: sa.resultPdfBlob.size,
+          page_count: 1,
+          page_range: '1',
+          copies: 1,
+          color_mode: 'color',
+          paper_size: sa.paperMode || 'A4',
+          orientation: 'portrait',
+          status: 'pending'
+        });
+        if(inRes.error) throw inRes.error;
+        await load();
+      } catch(err){
+        alert('Print queue failed: ' + (err.message || err));
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    };
+  })();
+
   // PWA Service Worker & Install Prompt for Admin Panel
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('sw.js?v=7').catch(function(){});
+      navigator.serviceWorker.register('sw.js?v=9').catch(function(){});
     });
   }
 
