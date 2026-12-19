@@ -2510,10 +2510,12 @@
         var jb = await canvasToJpegBytes(pages[i], qFloat);
         encoded.push({ jpegBytes: jb, imgW: pages[i].width, imgH: pages[i].height, dpi: 150.0 });
       }
-      return buildPdfFromJpegPages(encoded, { pageMode: 'fit', dpi: 150.0 });
+      return buildPdfFromJpegPages(encoded, {
+        pageMode: opts.pageMode || 'fit', dpi: 150.0,
+        marginPt: opts.pageMode === 'a4' ? 18 : 0
+      });
     }
 
-    var lastPdf = null;
     for (var attempt = 0; attempt < 14; attempt++) {
       var maxSide = 0;
       for (var p = 0; p < curPages.length; p++) {
@@ -2526,7 +2528,6 @@
       for (var iter = 0; iter < 7; iter++) {
         var mid = (lo + hi) >> 1;
         var pdfBytes = await renderPdfAtQ(curPages, mid / 100.0);
-        lastPdf = pdfBytes;
         if (pdfBytes.length >= minBytes && pdfBytes.length <= maxBytes) {
           return { bytes: pdfBytes, pageCount: curPages.length, width: curPages[0].width, height: curPages[0].height };
         }
@@ -2554,12 +2555,11 @@
     var safety = [40, 26, 16, 10];
     for (var s = 0; s < safety.length; s++) {
       var fb = await renderPdfAtQ(curPages, safety[s] / 100.0);
-      lastPdf = fb;
       if (fb.length <= maxBytes) {
         return { bytes: fb, pageCount: curPages.length, width: curPages[0].width, height: curPages[0].height };
       }
     }
-    return { bytes: lastPdf, pageCount: curPages.length, width: curPages[0].width, height: curPages[0].height };
+    throw new Error(maxKb + ' KB की सीमा में PDF नहीं बन सकी। पेज कम करें या बड़ी सीमा चुनें।');
   }
 
   // ---------------------------------------------------------------------------
@@ -2655,11 +2655,11 @@
       var baseFontPx = Math.max(18, Math.round(spec.w * 0.056));
       if (nameText && dateText) {
         ctx.font = '700 ' + baseFontPx + 'px "Plus Jakarta Sans", system-ui, sans-serif';
-        ctx.fillText(nameText.toUpperCase().slice(0, 22), spec.w * 0.5, photoH + stripH * 0.34, spec.w - 16);
+        ctx.fillText(nameText.toUpperCase(), spec.w * 0.5, photoH + stripH * 0.34, spec.w - 16);
         ctx.font = '700 ' + Math.round(baseFontPx * 0.92) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
         ctx.fillText('DOP: ' + dateText.slice(0, 18), spec.w * 0.5, photoH + stripH * 0.74, spec.w - 16);
       } else {
-        var singleTxt = nameText ? nameText.toUpperCase().slice(0, 22) : ('DOP: ' + dateText.slice(0, 18));
+        var singleTxt = nameText ? nameText.toUpperCase() : ('DOP: ' + dateText.slice(0, 18));
         ctx.font = '700 ' + baseFontPx + 'px "Plus Jakarta Sans", system-ui, sans-serif';
         ctx.fillText(singleTxt, spec.w * 0.5, photoH + stripH * 0.52, spec.w - 16);
       }
@@ -2910,7 +2910,7 @@
     }
 
     if (targetMaxKb > 0) {
-      return compressToPdfKb(prepared, { maxKb: targetMaxKb, minKb: 1 });
+      return compressToPdfKb(prepared, { maxKb: targetMaxKb, minKb: 1, pageMode: pageMode });
     }
 
     var jpegPages = [];
