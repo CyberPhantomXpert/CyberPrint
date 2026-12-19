@@ -1277,6 +1277,7 @@
         copies: asExtraSlot ? 4 : passportState.totalCount
       };
       if (asExtraSlot && passportState.slots.length) {
+        if (!canFitPhotos(passportState.sizeKey, passportState.paper, passportState.slots.length + 1)) return;
         passportState.slots.push(slot);
         passportState.activeSlotIdx = passportState.slots.length - 1;
       } else {
@@ -1293,13 +1294,24 @@
     }
   }
 
+  function canFitPhotos(size, paper, count) {
+    if (count <= E.getPassportCapacity(size, paper).max) return true;
+    alert('शीट में जगह नहीं है। फ़ोटो कम करें या बड़ा पेपर चुनें।');
+    return false;
+  }
+
+  var passportRevision = 0;
   async function rebuildPassportSheet() {
+    var revision = ++passportRevision;
+    passportState.resultJpgBlob = passportState.resultPdfBlob = null;
+    $('ppResultCard').style.display = 'none';
     if (!passportState.slots.length) return;
     var cap = E.getPassportCapacity(passportState.sizeKey, passportState.paper);
+    passportState.totalCount = Math.max(passportState.slots.length, Math.min(cap.max, passportState.totalCount));
     var range = $('ppCountRange');
+    range.min = String(passportState.slots.length);
     if (range) {
       range.max = String(cap.max);
-      if (passportState.totalCount > cap.max) passportState.totalCount = cap.max;
       range.value = String(passportState.totalCount);
     }
     if ($('ppCountValLabel')) $('ppCountValLabel').textContent = passportState.totalCount + ' फोटो (Max ' + cap.max + ')';
@@ -1345,11 +1357,14 @@
     });
 
     var stamp = dateStamp();
-    passportState.resultStamp = stamp;
-    passportState.resultJpgBlob = await E.canvasToBlob(composed.sheetCanvas, 'image/jpeg', 0.94);
+    var jpgBlob = await E.canvasToBlob(composed.sheetCanvas, 'image/jpeg', 0.94);
 
+    if (revision !== passportRevision) return;
     var pdfSource = passportState.paper === 'a4' ? composed.sheetCanvas : E.rotateCanvasClockwise(composed.sheetCanvas, 90);
     var jpgBytes = await E.canvasToJpegBytes(pdfSource, 0.94);
+    if (revision !== passportRevision) return;
+    passportState.resultStamp = stamp;
+    passportState.resultJpgBlob = jpgBlob;
     var pageWpt = passportState.paper === 'a4' ? 595.28 : 288.0;
     var pageHpt = passportState.paper === 'a4' ? 841.89 : 432.0;
     var pdfBytes = E.buildPdfFromJpegPages([{
@@ -1537,7 +1552,17 @@
     resultMeta: ''
   };
 
+  var pdfRevision = 0;
+  function invalidatePdfResult() {
+    pdfRevision++;
+    pdfToolsState.resultBlob = null;
+    pdfToolsState.resultFilename = '';
+    pdfToolsState.resultMeta = '';
+    $('pdfToolsResultCard').style.display = 'none';
+  }
+
   function renderPdfToolsList() {
+    invalidatePdfResult();
     var listEl = $('pdfToolsList');
     if (!listEl) return;
     if (!pdfToolsState.pages.length) {
@@ -1575,7 +1600,6 @@
       chk.onchange = function () {
         var i = parseInt(chk.dataset.pdfSel, 10);
         if (pdfToolsState.pages[i]) pdfToolsState.pages[i].selected = chk.checked;
-        if ($('pdfToolsResultCard')) $('pdfToolsResultCard').style.display = 'none';
         renderPdfToolsList();
       };
     });
@@ -1618,6 +1642,7 @@
   }
 
   async function addPdfToolsFiles(fileList) {
+    invalidatePdfResult();
     var loader = $('pdfToolsLoadingBanner');
     if (loader) loader.style.display = 'flex';
     try {
@@ -1627,6 +1652,7 @@
         var loaded = await E.loadSourcePages(f);
         loaded.canvases.forEach(function (c, idx) {
           var th = E.stepResizeCanvas(c, 96, Math.max(48, Math.round(96 * (c.height / Math.max(1, c.width)))));
+          invalidatePdfResult();
           pdfToolsState.pages.push({
             sourceName: f.name,
             pageNum: idx + 1,
@@ -1637,16 +1663,17 @@
           });
         });
       }
-      if ($('pdfToolsResultCard')) $('pdfToolsResultCard').style.display = 'none';
-      renderPdfToolsList();
     } catch (err) {
       alert('फ़ाइल लोड नहीं हो सकी: ' + (err.message || err));
     } finally {
+      renderPdfToolsList();
       if (loader) loader.style.display = 'none';
     }
   }
 
   async function buildMergedPdfOutput() {
+    invalidatePdfResult();
+    var revision = pdfRevision;
     var btn = $('pdfToolsBuildBtn');
     if (!btn) return;
     var origHtml = btn.innerHTML;
@@ -1657,12 +1684,14 @@
         targetMaxKb: pdfToolsState.targetMaxKb,
         pageMode: pdfToolsState.pageMode
       });
+      if (revision !== pdfRevision) return;
       pdfToolsState.resultBlob = new Blob([res.bytes], { type: 'application/pdf' });
       pdfToolsState.resultFilename = 'merged_' + dateStamp() + '.pdf';
       pdfToolsState.resultMeta = res.pageCount + ' पेज PDF · ' + formatKb(pdfToolsState.resultBlob.size);
       if ($('pdfToolsResultMeta')) $('pdfToolsResultMeta').textContent = pdfToolsState.resultMeta;
       if ($('pdfToolsResultCard')) $('pdfToolsResultCard').style.display = 'block';
     } catch (err) {
+      if (revision !== pdfRevision) return;
       alert('PDF नहीं बन सकी: ' + (err.message || err));
     } finally {
       btn.disabled = false;
@@ -2579,15 +2608,12 @@
     $('ppExtraFileInput').onchange = function (e) { if (e.target.files.length) addPassportPhotoFile(e.target.files[0], true); e.target.value = ''; };
 
     $('ppPaper4x6Btn').onclick = function () {
+      if (!canFitPhotos(passportState.sizeKey, '4x6', passportState.slots.length)) return;
       passportState.paper = '4x6';
-      var cap = E.getPassportCapacity(passportState.sizeKey, '4x6');
-      if (passportState.totalCount > cap.max) passportState.totalCount = cap.max;
       rebuildPassportSheet();
     };
     $('ppPaperA4Btn').onclick = function () {
       passportState.paper = 'a4';
-      var cap = E.getPassportCapacity(passportState.sizeKey, 'a4');
-      if (passportState.totalCount < 12 && cap.max >= 12) passportState.totalCount = 12;
       rebuildPassportSheet();
     };
     $('ppCountRange').oninput = function () {
@@ -2616,7 +2642,12 @@
     };
 
     $('ppSizeSelect').onchange = function () {
-      passportState.sizeKey = $('ppSizeSelect').value || '35x45';
+      var size = $('ppSizeSelect').value || '35x45';
+      if (!canFitPhotos(size, passportState.paper, passportState.slots.length)) {
+        $('ppSizeSelect').value = passportState.sizeKey;
+        return;
+      }
+      passportState.sizeKey = size;
       rebuildPassportSheet();
     };
     $('ppNameInput').oninput = function () {
@@ -2810,9 +2841,11 @@
       renderPdfToolsList();
     };
     $('pdfToolsTargetKbSelect').onchange = function () {
+      invalidatePdfResult();
       pdfToolsState.targetMaxKb = parseInt($('pdfToolsTargetKbSelect').value || '0', 10) || 0;
     };
     $('pdfToolsPageModeSelect').onchange = function () {
+      invalidatePdfResult();
       pdfToolsState.pageMode = $('pdfToolsPageModeSelect').value || 'fit';
     };
     $('pdfToolsBuildBtn').onclick = buildMergedPdfOutput;
