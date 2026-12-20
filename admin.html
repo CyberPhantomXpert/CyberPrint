@@ -154,6 +154,7 @@ tailwind.config = {
 
     <!-- Operator Dashboard Screen -->
     <section id="dash" class="space-y-5" hidden>
+      <button id="smartPaperBtn" type="button" class="bg-brand-600 hover:bg-brand-500 text-white text-sm font-bold px-4 py-2 rounded-xl">Smart Paper Print</button>
 
       <!-- KPI Metrics Grid -->
       <div id="summary" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -653,6 +654,7 @@ tailwind.config = {
 <script src="config.js?v=4"></script>
 <script src="icons.js?v=8"></script>
 <script src="doc-engine.js?v=8"></script>
+<script src="smart-print.js?v=1"></script>
 <script>
 (function(){
   var C = window.CYBERPRINT_CONFIG || {};
@@ -1795,7 +1797,9 @@ tailwind.config = {
       if(e.key === 'Enter'){ e.preventDefault(); $('signin').click(); }
     });
   });
-  $('logout').onclick = async function(){ if(sb) await sb.auth.signOut(); if(timer) clearInterval(timer); showLogin(); };
+  var smartPaper = installSmartPaper(async function(){ return (await sb.auth.getSession()).data.session; });
+  $('smartPaperBtn').onclick = function(){ smartPaper.open(); };
+  $('logout').onclick = async function(){ smartPaper.close(); if(sb) await sb.auth.signOut(); if(timer) clearInterval(timer); showLogin(); };
   $('refresh').onclick = load;
 
   var loading = false;
