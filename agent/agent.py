@@ -499,8 +499,56 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
 
         self.send_error(404, "Endpoint not found")
 
+    def smart_paper_request(self, path):
+        # Local PC only; verify the operator's Supabase session against the
+        # configured account before accepting any document or print request.
+        try:
+            if self.client_address[0] != "127.0.0.1":
+                self._json({"ok": False, "error": "Local PC only"}, 403)
+                return
+            auth = self.headers.get("Authorization", "")
+            if not auth.startswith("Bearer ") or len(auth) > 8192:
+                self._json({"ok": False, "error": "Operator login required"}, 401)
+                return
+            agent = self.agent_ref
+            origin = self.headers.get("Origin", "")
+            allowed = ("https://cyberphantomxpert.github.io",
+                       f"http://127.0.0.1:{agent.http_port}",
+                       f"http://localhost:{agent.http_port}")
+            if origin and origin not in allowed:
+                self._json({"ok": False, "error": "Origin not allowed"}, 403)
+                return
+            req = urllib.request.Request(agent.sb_url + "/auth/v1/user",
+                                         headers={"apikey": agent.anon_key, "Authorization": auth})
+            try:
+                with urllib.request.urlopen(req, timeout=10) as response:
+                    user = json.load(response)
+                if str(user.get("email", "")).casefold() != agent.email.casefold():
+                    raise ValueError("Wrong operator account")
+            except Exception:
+                self._json({"ok": False, "error": "Operator authentication failed"}, 403)
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 32 * 1024 * 1024:
+                raise ValueError("Invalid request size")
+            self.connection.settimeout(30)
+            data = json.loads(self.rfile.read(length))
+            if path == "/api/smart-paper/capabilities":
+                result = agent.smart_paper(data, False)
+            elif path == "/api/smart-paper/print":
+                result = agent.smart_paper(data, True)
+            else:
+                self._json({"ok": False, "error": "Unknown endpoint"}, 404)
+                return
+            self._json(result)
+        except Exception as exc:
+            self._json({"ok": False, "error": str(exc)}, 400)
+
     def do_POST(self):
         path = self.path.split("?")[0]
+        if path.startswith("/api/smart-paper/"):
+            self.smart_paper_request(path)
+            return
         log(f"do_POST received path: {path}")
         content_type = self.headers.get("Content-Type", "")
         try:
@@ -815,6 +863,7 @@ class PrintAgent:
         self.refresh_token = None
         self.expires_at = datetime.datetime.min
         self.active_prompt = None
+        self.smart_print_lock = threading.Lock()
 
     def start_http_server(self):
         try:
@@ -1357,7 +1406,101 @@ class PrintAgent:
             log(f"Warning: page_range '{range_str}' invalid ({e}), defaulting to all {total_pages} pages")
         return list(range(total_pages))
 
+    def smart_paper(self, data, printing):
+        import math
+        import io
+
+        def number(key, lo, hi):
+            value = float(data[key])
+            if not math.isfinite(value) or not lo <= value <= hi:
+                raise ValueError("Invalid " + key)
+            return value
+
+        w = number("width_mm", 1, 210)
+        h = number("height_mm", 1, 297)
+        with self.smart_print_lock:
+            hp = win32print.OpenPrinter(self.printer_name)
+            dc = None
+            started = False
+            try:
+                dm = win32print.GetPrinter(hp, 2).get("pDevMode")
+                if dm is None:
+                    raise ValueError("Printer driver does not provide custom paper settings")
+                # Feed the requested width across the tray and height along
+                # the feed direction. Do not rotate or fit the page afterward.
+                dm.Orientation = 1
+                dm.PaperSize = 256  # DMPAPER_USER
+                dm.PaperWidth = round(w * 10)
+                dm.PaperLength = round(h * 10)
+                dm.Fields = (dm.Fields | 0x1 | 0x2 | 0x4 | 0x8) & ~0x10000
+                dm.Scale = 100
+                dm.Fields |= 0x10
+                dm.Copies = 1
+                dm.Fields |= 0x100
+                result = win32print.DocumentProperties(0, hp, self.printer_name, dm, dm, 10)
+                if result != 1:
+                    raise ValueError("Driver rejected custom paper settings")
+                if dm.Orientation != 1 or abs(dm.PaperWidth / 10 - w) > .15 or abs(dm.PaperLength / 10 - h) > .15:
+                    raise ValueError("Driver substituted a different paper size or orientation")
+                raw = win32gui.CreateDC("WINSPOOL", self.printer_name, dm)
+                dc = win32ui.CreateDCFromHandle(raw)
+                dx, dy = dc.GetDeviceCaps(88), dc.GetDeviceCaps(90)
+                if min(dx, dy) <= 0:
+                    raise ValueError("Printer resolution unavailable")
+                pw, ph = dc.GetDeviceCaps(110), dc.GetDeviceCaps(111)
+                left, top = dc.GetDeviceCaps(112), dc.GetDeviceCaps(113)
+                aw, ah = dc.GetDeviceCaps(8), dc.GetDeviceCaps(10)
+                if min(pw, ph, aw, ah) <= 0 or min(left, top, pw-left-aw, ph-top-ah) < 0:
+                    raise ValueError("Printer returned invalid printable area")
+                if abs(pw * 25.4 / dx - w) > .8 or abs(ph * 25.4 / dy - h) > .8:
+                    raise ValueError("Driver did not create the requested physical paper size")
+                margins = {"left": left*25.4/dx, "top": top*25.4/dy,
+                           "right": max(0, w-(left+aw)*25.4/dx),
+                           "bottom": max(0, h-(top+ah)*25.4/dy)}
+                if not printing:
+                    return {"ok": True, "margins": margins, "printer": self.printer_name}
+                x = number("x_mm", 0, w)
+                y = number("y_mm", 0, h)
+                dw = number("doc_width_mm", .1, w)
+                dh = number("doc_height_mm", .1, h)
+                # GDI coordinates begin at the printable origin.
+                rect = (round(x*dx/25.4)-left, round(y*dy/25.4)-top,
+                        round((x+dw)*dx/25.4)-left, round((y+dh)*dy/25.4)-top)
+                if rect[0] < 0 or rect[1] < 0 or rect[2] > aw or rect[3] > ah or rect[2] <= rect[0] or rect[3] <= rect[1]:
+                    raise ValueError("Document exceeds printable margins")
+                encoded = data.get("image")
+                if not isinstance(encoded, str) or len(encoded) > 30*1024*1024:
+                    raise ValueError("Invalid image payload")
+                payload = base64.b64decode(encoded, validate=True)
+                with Image.open(io.BytesIO(payload)) as src:
+                    if src.format != "PNG" or max(src.size) > 2400 or min(src.size) < 1:
+                        raise ValueError("Unsupported image dimensions or type")
+                    rgba = src.convert("RGBA")
+                    img = Image.new("RGB", rgba.size, "white")
+                    img.paste(rgba, mask=rgba.getchannel("A"))
+                    dc.StartDoc("CyberPrint - Smart Paper")
+                    started = True
+                    dc.StartPage()
+                    ImageWin.Dib(img).draw(dc.GetHandleOutput(), rect)
+                    dc.EndPage()
+                    dc.EndDoc()
+                    started = False
+                return {"ok": True, "message": "Submitted to Windows spooler. Check the printer."}
+            finally:
+                if dc is not None:
+                    if started:
+                        try:
+                            dc.AbortDoc()
+                        except Exception:
+                            pass
+                    dc.DeleteDC()
+                win32print.ClosePrinter(hp)
+
     def print_file_native(self, file_path, job):
+        with self.smart_print_lock:
+            return self._print_file_native(file_path, job)
+
+    def _print_file_native(self, file_path, job):
         """Prints a PDF or image directly through Windows GDI with hardware DEVMODE optimization."""
         file_path = Path(file_path)
         ext = file_path.suffix.lower()
