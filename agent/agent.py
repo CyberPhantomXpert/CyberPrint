@@ -1439,37 +1439,52 @@ class PrintAgent:
             dc = None
             started = False
             try:
-                dm = win32print.GetPrinter(hp, 2).get("pDevMode")
-                if dm is None:
-                    raise ValueError("Printer driver does not provide custom paper settings")
-                # Feed the requested width across the tray and height along
-                # the feed direction. Do not rotate or fit the page afterward.
-                dm.Orientation = 1
-                dm.PaperSize = 256  # DMPAPER_USER
-                dm.PaperWidth = round(w * 10)
-                dm.PaperLength = round(h * 10)
-                dm.Fields = (dm.Fields | 0x1 | 0x2 | 0x4 | 0x8) & ~0x10000
-                dm.Scale = 100
-                dm.Fields |= 0x10
-                dm.Copies = 1
-                dm.Fields |= 0x100
-                result = win32print.DocumentProperties(0, hp, self.printer_name, dm, dm, 10)
-                if result != 1:
-                    raise ValueError("Driver rejected custom paper settings")
-                if dm.Orientation != 1 or abs(dm.PaperWidth / 10 - w) > .15 or abs(dm.PaperLength / 10 - h) > .15:
-                    raise ValueError("Driver substituted a different paper size or orientation")
-                raw = win32gui.CreateDC("WINSPOOL", self.printer_name, dm)
-                dc = win32ui.CreateDCFromHandle(raw)
-                dx, dy = dc.GetDeviceCaps(88), dc.GetDeviceCaps(90)
-                if min(dx, dy) <= 0:
-                    raise ValueError("Printer resolution unavailable")
-                pw, ph = dc.GetDeviceCaps(110), dc.GetDeviceCaps(111)
+                # Explicit dimensions use size zero. Some drivers require
+                # DMPAPER_USER instead. Neither attempt starts a print job.
+                reason = "driver rejected custom settings"
+                for paper_id in (0, 256):
+                    dm = win32print.GetPrinter(hp, 2).get("pDevMode")
+                    if dm is None:
+                        raise ValueError("Printer driver does not provide custom paper settings")
+                    dm.Orientation = 1
+                    dm.PaperSize = paper_id
+                    dm.PaperWidth = round(w * 10)
+                    dm.PaperLength = round(h * 10)
+                    dm.Scale = 100
+                    dm.Copies = 1
+                    # Clear the default form name and ignore the paper ID for explicit dimensions.
+                    dm.Fields = (dm.Fields & ~(0x10000 | 0x2)) | 0x1 | 0x4 | 0x8 | 0x10 | 0x100
+                    if paper_id:
+                        dm.Fields |= 0x2
+                    if win32print.DocumentProperties(0, hp, self.printer_name, dm, dm, 10) != 1:
+                        continue
+                    if dm.Orientation != 1:
+                        reason = "driver changed the feed orientation"
+                        continue
+                    # Named forms can leave PaperWidth/Length unset. Verify the
+                    # actual GDI sheet in both axes before accepting any form.
+                    raw = win32gui.CreateDC("WINSPOOL", self.printer_name, dm)
+                    dc = win32ui.CreateDCFromHandle(raw)
+                    dx, dy = dc.GetDeviceCaps(88), dc.GetDeviceCaps(90)
+                    if min(dx, dy) <= 0:
+                        raise ValueError("Printer resolution unavailable")
+                    pw, ph = dc.GetDeviceCaps(110), dc.GetDeviceCaps(111)
+                    actual_w, actual_h = pw * 25.4 / dx, ph * 25.4 / dy
+                    if (abs(actual_w - w) <= max(.1, 25.4 / dx)
+                            and abs(actual_h - h) <= max(.1, 25.4 / dy)
+                            and (dm.PaperSize != 9 or (w, h) == (210, 297))):
+                        break
+                    reason = f"driver returned {actual_w:.2f} × {actual_h:.2f} mm"
+                    dc.DeleteDC()
+                    dc = None
+                else:
+                    raise ValueError(f"{self.printer_name}: requested {w:g} × {h:g} mm, {reason}. "
+                                     "Check Custom Size in Windows Printing Preferences. "
+                                     "Use the edge entering the printer first as width.")
                 left, top = dc.GetDeviceCaps(112), dc.GetDeviceCaps(113)
                 aw, ah = dc.GetDeviceCaps(8), dc.GetDeviceCaps(10)
                 if min(pw, ph, aw, ah) <= 0 or min(left, top, pw-left-aw, ph-top-ah) < 0:
                     raise ValueError("Printer returned invalid printable area")
-                if abs(pw * 25.4 / dx - w) > .8 or abs(ph * 25.4 / dy - h) > .8:
-                    raise ValueError("Driver did not create the requested physical paper size")
                 margins = {"left": left*25.4/dx, "top": top*25.4/dy,
                            "right": max(0, w-(left+aw)*25.4/dx),
                            "bottom": max(0, h-(top+ah)*25.4/dy)}
