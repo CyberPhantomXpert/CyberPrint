@@ -10,8 +10,8 @@ function installSmartPaper(getSession){
   modal.className="rounded-2xl bg-slate-900 text-slate-100 border border-slate-700 p-4 w-[min(95vw,850px)] max-h-[90vh] overflow-auto";
   modal.innerHTML=`<div class="flex justify-between items-center mb-3"><h2 class="font-bold text-lg">Smart Paper Print</h2><button id="spp-close" type="button" class="px-3 py-1 bg-slate-700 rounded">Close</button></div>
   <div class="flex flex-wrap gap-3 items-end text-sm">
-  <label>Paper width (mm)<input id="spp-w" type="number" min="1" max="210" step=".1" value="150" class="block w-28 bg-slate-800 rounded p-2"></label>
-  <label>Paper height (mm)<input id="spp-h" type="number" min="1" max="297" step=".1" value="100" class="block w-28 bg-slate-800 rounded p-2"></label>
+  <label>Paper width (mm)<input id="spp-w" type="number" min="1" max="210" step=".1" value="100" class="block w-28 bg-slate-800 rounded p-2"></label>
+  <label>Paper height (mm)<input id="spp-h" type="number" min="1" max="297" step=".1" value="150" class="block w-28 bg-slate-800 rounded p-2"></label>
   <label>Image / PDF<input id="spp-file" type="file" accept="image/png,image/jpeg,image/bmp,application/pdf,.pdf" class="block max-w-full text-xs"></label>
   <label id="spp-page-label" hidden>PDF page<input id="spp-page" type="number" min="1" value="1" class="block w-20 bg-slate-800 rounded p-2"></label>
   </div>
@@ -30,7 +30,7 @@ function installSmartPaper(getSession){
   <p id="spp-status" role="status" class="text-sm mt-3"></p>`;
   document.body.appendChild(modal);
   const a=$("a4"),p=$("preview"),ac=a.getContext("2d"),pc=p.getContext("2d");
-  let w=150,h=100,x=5,y=5,dw=0,dh=0,source=null,asset=null,pdf=null,m=null,capKey="",timer=0,revision=0,busy=false,drag=null,loadId=0;
+  let w=100,h=150,x=5,y=5,dw=0,dh=0,source=null,asset=null,pdf=null,m=null,capKey="",timer=0,revision=0,busy=false,drag=null,loadId=0;
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
   const round=v=>Math.round(v*10)/10;
   const local=()=>location.protocol==="http:"&&["127.0.0.1","localhost"].includes(location.hostname);
@@ -97,7 +97,7 @@ function installSmartPaper(getSession){
       }
       capKey=k;render();
     }
-    catch(e){if(rev===revision){status("Printer not verified: "+e.message+". If blocked, open the local operator dashboard on the printing PC.");render();}}
+    catch(e){if(rev===revision){status("Printer not verified: "+e.message);render();}}
   }
   function changePaper(nw,nh){
     if(!Number.isFinite(nw)||!Number.isFinite(nh))return;
