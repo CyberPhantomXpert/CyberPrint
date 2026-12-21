@@ -23,6 +23,7 @@ import urllib.error
 import urllib.parse
 import random
 import base64
+import hashlib
 import tkinter as tk
 import ctypes
 from pathlib import Path
@@ -352,6 +353,13 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0].rstrip("/")
+        if not path and self.client_address[0] == "127.0.0.1":
+            self.send_response(302)
+            self.send_header("Location", "/admin.html")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+
         if path in ("", "/drop", "/index", "/drop.html", "/index.html"):
             target_file = Path(__file__).parent.parent / "index.html"
             if not target_file.exists():
@@ -518,28 +526,21 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
             if origin and origin not in allowed:
                 self._json({"ok": False, "error": "Origin not allowed"}, 403)
                 return
-            req = urllib.request.Request(agent.sb_url + "/auth/v1/user",
-                                         headers={"apikey": agent.anon_key, "Authorization": auth})
+            preview = path == "/api/smart-paper/capabilities"
+            if not preview and path != "/api/smart-paper/print":
+                self.send_error(404)
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= (4096 if preview else 32 * 1024 * 1024):
+                raise ValueError("Invalid request size")
             try:
-                with urllib.request.urlopen(req, timeout=10) as response:
-                    user = json.load(response)
-                if str(user.get("email", "")).casefold() != agent.email.casefold():
-                    raise ValueError("Wrong operator account")
+                agent.verify_operator(auth, preview)
             except Exception:
                 self._json({"ok": False, "error": "Operator authentication failed"}, 403)
                 return
-            length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 32 * 1024 * 1024:
-                raise ValueError("Invalid request size")
             self.connection.settimeout(30)
             data = json.loads(self.rfile.read(length))
-            if path == "/api/smart-paper/capabilities":
-                result = agent.smart_paper(data, False)
-            elif path == "/api/smart-paper/print":
-                result = agent.smart_paper(data, True)
-            else:
-                self._json({"ok": False, "error": "Unknown endpoint"}, 404)
-                return
+            result = agent.smart_paper(data, not preview)
             self._json(result)
         except Exception as exc:
             self._json({"ok": False, "error": str(exc)}, 400)
@@ -864,6 +865,28 @@ class PrintAgent:
         self.expires_at = datetime.datetime.min
         self.active_prompt = None
         self.smart_print_lock = threading.Lock()
+        self.preview_auth = None
+
+    def verify_operator(self, auth, preview):
+        # Only preview may reuse a successful verification. Always check prints online.
+        key = (self.sb_url, self.email, hashlib.sha256(auth.encode()).digest())
+        cached = self.preview_auth
+        if preview and cached and cached[0] == key and time.monotonic() < cached[1] and time.time() < cached[2]:
+            return
+        self.preview_auth = None
+        req = urllib.request.Request(self.sb_url + "/auth/v1/user",
+                                     headers={"apikey": self.anon_key, "Authorization": auth})
+        with urllib.request.urlopen(req, timeout=10) as response:
+            user = json.load(response)
+        if not self.email or str(user.get("email", "")).casefold() != self.email.casefold():
+            raise ValueError("Wrong operator account")
+        # Expiry only shortens the cache lifetime of an already verified token.
+        try:
+            payload = auth.split(".")[1]
+            expires = int(json.loads(base64.urlsafe_b64decode(payload + "==="))["exp"])
+        except (ValueError, IndexError, KeyError, TypeError, OverflowError):
+            return
+        self.preview_auth = (key, time.monotonic() + 30, expires)
 
     def start_http_server(self):
         try:
@@ -875,6 +898,13 @@ class PrintAgent:
             log(f"Local Drop Server active: http://{self.lan_ip}:{self.http_port}/ (Mobile-to-PC File Drop)")
         except Exception as e:
             log(f"Local Drop Server failed to start on port {self.http_port}: {e}")
+            if getattr(e, "winerror", None) == 10048:
+                message = (f"Port {self.http_port} is already in use. Stop the previous CyberPrint "
+                           "agent using stop-agent.bat in its folder, then restart this agent. "
+                           "If another app owns the port, change http_port in agent/config.json.")
+                threading.Thread(target=ctypes.windll.user32.MessageBoxW,
+                                 args=(0, message, "CyberPrint dashboard unavailable", 48),
+                                 daemon=True).start()
 
     def sign_in(self):
         url = f"{self.sb_url}/auth/v1/token?grant_type=password"
