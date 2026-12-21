@@ -154,6 +154,7 @@ tailwind.config = {
 
     <!-- Operator Dashboard Screen -->
     <section id="dash" class="space-y-5" hidden>
+      <button id="smartPaperBtn" type="button" class="bg-brand-600 hover:bg-brand-500 text-white text-sm font-bold px-4 py-2 rounded-xl">Smart Paper Print</button>
 
       <!-- KPI Metrics Grid -->
       <div id="summary" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1795,7 +1796,31 @@ tailwind.config = {
       if(e.key === 'Enter'){ e.preventDefault(); $('signin').click(); }
     });
   });
-  $('logout').onclick = async function(){ if(sb) await sb.auth.signOut(); if(timer) clearInterval(timer); showLogin(); };
+  var smartPaper;
+  $('smartPaperBtn').onclick = async function(){
+    this.disabled = true;
+    try {
+      if (!smartPaper) {
+        if (!window.installSmartPaper) {
+          await new Promise(function(resolve, reject){
+            var script = document.createElement('script');
+            script.src = 'smart-print.js?v=2';
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+          });
+        }
+        smartPaper = window.installSmartPaper(async function(){ return (await sb.auth.getSession()).data.session; });
+      }
+      smartPaper.open();
+    } catch (err) {
+      console.error(err);
+      alert('Smart Paper Print could not load. Check smart-print.js and reload the page.');
+    } finally {
+      this.disabled = false;
+    }
+  };
+  $('logout').onclick = async function(){ if(smartPaper) smartPaper.close(); if(sb) await sb.auth.signOut(); if(timer) clearInterval(timer); showLogin(); };
   $('refresh').onclick = load;
 
   var loading = false;
