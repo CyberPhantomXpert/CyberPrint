@@ -1432,6 +1432,12 @@ class PrintAgent:
                 raise ValueError("Invalid " + key)
             return value
 
+        copies = data.get("copies", 1)
+        if type(copies) is not int or not 1 <= copies <= 100:
+            raise ValueError("Copies must be a whole number from 1 to 100")
+        color = data.get("color_mode", "default")
+        if color not in ("default", "bw", "color"):
+            raise ValueError("Invalid colour mode")
         w = number("width_mm", 1, 210)
         h = number("height_mm", 1, 297)
         with self.smart_print_lock:
@@ -1451,13 +1457,20 @@ class PrintAgent:
                     dm.PaperWidth = round(w * 10)
                     dm.PaperLength = round(h * 10)
                     dm.Scale = 100
-                    dm.Copies = 1
+                    dm.Copies = 1  # Each copy is one GDI page.
+                    if color != "default":
+                        dm.Color = win32con.DMCOLOR_COLOR if color == "color" else win32con.DMCOLOR_MONOCHROME
+                        dm.Fields |= 0x800  # DM_COLOR
                     # Clear the default form name and ignore the paper ID for explicit dimensions.
                     dm.Fields = (dm.Fields & ~(0x10000 | 0x2)) | 0x1 | 0x4 | 0x8 | 0x10 | 0x100
                     if paper_id:
                         dm.Fields |= 0x2
                     if win32print.DocumentProperties(0, hp, self.printer_name, dm, dm, 10) != 1:
                         continue
+                    if dm.Copies > 1:
+                        raise ValueError("Driver did not accept single-copy mode")
+                    if color == "color" and dm.Color != win32con.DMCOLOR_COLOR:
+                        raise ValueError("Printer rejected colour. Try Black & White.")
                     if dm.Orientation != 1:
                         reason = "driver changed the feed orientation"
                         continue
@@ -1509,11 +1522,15 @@ class PrintAgent:
                     rgba = src.convert("RGBA")
                     img = Image.new("RGB", rgba.size, "white")
                     img.paste(rgba, mask=rgba.getchannel("A"))
+                    if color == "bw":
+                        img = img.convert("L").convert("RGB")
+                    dib = ImageWin.Dib(img)
                     dc.StartDoc("CyberPrint - Smart Paper")
                     started = True
-                    dc.StartPage()
-                    ImageWin.Dib(img).draw(dc.GetHandleOutput(), rect)
-                    dc.EndPage()
+                    for _ in range(copies):
+                        dc.StartPage()
+                        dib.draw(dc.GetHandleOutput(), rect)
+                        dc.EndPage()
                     dc.EndDoc()
                     started = False
                 return {"ok": True, "message": "Submitted to Windows spooler. Check the printer."}
