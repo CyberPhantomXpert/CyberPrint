@@ -25,8 +25,13 @@ function installSmartPaper(getSession){
   <label>X offset (mm)<input id="spp-ox" type="number" step=".1" min="-20" max="20" value="0" class="block w-24 bg-slate-800 rounded p-2"></label>
   <label>Y offset (mm)<input id="spp-oy" type="number" step=".1" min="-20" max="20" value="0" class="block w-24 bg-slate-800 rounded p-2"></label>
   <label>Document width (mm)<input id="spp-dw" type="number" min=".1" step=".1" class="block w-28 bg-slate-800 rounded p-2"></label>
+  </div><div class="flex flex-wrap gap-2 text-sm items-end mt-3">
+  <label>Copies<input id="spp-copies" type="number" min="1" max="100" step="1" required value="1" class="block w-20 bg-slate-800 rounded p-2"></label>
+  <label>Colour<select id="spp-color" class="block bg-slate-800 rounded p-2">
+    <option value="default">Printer default</option><option value="bw">Black &amp; White</option><option value="color">Colour</option>
+  </select></label>
   <button id="spp-check" type="button" class="bg-slate-700 rounded p-2">Check printer</button>
-  <button id="spp-print" type="button" disabled class="bg-blue-600 disabled:opacity-40 rounded p-2 font-bold">Print one copy</button></div>
+  <button id="spp-print" type="button" disabled class="bg-blue-600 disabled:opacity-40 rounded p-2 font-bold">Print</button></div>
   <p id="spp-status" role="status" class="text-sm mt-3"></p>`;
   document.body.appendChild(modal);
   const a=$("a4"),p=$("preview"),ac=a.getContext("2d"),pc=p.getContext("2d");
@@ -37,7 +42,7 @@ function installSmartPaper(getSession){
   const base=()=>local()?location.origin:"http://127.0.0.1:8085";
   const status=t=>{$("status").textContent=t;};
   const offsets=()=>[Number($("ox").value),Number($("oy").value)];
-  const key=()=>`${w}:${h}`;
+  const key=()=>`${w}:${h}:${$("color").value}`;
   function layout(){return smartPaperGeometry(w,h,x,y,dw,dh,...offsets(),capKey===key()?m:null);}
   function paint(ctx,s,ox,oy,showHandle){
     ctx.save();ctx.translate(ox,oy);ctx.scale(s,s);
@@ -50,6 +55,7 @@ function installSmartPaper(getSession){
     }
     if(asset){
       const b=layout().box;ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
+      if($("color").value==="bw")ctx.filter="grayscale(100%)";
       ctx.drawImage(asset,b.x,b.y,dw,dh);ctx.restore();
       if(showHandle){ctx.strokeStyle=layout().inside?"#2563eb":"#dc2626";ctx.lineWidth=1.5/s;ctx.strokeRect(b.x,b.y,dw,dh);ctx.fillStyle="#2563eb";ctx.fillRect(b.x+dw-4/s,b.y+dh-4/s,8/s,8/s);}
     }
@@ -59,6 +65,11 @@ function installSmartPaper(getSession){
   function scheduleRender(){
     if(!frame)frame=requestAnimationFrame(()=>{frame=0;render();});
   }
+  function canPrint(){
+    return !busy && asset && layout().inside && $("copies").validity.valid && offsets().every(v=>Math.abs(v)<=20);
+  }
+  $("copies").oninput=()=>{$("print").disabled=!canPrint();};
+  $("color").onchange=()=>check();
   function render(){
     ac.fillStyle="#64748b";ac.fillRect(0,0,a.width,a.height);paint(ac,2,0,0,false);
     ac.strokeStyle="#2563eb";ac.lineWidth=2;ac.strokeRect(0,0,w*2,h*2);ac.fillStyle="#2563eb";ac.fillRect(w*2-10,h*2-10,10,10);
@@ -66,7 +77,7 @@ function installSmartPaper(getSession){
     const s=Math.min((p.width-20)/w,(p.height-20)/h);paint(pc,s,10,10,true);
     $("size").textContent=`${w} × ${h} mm · ${(w*h/62370*100).toFixed(1)}% of A4`;
     $("dw").value=asset?round(dw):"";
-    $("print").disabled=busy||!asset||!layout().inside||offsets().some(v=>Math.abs(v)>20);
+    $("print").disabled=!canPrint();
     if(m&&capKey===key()&&!busy)status(asset?(layout().inside?"Ready — driver-verified margins.":"Warning: document exceeds printable margins."):"Printer verified. Import a document.");
   }
   function fit(){
@@ -89,7 +100,7 @@ function installSmartPaper(getSession){
       if(!force && cached && performance.now()<cached.until){
         m=cached.margins;
       }else{
-        const out=await api("capabilities",{width_mm:w,height_mm:h});
+        const out=await api("capabilities",{color_mode:$("color").value,width_mm:w,height_mm:h});
         if(rev!==revision||k!==key())return;
         m=out.margins;
         if(marginsCache.size>=32)marginsCache.delete(marginsCache.keys().next().value);
@@ -150,12 +161,15 @@ function installSmartPaper(getSession){
     },"image/png"));
   }
   $("print").onclick=async()=>{
-    if(busy||!asset||!layout().inside)return;if(!confirm(`Load flat ${w} × ${h} mm paper, then print one copy?`))return;
+    if(!canPrint())return;
+    const copies=$("copies").valueAsNumber,color_mode=$("color").value;
+    const mode=$("color").selectedOptions[0].text;
+    if(!confirm(`Print ${copies} ${copies===1?"copy":"copies"} · ${mode} on ${w} × ${h} mm paper?`))return;
     busy=true;render();status("Submitting to Windows spooler…");
-    try{const b=layout().box;const out=await api("print",{width_mm:w,height_mm:h,x_mm:b.x,y_mm:b.y,doc_width_mm:dw,doc_height_mm:dh,image:await encodeImage(asset)});status(out.message||"Submitted to spooler. Check the printer.");}
-    catch(e){status("Print not confirmed: "+e.message+" — check the spooler before retrying.");}finally{busy=false;$("print").disabled=!asset||!layout().inside;}
+    try{const b=layout().box;const out=await api("print",{copies,color_mode,width_mm:w,height_mm:h,x_mm:b.x,y_mm:b.y,doc_width_mm:dw,doc_height_mm:dh,image:await encodeImage(asset)});status(out.message||"Submitted to spooler. Check the printer.");}
+    catch(e){status("Print not confirmed: "+e.message+" — check the spooler before retrying.");}finally{busy=false;$("print").disabled=!canPrint();}
   };
-  $("close").onclick=()=>modal.close();modal.addEventListener("close",()=>{++loadId;++revision;drag=null;marginsCache.clear();clearTimeout(timer);if(pdf)pdf.destroy().catch(()=>{});pdf=null;asset=null;source=null;m=null;capKey="";$("file").value="";$("page-label").hidden=true;render();});
+  $("close").onclick=()=>modal.close();modal.addEventListener("close",()=>{++loadId;++revision;drag=null;$("copies").value="1";marginsCache.clear();clearTimeout(timer);if(pdf)pdf.destroy().catch(()=>{});pdf=null;asset=null;source=null;m=null;capKey="";$("file").value="";$("page-label").hidden=true;render();});
   return {open(){if(!modal.open){modal.showModal();render();check();}},close(){if(modal.open)modal.close();}};
 }
 window.installSmartPaper = installSmartPaper;
