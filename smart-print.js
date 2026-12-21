@@ -55,6 +55,10 @@ function installSmartPaper(getSession){
     }
     ctx.restore();
   }
+  let frame=0;
+  function scheduleRender(){
+    if(!frame)frame=requestAnimationFrame(()=>{frame=0;render();});
+  }
   function render(){
     ac.fillStyle="#64748b";ac.fillRect(0,0,a.width,a.height);paint(ac,2,0,0,false);
     ac.strokeStyle="#2563eb";ac.lineWidth=2;ac.strokeRect(0,0,w*2,h*2);ac.fillStyle="#2563eb";ac.fillRect(w*2-10,h*2-10,10,10);
@@ -77,15 +81,29 @@ function installSmartPaper(getSession){
     const res=await fetch(base()+"/api/smart-paper/"+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify(data),cache:"no-store"});
     const out=await res.json();if(!res.ok||!out.ok)throw Error(out.error||"Printer request failed");return out;
   }
-  async function check(){
+  const marginsCache=new Map();
+  async function check(force=false){
     clearTimeout(timer);const rev=++revision, k=key();m=null;capKey="";render();status("Checking printer dimensions and margins…");
-    try{const out=await api("capabilities",{width_mm:w,height_mm:h});if(rev!==revision||k!==key())return;m=out.margins;capKey=k;render();}
+    try{
+      const cached=marginsCache.get(k);
+      if(!force && cached && performance.now()<cached.until){
+        m=cached.margins;
+      }else{
+        const out=await api("capabilities",{width_mm:w,height_mm:h});
+        if(rev!==revision||k!==key())return;
+        m=out.margins;
+        if(marginsCache.size>=32)marginsCache.delete(marginsCache.keys().next().value);
+        marginsCache.set(k,{margins:m,until:performance.now()+30000});
+      }
+      capKey=k;render();
+    }
     catch(e){if(rev===revision){status("Printer not verified: "+e.message+". If blocked, open the local operator dashboard on the printing PC.");render();}}
   }
   function changePaper(nw,nh){
     if(!Number.isFinite(nw)||!Number.isFinite(nh))return;
     w=round(clamp(nw,1,210));h=round(clamp(nh,1,297));$("w").value=w;$("h").value=h;
-    ++revision;m=null;capKey="";status("Paper changed — checking printer…");render();clearTimeout(timer);timer=setTimeout(check,450);
+    ++revision;m=null;capKey="";status("Paper changed — checking printer…");scheduleRender();clearTimeout(timer);
+    if(drag?.type!=="paper")timer=setTimeout(check,180);
   }
   for(const id of ["w","h"]){$(id).addEventListener("change",()=>changePaper(Number($("w").value),Number($("h").value)));}
   for(const id of ["ox","oy"])$(id).addEventListener("input",render);
@@ -98,8 +116,12 @@ function installSmartPaper(getSession){
     if(Math.abs(px-b.x-dw)<=t&&Math.abs(py-b.y-dh)<=t){drag={type:"resize",id:e.pointerId};}
     else if(px>=b.x&&px<=b.x+dw&&py>=b.y&&py<=b.y+dh){drag={type:"move",id:e.pointerId,dx:px-x,dy:py-y};}else return;p.setPointerCapture(e.pointerId);
   });
-  p.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId||!asset)return;const [px,py]=previewPoint(e);if(drag.type==="move"){x=round(px-drag.dx);y=round(py-drag.dy);}else if(drag.type==="resize"){dw=clamp(px-layout().box.x,.1,420);dh=dw*asset.height/asset.width;}else return;render();});
-  for(const c of [a,p])for(const ev of ["pointerup","pointercancel","lostpointercapture"])c.addEventListener(ev,()=>{drag=null;});
+  p.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId||!asset)return;const [px,py]=previewPoint(e);if(drag.type==="move"){x=round(px-drag.dx);y=round(py-drag.dy);}else if(drag.type==="resize"){dw=clamp(px-layout().box.x,.1,420);dh=dw*asset.height/asset.width;}else return;scheduleRender();});
+  for(const c of [a,p])for(const ev of ["pointerup","pointercancel","lostpointercapture"])c.addEventListener(ev,e=>{
+    if(drag?.id!==e.pointerId)return;
+    const paper=drag.type==="paper";drag=null;
+    if(paper)check();
+  });
   function setAsset(c){source=c;asset=c;fit();render();}
   async function pdfPage(n,expected){
     const page=await pdf.getPage(n),v=page.getViewport({scale:1}),scale=Math.min(3,2400/Math.max(v.width,v.height)),vp=page.getViewport({scale});
@@ -117,13 +139,22 @@ function installSmartPaper(getSession){
   });
   $("page").addEventListener("change",async()=>{if(!pdf)return;const id=++loadId;asset=null;render();try{await pdfPage(clamp(Number($("page").value)||1,1,pdf.numPages),id);}catch(e){status(e.message);}});
   $("rotate").onclick=()=>{if(!asset)return;const c=document.createElement("canvas");c.width=asset.height;c.height=asset.width;const ctx=c.getContext("2d");ctx.translate(c.width,0);ctx.rotate(Math.PI/2);ctx.drawImage(asset,0,0);asset=c;[dw,dh]=[dh,dw];render();};
-  $("fit").onclick=fit;$("check").onclick=check;
+  $("fit").onclick=fit;$("check").onclick=()=>check(true);
+  function encodeImage(canvas){
+    return new Promise((resolve,reject)=>canvas.toBlob(blob=>{
+      if(!blob)return reject(Error("Image encoding failed"));
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result.split(",")[1]);
+      reader.onerror=()=>reject(reader.error);
+      reader.readAsDataURL(blob);
+    },"image/png"));
+  }
   $("print").onclick=async()=>{
     if(busy||!asset||!layout().inside)return;if(!confirm(`Load flat ${w} × ${h} mm paper, then print one copy?`))return;
     busy=true;render();status("Submitting to Windows spooler…");
-    try{const b=layout().box;const out=await api("print",{width_mm:w,height_mm:h,x_mm:b.x,y_mm:b.y,doc_width_mm:dw,doc_height_mm:dh,image:asset.toDataURL("image/png").split(",")[1]});status(out.message||"Submitted to spooler. Check the printer.");}
+    try{const b=layout().box;const out=await api("print",{width_mm:w,height_mm:h,x_mm:b.x,y_mm:b.y,doc_width_mm:dw,doc_height_mm:dh,image:await encodeImage(asset)});status(out.message||"Submitted to spooler. Check the printer.");}
     catch(e){status("Print not confirmed: "+e.message+" — check the spooler before retrying.");}finally{busy=false;$("print").disabled=!asset||!layout().inside;}
   };
-  $("close").onclick=()=>modal.close();modal.addEventListener("close",()=>{++loadId;++revision;clearTimeout(timer);if(pdf)pdf.destroy().catch(()=>{});pdf=null;asset=null;source=null;m=null;capKey="";$("file").value="";$("page-label").hidden=true;render();});
+  $("close").onclick=()=>modal.close();modal.addEventListener("close",()=>{++loadId;++revision;drag=null;marginsCache.clear();clearTimeout(timer);if(pdf)pdf.destroy().catch(()=>{});pdf=null;asset=null;source=null;m=null;capKey="";$("file").value="";$("page-label").hidden=true;render();});
   return {open(){if(!modal.open){modal.showModal();render();check();}},close(){if(modal.open)modal.close();}};
 }
