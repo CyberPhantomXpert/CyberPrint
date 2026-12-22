@@ -1252,8 +1252,8 @@ body dialog::backdrop{background:#0007}
           '<button type="button" class="btn-pc-copy p-1.5 bg-slate-800 hover:bg-slate-750 text-slate-300 text-xs font-bold rounded-lg transition inline-flex items-center justify-center" data-link="' + esc(encodeURIComponent(shareLink)) + '" title="Copy Link" aria-label="Copy Link">' +
             icon('copy', 'w-3.5 h-3.5') +
           '</button>' +
-          '<button type="button" class="btn-pc-show-qr px-2 py-1.5 bg-emerald-900/40 hover:bg-emerald-800/60 border border-emerald-700/60 text-emerald-300 text-xs font-bold rounded-lg transition inline-flex items-center gap-1" data-code="' + esc(item.code) + '" title="View QR">' +
-            icon('qrScan', 'w-3.5 h-3.5') + '<span>View QR</span>' +
+          '<button type="button" class="btn-pc-show-qr px-2 py-1.5 bg-emerald-900/40 hover:bg-emerald-800/60 border border-emerald-700/60 text-emerald-300 text-xs font-bold rounded-lg transition inline-flex items-center gap-1" data-code="' + esc(item.code) + '" title="View share code">' +
+            icon('qrScan', 'w-3.5 h-3.5') + '<span>View Code</span>' +
           '</button>' +
           '<button type="button" class="btn-pc-delete p-1.5 bg-rose-950/50 hover:bg-rose-900/80 border border-rose-800/60 text-rose-300 text-xs font-bold rounded-lg transition inline-flex items-center justify-center" data-code="' + esc(item.code) + '" data-name="' + esc(encodeURIComponent(item.name)) + '" title="Delete File" aria-label="Delete File">' +
             icon('trash', 'w-3.5 h-3.5') +
@@ -1823,7 +1823,29 @@ body dialog::backdrop{background:#0007}
       if(e.key === 'Enter'){ e.preventDefault(); $('signin').click(); }
     });
   });
-  function applyDeskTheme(t){document.documentElement.dataset.deskTheme=t;$('themeSwitch').textContent=t==='dark'?'Light mode':'Dark mode';try{localStorage.setItem('cyberprint_desk_theme',t);}catch(e){}}
+  function syncToolTheme(){
+    try{
+      var frame=$('deskFrame'),doc=frame.contentDocument;
+      if(!doc||!doc.head||!frame.getAttribute('src'))return;
+      var style=doc.getElementById('operatorWorkspaceTheme');
+      if(!style){style=doc.createElement('style');style.id='operatorWorkspaceTheme';doc.head.appendChild(style);}
+      var dark=document.documentElement.dataset.deskTheme==='dark';
+      style.textContent=(dark?
+        ':root{color-scheme:dark;--ws-bg:#181818;--ws-panel:#252525;--ws-text:#eee;--ws-muted:#bbb;--ws-border:#484848;--ws-accent:#ddd;--ws-inverse:#181818}':
+        ':root{color-scheme:light;--ws-bg:#f5f5f5;--ws-panel:#fff;--ws-text:#202020;--ws-muted:#555;--ws-border:#d5d5d5;--ws-accent:#333;--ws-inverse:#fff}')+
+        'body{background:var(--ws-bg)!important;color:var(--ws-text)!important;font-family:system-ui,Segoe UI,sans-serif!important}'+
+        'body [class*="bg-white"],body [class*="bg-slate-"],body .glass-header{background-color:var(--ws-panel)!important}'+
+        'body [class*="text-slate-"],body [class*="text-brand-"],body [class*="text-indigo-"],body [class*="text-purple-"],body [class*="text-blue-"],body [class~="text-white"]{color:var(--ws-text)!important}'+
+        'body [class*="bg-brand-"],body [class*="bg-indigo-"],body [class*="bg-purple-"],body [class*="bg-blue-"]{background-color:var(--ws-panel)!important;color:var(--ws-text)!important}'+
+        'body [class*="border-slate-"],body [class*="border-brand-"],body [class*="border-indigo-"],body [class*="border-blue-"]{border-color:var(--ws-border)!important}'+
+        'body [class*="bg-gradient-"]{background-image:none!important;background-color:var(--ws-panel)!important}'+
+        'body input:not([type=checkbox]):not([type=radio]),body select,body textarea{background:var(--ws-panel)!important;color:var(--ws-text)!important;border-color:var(--ws-border)!important}'+
+        'body button[class*="bg-brand-600"],body button[class*="bg-indigo-600"],body button[class*="bg-purple-600"]{background:var(--ws-accent)!important;color:var(--ws-inverse)!important}'+
+        'body [class*="shadow-"]{box-shadow:none!important}body [class*="rounded-2xl"],body [class*="rounded-3xl"]{border-radius:8px!important}';
+    }catch(e){}
+  }
+  $('deskFrame').addEventListener('load',syncToolTheme);
+  function applyDeskTheme(t){document.documentElement.dataset.deskTheme=t;syncToolTheme();$('themeSwitch').textContent=t==='dark'?'Light mode':'Dark mode';try{localStorage.setItem('cyberprint_desk_theme',t);}catch(e){}}
   var dt='light';try{dt=localStorage.getItem('cyberprint_desk_theme')||'light';}catch(e){}applyDeskTheme(dt==='dark'?'dark':'light');
   $('themeSwitch').onclick=function(){applyDeskTheme(document.documentElement.dataset.deskTheme==='dark'?'light':'dark');};
   $('deskWorkspaceClose').onclick=function(){$('deskWorkspace').hidden=true;$('deskFrame').removeAttribute('src');};
