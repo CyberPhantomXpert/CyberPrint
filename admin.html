@@ -124,39 +124,6 @@ body dialog::backdrop{background:#0007}
 .desk-stat strong{font-size:21px;font-weight:600;line-height:1.25;color:var(--desk-text);overflow-wrap:anywhere}
 .desk-stat small{font-size:11px}
 @media(max-width:850px){.desk-brand{display:none}#agenttxt{max-width:140px}}
-
-.desk-storage,.desk-studio{background:var(--desk-panel);border-radius:7px}
-.desk-storage{padding:12px 14px}
-.desk-switch{padding:2px;background:var(--desk-sub);border-radius:6px}
-.desk-switch button,.desk-mode button{font-weight:500;padding:5px 9px;border-radius:4px}
-.desk-switch button:is(.bg-brand-600,.bg-emerald-600),
-.desk-mode button:is(.bg-emerald-600,.bg-blue-600){
-  background:var(--desk-panel)!important;color:var(--desk-text)!important;
-  outline:1px solid var(--desk-border);font-weight:600
-}
-:root #storageNotice,:root #pcShareModeBadge{
-  background:transparent!important;color:var(--desk-muted)!important;
-  border:none;margin:0;padding:0;font-weight:400
-}
-#storageNotice{margin-top:6px;font-size:11px}
-#storageNotice b{font-weight:500}
-#pcShareModeBadge{font-size:11px}
-.desk-transfers{border-top:1px solid var(--desk-sub);padding-top:12px}
-@media(min-width:900px){
-  .desk-transfers{grid-template-columns:2fr 3fr}
-  .desk-transfers>#deskSharePanel{padding-left:16px;border-left:1px solid var(--desk-sub)}
-}
-#pcShareBox{padding:10px;border-color:var(--desk-border)}
-#pcShareBox:hover,#pcShareBox.border-emerald-500{border-color:var(--desk-muted);background:var(--desk-sub)}
-#adminSaToggleBtn:hover,#openDropFolderBtn:hover,.desk-tab:hover{background:var(--desk-sub)}
-#pcShareOpenListBtn:hover{text-decoration:underline}
-.desk-tab,.desk-empty{
-  display:flex;align-items:center;gap:6px;font-size:12px;
-  font-weight:500;color:var(--desk-muted);padding:6px 9px;border-radius:5px
-}
-.desk-tab.is-current{background:var(--desk-panel);color:var(--desk-text);box-shadow:inset 0 -2px var(--desk-muted)}
-#dash>#list,#deskLocalContent>#list{margin-top:8px}
-.desk-empty{padding:11px 12px;background:var(--desk-panel);font-weight:400}
 </style>
 </head>
 <body class="bg-[#0f172a] text-slate-100 min-h-screen font-sans antialiased selection:bg-brand-500 selection:text-white">
@@ -270,20 +237,20 @@ body dialog::backdrop{background:#0007}
       </div>
 
       <!-- Storage Bucket & Counter Standee QR Control Center -->
-      <div class="desk-storage">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="bg-slate-850 border border-slate-800 rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
           <div>
-            <h2 class="text-sm font-semibold flex items-center gap-2">
-              <span class="inline-flex" data-icon="qrScan" data-icon-cls="w-4 h-4"></span>
+            <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-brand-500/15 text-brand-400 inline-flex items-center justify-center shrink-0" data-icon="qrScan" data-icon-cls="w-4 h-4"></span>
               <span>Storage &amp; File Sharing</span>
             </h2>
-            <p class="sr-only">Manage storage and send files to customers.</p>
+            <p class="text-xs text-slate-400 mt-0.5">Manage storage and send files to customers.</p>
           </div>
           
           <div class="flex flex-wrap items-center gap-3">
             <!-- Storage Bucket Switcher -->
-            <div class="desk-switch flex items-center gap-1 text-xs">
-              <span class="sr-only">Storage:</span>
+            <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-750 p-1 rounded-xl text-xs">
+              <span class="font-bold text-slate-400 pl-2">Storage:</span>
               <button id="storeCloudBtn" class="bg-brand-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition inline-flex items-center gap-1.5">
                 <span data-icon="cloud" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
                 <span>Supabase</span>
@@ -350,7 +317,7 @@ body dialog::backdrop{background:#0007}
         </div>
 
         <!-- Dual & PC Share QR Codes Grid -->
-        <div class="desk-transfers grid gap-3 mt-3">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
           
           <!-- Tool 1: Print & Pay Tool -->
 <div hidden class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
@@ -376,17 +343,17 @@ body dialog::backdrop{background:#0007}
           </div>
 
           <!-- Tool 2: Mobile-to-PC File Drop -->
-          <div class="min-w-0 text-left">
-            <div class="flex items-center gap-2 mb-2">
-              <span class="inline-flex shrink-0" data-icon="download" data-icon-cls="w-4 h-4"></span>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
+            <div class="flex items-center gap-2.5 text-left mb-3">
+              <span class="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center shrink-0" data-icon="download" data-icon-cls="w-4 h-4"></span>
               <div>
-                <div class="text-[13px] font-semibold">Mobile-to-PC File Drop</div>
+                <div class="text-xs font-extrabold text-white">2. Mobile-to-PC File Drop</div>
                 <div class="text-[11px] text-slate-400">Drop files directly into this PC's Downloads folder</div>
               </div>
             </div>
             <div hidden id="dropToolQR" class="qr-canvas-holder my-2"></div>
             <div hidden id="dropToolUrl" class="text-[11px] font-mono text-slate-400 truncate bg-slate-950 px-2 py-1 rounded-md mt-2"></div>
-            <div class="flex flex-wrap gap-2">
+            <div class="grid grid-cols-2 gap-2 mt-3">
               <button hidden id="copyDropUrlBtn" class="py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5">
                 <span data-icon="copy" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
                 <span>Copy Link</span>
@@ -396,43 +363,43 @@ body dialog::backdrop{background:#0007}
                 <span>Open (Test)</span>
               </button>
             </div>
-            <button id="openDropFolderBtn" class="inline-flex items-center gap-2 text-xs font-medium rounded-md px-3 py-2 border border-slate-700">
+            <button id="openDropFolderBtn" class="w-full mt-2 py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold rounded-lg transition flex items-center justify-center gap-1.5">
               <span data-icon="folderOpen" data-icon-cls="w-4 h-4 text-amber-400" class="inline-flex items-center justify-center"></span>
               <span>Open Downloads Folder</span>
             </button>
           </div>
 
           <!-- Tool 3: PC to Mobile File Share -->
-          <div id="deskSharePanel" class="min-w-0 text-left">
+          <div id="deskSharePanel" class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center flex flex-col justify-between">
             <div>
-              <div class="flex items-center gap-2 mb-2">
-                <span class="inline-flex shrink-0" data-icon="sendPc" data-icon-cls="w-4 h-4"></span>
+              <div class="flex items-center gap-2.5 text-left mb-2">
+                <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0" data-icon="sendPc" data-icon-cls="w-4 h-4"></span>
                 <div>
-                  <div class="text-[13px] font-semibold">PC-to-Mobile File Share</div>
+                  <div class="text-xs font-extrabold text-white">3. PC-to-Mobile File Share</div>
                   <div class="text-[11px] text-slate-400">Send files from this PC to a customer's phone</div>
                 </div>
               </div>
 
               <!-- Live Total Sent & Downloads Counters -->
-              <div class="flex flex-wrap gap-x-5 gap-y-1 my-2">
-                <div class="flex items-center gap-1.5">
+              <div class="grid grid-cols-2 gap-2 my-2 text-left">
+                <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 flex items-center gap-2">
                   <span data-icon="sendPc" data-icon-cls="w-4 h-4 text-slate-400" class="inline-flex items-center justify-center shrink-0"></span>
-                  <div class="flex items-baseline gap-1.5">
-                    <div class="text-xs text-slate-400">Total Sent</div>
+                  <div class="min-w-0">
+                    <div class="text-[9px] text-slate-400 uppercase tracking-wider font-bold">Total Sent</div>
                     <div id="pcShareTotalSent" class="text-xs font-extrabold text-white font-mono truncate">0 files</div>
                   </div>
                 </div>
-                <div class="flex items-center gap-1.5">
+                <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2 flex items-center gap-2">
                   <span data-icon="download" data-icon-cls="w-4 h-4 text-emerald-400" class="inline-flex items-center justify-center shrink-0"></span>
-                  <div class="flex items-baseline gap-1.5">
-                    <div class="text-xs text-slate-400">Total Downloads</div>
+                  <div class="min-w-0">
+                    <div class="text-[9px] text-slate-400 uppercase tracking-wider font-bold">Total Downloads</div>
                     <div id="pcShareTotalDownloads" class="text-xs font-extrabold text-emerald-400 font-mono truncate">0 dls</div>
                   </div>
                 </div>
               </div>
 
               <!-- Button to open Uploaded Files Manager -->
-              <button id="pcShareOpenListBtn" type="button" class="inline-flex items-center gap-2 text-xs font-medium mb-2">
+              <button id="pcShareOpenListBtn" type="button" class="w-full mb-3 py-1.5 px-2.5 bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-200 text-xs font-bold rounded-lg transition flex items-center justify-between">
                 <span class="flex items-center gap-1.5">
                   <span data-icon="folderOpen" data-icon-cls="w-4 h-4 text-emerald-400" class="inline-flex items-center justify-center"></span>
                   <span>Shared Files &amp; Manage</span>
@@ -441,15 +408,15 @@ body dialog::backdrop{background:#0007}
               </button>
 
               <!-- Transfer Mode Selector: Local Wi-Fi (No Cloud) vs Cloud + Wi-Fi -->
-              <div class="desk-mode mb-2">
-                <div class="flex items-center gap-2 mb-1">
-                  <span class="text-xs font-medium">Share Mode</span>
+              <div class="mb-3 p-1.5 bg-slate-950/90 rounded-xl border border-slate-800 text-left">
+                <div class="flex items-center justify-between px-1 mb-1.5">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Share Mode</span>
                   <span id="pcShareModeBadge" class="text-[9px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800/80 px-1.5 py-0.5 rounded inline-flex items-center gap-1">
                     <span data-icon="bolt" data-icon-cls="w-3 h-3" class="inline-flex items-center justify-center"></span>
                     <span>Zero Cloud Storage</span>
                   </span>
                 </div>
-                <div class="flex flex-wrap gap-1">
+                <div class="grid grid-cols-2 gap-1.5">
                   <button type="button" id="pcShareLocalModeBtn" class="py-1.5 px-2 rounded-lg bg-emerald-600 text-white font-bold text-[11px] shadow-xs transition flex items-center justify-center gap-1">
                     <span data-icon="bolt" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
                     <span>Local Wi-Fi (No Cloud)</span>
@@ -466,9 +433,9 @@ body dialog::backdrop{background:#0007}
               </div>
 
               <!-- Upload Drag/Drop Box -->
-              <div id="pcShareBox" class="border border-dashed rounded-md cursor-pointer text-center transition">
-                <div class="inline-flex align-middle mr-1" data-icon="fileGeneric" data-icon-cls="w-5 h-5"></div>
-                <div class="inline text-xs font-medium">Select or Drag &amp; Drop a File</div>
+              <div id="pcShareBox" class="border-2 border-dashed border-slate-750 hover:border-emerald-500 bg-slate-950/60 hover:bg-emerald-950/20 rounded-xl p-4 cursor-pointer transition text-center group">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto mb-2" data-icon="fileGeneric" data-icon-cls="w-5 h-5"></div>
+                <div class="text-xs font-bold text-slate-200">Select or Drag &amp; Drop a File</div>
                 <p class="text-[10px] text-slate-500 mt-0.5">Admit card, photo, or document</p>
                 <input id="pcShareInput" type="file" class="hidden" />
               </div>
@@ -597,13 +564,13 @@ body dialog::backdrop{background:#0007}
       </div>
 
       <!-- Counter Desk Utility: Self-Attested Photo Maker -->
-      <section class="desk-studio">
-        <button type="button" id="adminSaToggleBtn" aria-expanded="false" class="w-full px-3 py-2 flex items-center justify-between text-left">
-          <div class="flex items-center gap-2">
-            <span class="inline-flex shrink-0" data-icon="selfAttest" data-icon-cls="w-5 h-5"></span>
+      <section class="bg-slate-850 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <button type="button" id="adminSaToggleBtn" aria-expanded="false" class="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-slate-800/60 transition">
+          <div class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-violet-500/20 text-violet-400 border border-violet-500/30 inline-flex items-center justify-center shrink-0" data-icon="selfAttest" data-icon-cls="w-5 h-5"></span>
             <div>
-              <div class="text-[13px] font-medium">Self-Attested Photo Maker (Counter Studio)</div>
-              <div class="sr-only">Make signed Self-Attested photos for walk-in customers — export 20–50 KB JPG, PDF, or queue to printer</div>
+              <div class="text-sm font-extrabold text-white">Self-Attested Photo Maker (Counter Studio)</div>
+              <div class="text-xs text-slate-400">Make signed Self-Attested photos for walk-in customers — export 20–50 KB JPG, PDF, or queue to printer</div>
             </div>
           </div>
           <span id="adminSaChevron" class="inline-flex items-center text-slate-400 transition-transform duration-200" data-icon="chevronDown" data-icon-cls="w-5 h-5"></span>
@@ -688,7 +655,7 @@ body dialog::backdrop{background:#0007}
       </section>
 
       <!-- Filter Tabs Navigation -->
-      <div id="tabs" class="flex flex-wrap gap-1">
+      <div id="tabs" class="flex flex-wrap gap-2 pt-2">
         <!-- Injected via renderTabs() -->
       </div>
 
@@ -2088,10 +2055,10 @@ body dialog::backdrop{background:#0007}
     $('tabs').innerHTML = TABS.map(function(t){
       var n = jobs.filter(t.test).length;
       var active = (filter === t.k);
-      return '<button data-k="' + esc(t.k) + '" class="' + (active ? 'is-current' : '') + ' desk-tab">' +
+      return '<button data-k="' + esc(t.k) + '" class="' + (active ? 'bg-brand-600 text-white shadow-sm' : 'bg-slate-850 hover:bg-slate-800 text-slate-300 border border-slate-800') + ' text-xs font-bold px-3.5 py-2 rounded-xl transition inline-flex items-center gap-1.5">' +
         '<span class="inline-flex items-center justify-center">' + icon(t.icon, 'w-3.5 h-3.5') + '</span>' +
         '<span>' + esc(t.label) + '</span>' +
-        '<span class="tabular-nums text-[11px]">' + n + '</span>' +
+        '<span class="px-1.5 py-0.5 rounded-full text-[10px] ' + (active ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400') + '">' + n + '</span>' +
       '</button>';
     }).join('');
     $('tabs').querySelectorAll('button').forEach(function(b){ b.onclick = function(){ filter = b.dataset.k; render(); }; });
@@ -2330,8 +2297,8 @@ body dialog::backdrop{background:#0007}
     var tab = TABS.filter(function(t){ return t.k === filter; })[0];
     var list = jobs.filter(tab.test);
     if(!list.length){
-      $('list').innerHTML = '<div class="desk-empty">' +
-        '<div class="inline-flex">' + icon('folderOpen', 'w-5 h-5') + '</div>' +
+      $('list').innerHTML = '<div class="bg-slate-850/60 border border-slate-800/80 rounded-2xl p-8 text-center text-slate-500 text-xs font-medium">' +
+        '<div class="w-10 h-10 rounded-xl bg-slate-800/80 text-slate-500 flex items-center justify-center mx-auto mb-2">' + icon('folderOpen', 'w-5 h-5') + '</div>' +
         '<div>No jobs in this category yet.</div>' +
       '</div>';
       return;
