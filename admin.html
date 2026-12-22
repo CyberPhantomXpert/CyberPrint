@@ -91,6 +91,12 @@ body [class*="rounded-xl"],body [class*="rounded-2xl"]{border-radius:6px!importa
 #themeSwitch,#deskWorkspaceClose{padding:6px 10px}
 body dialog{background:var(--desk-panel)!important;color:var(--desk-text)!important;border-color:var(--desk-border)!important}
 body dialog::backdrop{background:#0007}
+.desk-modal{position:fixed;inset:0;margin:auto;width:min(95vw,960px);max-height:90vh;padding:16px;border:1px solid var(--desk-border);border-radius:8px;overflow:auto}
+.desk-modal-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#deskFrame{width:100%;height:calc(90vh - 90px);min-height:240px;border:0;background:var(--desk-panel);display:block}
+#deskLocalContent #pcShareModal{position:fixed;inset:0;z-index:100}
+#deskLocalContent #deskSharePanel{width:100%}
+
 :root[data-desk-theme="light"] body [class*="text-emerald-"]{color:#166534!important}
 :root[data-desk-theme="light"] body [class*="text-rose-"]{color:#a6192e!important}
 :root[data-desk-theme="light"] body [class*="text-amber-"]{color:#92400e!important}
@@ -181,7 +187,12 @@ body dialog::backdrop{background:#0007}
 
     <!-- Operator Dashboard Screen -->
     <section id="dash" class="space-y-5" hidden>
-      <h2 class="text-xl font-bold">Tools Dashboard</h2><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"><button id="smartPaperBtn" class="desk-tool" type="button"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Smart Paper Print</button><button class="desk-tool" type="button" data-desk-tool="print"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Print & Pay</button><button class="desk-tool" type="button" data-desk-tool="passport"><span data-icon="passport" data-icon-cls="w-5 h-5"></span>Passport Photo</button><button class="desk-tool" type="button" data-desk-tool="self-attested"><span data-icon="selfAttest" data-icon-cls="w-5 h-5"></span>Self-Attested</button><button class="desk-tool" type="button" data-desk-tool="pdf-tools"><span data-icon="mergePdf" data-icon-cls="w-5 h-5"></span>PDF Tools</button><button class="desk-tool" type="button" data-desk-tool="scanner"><span data-icon="docScan" data-icon-cls="w-5 h-5"></span>Document Scanner</button><button class="desk-tool" type="button" data-desk-tool="id-joiner"><span data-icon="idCardPair" data-icon-cls="w-5 h-5"></span>ID Card Joiner</button><button class="desk-tool" type="button" data-desk-tool="resizer"><span data-icon="resizer" data-icon-cls="w-5 h-5"></span>KB Resizer</button><button class="desk-tool" type="button" data-desk-tool="drop"><span data-icon="download" data-icon-cls="w-5 h-5"></span>File Drop</button><button class="desk-tool" type="button" data-desk-tool="receive"><span data-icon="folderOpen" data-icon-cls="w-5 h-5"></span>Receive File</button><button class="desk-tool" type="button" data-desk-tool="share"><span data-icon="sendPc" data-icon-cls="w-5 h-5"></span>File Sharing</button><button class="desk-tool" type="button" data-desk-tool="queue"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Print Jobs</button></div><section id="deskWorkspace" hidden><div class="flex justify-between items-center mb-2"><b id="deskWorkspaceTitle"></b><button id="deskWorkspaceClose" type="button" class="desk-tool">Close tool</button></div><iframe id="deskFrame" title="Tool workspace" style="width:100%;height:80vh;border:1px solid var(--desk-border);background:white"></iframe></section>
+      <h2 class="text-xl font-bold">Tools Dashboard</h2><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"><button id="smartPaperBtn" class="desk-tool" type="button"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Smart Paper Print</button><button class="desk-tool" type="button" data-desk-tool="print"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Print & Pay</button><button class="desk-tool" type="button" data-desk-tool="passport"><span data-icon="passport" data-icon-cls="w-5 h-5"></span>Passport Photo</button><button class="desk-tool" type="button" data-desk-tool="self-attested"><span data-icon="selfAttest" data-icon-cls="w-5 h-5"></span>Self-Attested</button><button class="desk-tool" type="button" data-desk-tool="pdf-tools"><span data-icon="mergePdf" data-icon-cls="w-5 h-5"></span>PDF Tools</button><button class="desk-tool" type="button" data-desk-tool="scanner"><span data-icon="docScan" data-icon-cls="w-5 h-5"></span>Document Scanner</button><button class="desk-tool" type="button" data-desk-tool="id-joiner"><span data-icon="idCardPair" data-icon-cls="w-5 h-5"></span>ID Card Joiner</button><button class="desk-tool" type="button" data-desk-tool="resizer"><span data-icon="resizer" data-icon-cls="w-5 h-5"></span>KB Resizer</button><button class="desk-tool" type="button" data-desk-tool="drop"><span data-icon="download" data-icon-cls="w-5 h-5"></span>File Drop</button><button class="desk-tool" type="button" data-desk-tool="receive"><span data-icon="folderOpen" data-icon-cls="w-5 h-5"></span>Receive File</button><button class="desk-tool" type="button" data-desk-tool="share"><span data-icon="sendPc" data-icon-cls="w-5 h-5"></span>File Sharing</button><button class="desk-tool" type="button" data-desk-tool="queue"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Print Jobs</button></div><dialog id="deskWorkspace" aria-labelledby="deskWorkspaceTitle" class="desk-modal">
+        <div class="desk-modal-heading"><h2 id="deskWorkspaceTitle" class="font-bold text-lg"></h2><button id="deskWorkspaceClose" type="button" class="desk-tool">Close</button></div>
+        <p id="deskLoading" role="status" class="p-3 text-sm" hidden>Loading tool…</p>
+        <div id="deskLocalContent" class="space-y-3" hidden></div>
+        <iframe id="deskFrame" title="Tool workspace" hidden></iframe>
+      </dialog>
 
       <!-- KPI Metrics Grid -->
       <div id="summary" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -322,7 +333,7 @@ body dialog::backdrop{background:#0007}
           </div>
 
           <!-- Tool 3: PC to Mobile File Share -->
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center flex flex-col justify-between">
+          <div id="deskSharePanel" class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center flex flex-col justify-between">
             <div>
               <div class="flex items-center gap-2.5 text-left mb-2">
                 <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0" data-icon="sendPc" data-icon-cls="w-4 h-4"></span>
@@ -1785,7 +1796,7 @@ body dialog::backdrop{background:#0007}
       showLogin();
     }
   }
-  function showLogin(){ $('deskWorkspace').hidden=true; $('deskFrame').removeAttribute('src'); $('login').hidden = false; $('dash').hidden = true; $('logout').hidden = true; $('refresh').hidden = true; }
+  function showLogin(){ closeDeskWorkspace(); $('login').hidden = false; $('dash').hidden = true; $('logout').hidden = true; $('refresh').hidden = true; }
   function showDash(){ $('login').hidden = true; $('dash').hidden = false; $('logout').hidden = false; $('refresh').hidden = false; updateStorageUI(); load(); if(timer) clearInterval(timer); timer = setInterval(load, 5000); }
 
   $('signin').onclick = async function(){
@@ -1844,18 +1855,71 @@ body dialog::backdrop{background:#0007}
         'body [class*="shadow-"]{box-shadow:none!important}body [class*="rounded-2xl"],body [class*="rounded-3xl"]{border-radius:8px!important}';
     }catch(e){}
   }
-  $('deskFrame').addEventListener('load',syncToolTheme);
+  $('deskFrame').addEventListener('load',function(){
+    if(!$('deskWorkspace').open||!$('deskFrame').getAttribute('src'))return;
+    var doc=$('deskFrame').contentDocument;
+    if(!doc||!doc.documentElement.hasAttribute('data-operator-tool')){
+      $('deskLoading').textContent='Tool could not load in dashboard mode. Update index.html and refresh CyberPrint.';
+      $('deskLoading').hidden=false;$('deskFrame').hidden=true;return;
+    }
+    syncToolTheme();$('deskLoading').hidden=true;$('deskFrame').hidden=false;
+  });
   function applyDeskTheme(t){document.documentElement.dataset.deskTheme=t;syncToolTheme();$('themeSwitch').textContent=t==='dark'?'Light mode':'Dark mode';try{localStorage.setItem('cyberprint_desk_theme',t);}catch(e){}}
   var dt='light';try{dt=localStorage.getItem('cyberprint_desk_theme')||'light';}catch(e){}applyDeskTheme(dt==='dark'?'dark':'light');
   $('themeSwitch').onclick=function(){applyDeskTheme(document.documentElement.dataset.deskTheme==='dark'?'light':'dark');};
-  $('deskWorkspaceClose').onclick=function(){$('deskWorkspace').hidden=true;$('deskFrame').removeAttribute('src');};
+  var deskMoved=[];
+  function moveDeskNode(node){
+    if(!node||!node.parentNode)return;
+    var anchor=document.createComment('operator tool original location');
+    node.parentNode.insertBefore(anchor,node);
+    deskMoved.push({node:node,anchor:anchor});
+    $('deskLocalContent').appendChild(node);
+  }
+  function resetDeskWorkspace(){
+    $('deskFrame').hidden=true;$('deskFrame').removeAttribute('src');
+    $('deskLoading').hidden=true;
+    if($('pcShareModal'))$('pcShareModal').style.display='none';
+    deskMoved.reverse().forEach(function(entry){
+      if(entry.anchor.parentNode)entry.anchor.parentNode.replaceChild(entry.node,entry.anchor);
+    });
+    deskMoved=[];$('deskLocalContent').hidden=true;
+  }
+  function closeDeskWorkspace(){
+    var dlg=$('deskWorkspace');
+    if(!dlg)return;
+    if(dlg.open)dlg.close();
+    resetDeskWorkspace();
+  }
+  $('deskWorkspaceClose').onclick=closeDeskWorkspace;
+  $('deskWorkspace').addEventListener('cancel',function(e){
+    e.preventDefault();
+    if($('pcShareModal').style.display!=='none'){closePcShareModal();return;}
+    closeDeskWorkspace();
+  });
+  $('deskWorkspace').addEventListener('close',function(){if(!$('deskWorkspace').open)resetDeskWorkspace();});
   document.querySelectorAll('[data-desk-tool]').forEach(function(btn){btn.onclick=function(){
-    var k=btn.dataset.deskTool;
-    if(k==='share'){ $('pcShareBox').scrollIntoView({block:'center'});return; }
-    if(k==='queue'){ $('tabs').scrollIntoView({block:'start'});return; }
-    if(k==='self-attested'){if($('adminSaPanel').style.display==='none')$('adminSaToggleBtn').click();$('adminSaToggleBtn').scrollIntoView({block:'start'});return;}
-    var url=new URL('index.html',location.href);url.searchParams.set('tool',k);url.searchParams.set('agent',lanIp+':'+lanPort);if(storageMode==='local')url.searchParams.set('storage','local');
-    $('deskWorkspaceTitle').textContent=btn.textContent.trim();$('deskFrame').src=url.href;$('deskWorkspace').hidden=false;$('deskWorkspace').scrollIntoView({block:'start'});
+    if($('dash').hidden)return;
+    var k=btn.dataset.deskTool, dlg=$('deskWorkspace');
+    if(dlg.open)closeDeskWorkspace();
+    $('deskWorkspaceTitle').textContent=btn.textContent.trim();
+    if(k==='share'||k==='queue'||k==='self-attested'){
+      if(k==='share'){moveDeskNode($('deskSharePanel'));moveDeskNode($('pcShareModal'));}
+      if(k==='queue'){moveDeskNode($('tabs'));moveDeskNode($('list'));}
+      if(k==='self-attested'){
+        if($('adminSaPanel').style.display==='none')$('adminSaToggleBtn').click();
+        moveDeskNode($('adminSaPanel'));
+      }
+      $('deskLocalContent').hidden=false;dlg.showModal();return;
+    }
+    // Load only the existing tool, inside the dialog. Never navigate the operator page.
+    var url=new URL('index.html',location.href);
+    url.searchParams.set('operator_tool','1');
+    url.searchParams.set('tool',k);
+    url.searchParams.set('agent',lanIp+':'+lanPort);
+    if(storageMode==='local')url.searchParams.set('storage','local');
+    $('deskLoading').textContent='Loading tool…';$('deskLoading').hidden=false;
+    $('deskFrame').hidden=true;
+    dlg.showModal();$('deskFrame').src=url.href;
   };});
   var smartPaper;
   $('smartPaperBtn').onclick = async function(){
