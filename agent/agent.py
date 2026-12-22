@@ -534,7 +534,7 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
             self.connection.settimeout(30)
             data = json.loads(self.rfile.read(length))
             result = agent.smart_paper(data, not preview)
-            self._json(result)
+            self._json(result, 200 if result.get("ok") else 400)
         except Exception as exc:
             self._json({"ok": False, "error": str(exc)}, 400)
 
@@ -1448,52 +1448,68 @@ class PrintAgent:
                 # Explicit dimensions use size zero. Some drivers require
                 # DMPAPER_USER instead. Neither attempt starts a print job.
                 reason = "driver rejected custom settings"
-                for paper_id in (0, 256):
+                suggestions = []
+                # Try the current Windows form too; accept only exact physical dimensions.
+                paper_ids = (0, 256, 9, None) if (w, h) == (210, 297) else (0, 256, None)
+                for paper_id in paper_ids:
                     dm = win32print.GetPrinter(hp, 2).get("pDevMode")
                     if dm is None:
                         raise ValueError("Printer driver does not provide custom paper settings")
                     dm.Orientation = 1
-                    dm.PaperSize = paper_id
-                    dm.PaperWidth = round(w * 10)
-                    dm.PaperLength = round(h * 10)
+                    if paper_id is not None:
+                        dm.PaperSize = paper_id
+                        dm.PaperWidth = round(w * 10)
+                        dm.PaperLength = round(h * 10)
                     dm.Scale = 100
                     dm.Copies = 1  # Each copy is one GDI page.
                     if color != "default":
                         dm.Color = win32con.DMCOLOR_COLOR if color == "color" else win32con.DMCOLOR_MONOCHROME
                         dm.Fields |= 0x800  # DM_COLOR
                     # Clear the default form name and ignore the paper ID for explicit dimensions.
-                    dm.Fields = (dm.Fields & ~(0x10000 | 0x2)) | 0x1 | 0x4 | 0x8 | 0x10 | 0x100
-                    if paper_id:
-                        dm.Fields |= 0x2
-                    if win32print.DocumentProperties(0, hp, self.printer_name, dm, dm, 10) != 1:
+                    dm.Fields |= 0x1 | 0x10 | 0x100
+                    if paper_id in (0, 256):
+                        dm.Fields = (dm.Fields & ~(0x10000 | 0x2)) | 0x4 | 0x8
+                        if paper_id:
+                            dm.Fields |= 0x2
+                    elif paper_id == 9:
+                        dm.Fields = (dm.Fields & ~(0x10000 | 0x4 | 0x8)) | 0x2
+                    try:
+                        if win32print.DocumentProperties(0, hp, self.printer_name, dm, dm, 10) != 1:
+                            continue
+                    except Exception:
                         continue
                     if dm.Copies > 1:
                         raise ValueError("Driver did not accept single-copy mode")
                     if color == "color" and dm.Color != win32con.DMCOLOR_COLOR:
                         raise ValueError("Printer rejected colour. Try Black & White.")
-                    if dm.Orientation != 1:
-                        reason = "driver changed the feed orientation"
+                    # Read physical GDI sheet even if the requested form was substituted.
+                    try:
+                        raw = win32gui.CreateDC("WINSPOOL", self.printer_name, dm)
+                        dc = win32ui.CreateDCFromHandle(raw)
+                    except Exception:
                         continue
-                    # Named forms can leave PaperWidth/Length unset. Verify the
-                    # actual GDI sheet in both axes before accepting any form.
-                    raw = win32gui.CreateDC("WINSPOOL", self.printer_name, dm)
-                    dc = win32ui.CreateDCFromHandle(raw)
                     dx, dy = dc.GetDeviceCaps(88), dc.GetDeviceCaps(90)
                     if min(dx, dy) <= 0:
                         raise ValueError("Printer resolution unavailable")
                     pw, ph = dc.GetDeviceCaps(110), dc.GetDeviceCaps(111)
                     actual_w, actual_h = pw * 25.4 / dx, ph * 25.4 / dy
-                    if (abs(actual_w - w) <= max(.1, 25.4 / dx)
-                            and abs(actual_h - h) <= max(.1, 25.4 / dy)
-                            and (dm.PaperSize != 9 or (w, h) == (210, 297))):
+                    if (dm.Orientation == 1 and abs(actual_w - w) <= max(.1, 25.4 / dx)
+                            and abs(actual_h - h) <= max(.1, 25.4 / dy)):
                         break
                     reason = f"driver returned {actual_w:.2f} × {actual_h:.2f} mm"
+                    # Suggestions are measured driver outputs, not guaranteed supported forms.
+                    # Never print on them without a new explicit request and verification.
+                    sw, sh = round(actual_w, 1), round(actual_h, 1)
+                    if dm.Orientation == 1 and 1 <= sw <= 210 and 1 <= sh <= 297:
+                        candidate = {"width_mm": sw, "height_mm": sh}
+                        if candidate not in suggestions and (sw, sh) != (w, h):
+                            suggestions.append(candidate)
                     dc.DeleteDC()
                     dc = None
                 else:
-                    raise ValueError(f"{self.printer_name}: requested {w:g} × {h:g} mm, {reason}. "
-                                     "Check Custom Size in Windows Printing Preferences. "
-                                     "Use the edge entering the printer first as width.")
+                    return {"ok": False, "error": f"{self.printer_name}: requested {w:g} × {h:g} mm, {reason}. "
+                            "Use the edge entering the printer first as width.",
+                            "suggestions": suggestions}
                 left, top = dc.GetDeviceCaps(112), dc.GetDeviceCaps(113)
                 aw, ah = dc.GetDeviceCaps(8), dc.GetDeviceCaps(10)
                 if min(pw, ph, aw, ah) <= 0 or min(left, top, pw-left-aw, ph-top-ah) < 0:
