@@ -101,57 +101,79 @@ body dialog::backdrop{background:#0007}
 :root[data-desk-theme="light"] body [class*="text-rose-"]{color:#a6192e!important}
 :root[data-desk-theme="light"] body [class*="text-amber-"]{color:#92400e!important}
 :root[data-desk-theme="light"] body [class*="bg-emerald-9"],:root[data-desk-theme="light"] body [class*="bg-rose-9"],:root[data-desk-theme="light"] body [class*="bg-amber-9"]{background-color:var(--desk-sub)!important}
+
+.desk-bar,.desk-actions{display:flex;align-items:center;white-space:nowrap;gap:2px}
+.desk-bar{padding-block:8px;justify-content:space-between;gap:14px;overflow-x:auto;scrollbar-width:thin}
+.desk-brand,.desk-actions button{flex:none}
+.desk-actions{min-width:0;font-size:12px}
+.desk-status{margin-right:10px;min-width:110px}
+#agenttxt{overflow:hidden;text-overflow:ellipsis;max-width:24vw;min-width:70px}
+.desk-actions button:not([hidden]){display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border:0;border-radius:5px;font-size:12px;font-weight:500;background:transparent!important;color:var(--desk-muted)!important}
+.desk-actions button:hover{background:var(--desk-sub)!important;color:var(--desk-text)!important}
+.desk-actions #installAdminBtn{background:var(--desk-action)!important;color:var(--desk-action-text)!important;margin-left:6px;padding-inline:12px}
+#installAdminBtn:hover{opacity:.88}
+#dash>.desk-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.desk-tools .desk-tool{padding:5px 9px;gap:6px;font-size:12px;font-weight:500;color:var(--desk-muted);border-color:transparent}
+.desk-tools .core{padding:7px 11px;font-size:13px;font-weight:600;color:var(--desk-text);border-color:var(--desk-border)}
+.desk-tools svg{width:15px;height:15px}
+.desk-tools .core svg{width:17px;height:17px}
+.desk-tools .desk-tool:hover{background:var(--desk-sub);color:var(--desk-text)}
+.desk-stats{display:grid;grid-template-columns:repeat(4,minmax(154px,1fr));overflow-x:auto;background:var(--desk-panel);border-radius:7px;box-shadow:0 1px 4px #0001;font-variant-numeric:tabular-nums}
+.desk-stat{padding:9px 13px;font-size:12px;color:var(--desk-muted)}
+.desk-stat+.desk-stat{border-left:1px solid var(--desk-sub)}
+.desk-stat strong{font-size:21px;font-weight:600;line-height:1.25;color:var(--desk-text);overflow-wrap:anywhere}
+.desk-stat small{font-size:11px}
+@media(max-width:850px){.desk-brand{display:none}#agenttxt{max-width:140px}}
 </style>
 </head>
 <body class="bg-[#0f172a] text-slate-100 min-h-screen font-sans antialiased selection:bg-brand-500 selection:text-white">
 
   <!-- Top Operator Bar -->
   <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-30 shadow-md">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-blue-400 flex items-center justify-center shadow-lg shadow-brand-500/20 shrink-0">
+    <div class="desk-bar max-w-7xl mx-auto px-4 sm:px-6">
+      <div class="desk-brand flex items-center gap-2">
+        <div class="flex items-center">
           <span data-icon="brandPrint" data-icon-cls="w-5 h-5 text-white" class="inline-flex items-center justify-center"></span>
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <h1 id="title" class="text-base sm:text-lg font-black tracking-tight text-white">CyberPrint Desk</h1>
-            <span class="bg-brand-500/20 border border-brand-500/30 text-brand-400 text-[10px] font-bold px-2 py-0.5 rounded-full">Operator</span>
+            <h1 id="title" class="text-base font-semibold tracking-tight">CyberPrint Desk</h1>
+
           </div>
-          <p class="text-xs text-slate-400 font-medium">Tools Dashboard</p>
+
         </div>
       </div>
 
       <!-- Telemetry & Action Buttons -->
-      <div class="flex items-center gap-2 flex-wrap">
-        <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl px-3 py-1.5 flex items-center gap-2.5 shadow-inner text-xs">
+      <div class="desk-actions">
+        <div class="desk-status">
           <div class="flex items-center gap-1.5">
             <span id="conn" class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block transition-colors"></span>
-            <span id="agenttxt" class="font-bold text-slate-200">Agent: checking...</span>
+            <span id="agenttxt" class="font-medium text-slate-200">Agent: checking...</span>
           </div>
         </div>
 
-        <button id="themeSwitch" type="button" class="desk-tool">Dark mode</button><button id="soundToggle" class="bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-xl transition active:scale-95 inline-flex items-center gap-1.5">
+        <button id="themeSwitch" type="button" class="desk-tool">Dark mode</button><button id="soundToggle" class="inline-flex">
           <span data-icon="speakerOn" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
           <span>Audio: ON</span>
         </button>
 
-        <button id="testJobBtn" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-extrabold px-3 py-1.5 rounded-xl shadow-md shadow-brand-600/30 transition active:scale-95 inline-flex items-center gap-1.5">
+        <button id="testJobBtn" class="inline-flex">
           <span data-icon="sparkles" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
           <span>Test Print</span>
         </button>
 
-        <button id="installAdminBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl shadow-sm transition active:scale-95 inline-flex items-center gap-1.5">
-          <span data-icon="download" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
-          <span>Install App</span>
-        </button>
-
-        <button id="refresh" title="Refresh Queue" aria-label="Refresh Queue" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold px-2.5 py-1.5 rounded-xl transition inline-flex items-center justify-center" hidden>
+        <button id="refresh" title="Refresh Queue" aria-label="Refresh Queue" class="inline-flex" hidden>
           <span data-icon="refresh" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
         </button>
 
-        <button id="logout" class="bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/60 text-rose-300 text-xs font-bold px-2.5 py-1.5 rounded-xl transition inline-flex items-center gap-1.5" hidden>
+        <button id="logout" class="inline-flex" hidden>
           <span data-icon="logout" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
           <span>Logout</span>
+        </button>
+        <button id="installAdminBtn" class="inline-flex">
+          <span data-icon="download" data-icon-cls="w-4 h-4" class="inline-flex items-center justify-center"></span>
+          <span>Install App</span>
         </button>
       </div>
     </div>
@@ -187,7 +209,22 @@ body dialog::backdrop{background:#0007}
 
     <!-- Operator Dashboard Screen -->
     <section id="dash" class="space-y-5" hidden>
-      <h2 class="text-xl font-bold">Tools Dashboard</h2><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"><button id="smartPaperBtn" class="desk-tool" type="button"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Smart Paper Print</button><button class="desk-tool" type="button" data-desk-tool="print"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Print & Pay</button><button class="desk-tool" type="button" data-desk-tool="passport"><span data-icon="passport" data-icon-cls="w-5 h-5"></span>Passport Photo</button><button class="desk-tool" type="button" data-desk-tool="self-attested"><span data-icon="selfAttest" data-icon-cls="w-5 h-5"></span>Self-Attested</button><button class="desk-tool" type="button" data-desk-tool="pdf-tools"><span data-icon="mergePdf" data-icon-cls="w-5 h-5"></span>PDF Tools</button><button class="desk-tool" type="button" data-desk-tool="scanner"><span data-icon="docScan" data-icon-cls="w-5 h-5"></span>Document Scanner</button><button class="desk-tool" type="button" data-desk-tool="id-joiner"><span data-icon="idCardPair" data-icon-cls="w-5 h-5"></span>ID Card Joiner</button><button class="desk-tool" type="button" data-desk-tool="resizer"><span data-icon="resizer" data-icon-cls="w-5 h-5"></span>KB Resizer</button><button class="desk-tool" type="button" data-desk-tool="drop"><span data-icon="download" data-icon-cls="w-5 h-5"></span>File Drop</button><button class="desk-tool" type="button" data-desk-tool="receive"><span data-icon="folderOpen" data-icon-cls="w-5 h-5"></span>Receive File</button><button class="desk-tool" type="button" data-desk-tool="share"><span data-icon="sendPc" data-icon-cls="w-5 h-5"></span>File Sharing</button><button class="desk-tool" type="button" data-desk-tool="queue"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Print Jobs</button></div><dialog id="deskWorkspace" aria-labelledby="deskWorkspaceTitle" class="desk-modal">
+      <h2 class="text-base font-semibold">Tools Dashboard</h2>
+      <div class="desk-tools">
+        <button id="smartPaperBtn" class="desk-tool core" type="button"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Smart Paper Print</button>
+        <button class="desk-tool core" type="button" data-desk-tool="print"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Print & Pay</button>
+        <button class="desk-tool core" type="button" data-desk-tool="passport"><span data-icon="passport" data-icon-cls="w-5 h-5"></span>Passport Photo</button>
+        <button class="desk-tool core" type="button" data-desk-tool="id-joiner"><span data-icon="idCardPair" data-icon-cls="w-5 h-5"></span>ID Card Joiner</button>
+        <button class="desk-tool" type="button" data-desk-tool="self-attested"><span data-icon="selfAttest" data-icon-cls="w-5 h-5"></span>Self-Attested</button>
+        <button class="desk-tool" type="button" data-desk-tool="pdf-tools"><span data-icon="mergePdf" data-icon-cls="w-5 h-5"></span>PDF Tools</button>
+        <button class="desk-tool" type="button" data-desk-tool="scanner"><span data-icon="docScan" data-icon-cls="w-5 h-5"></span>Document Scanner</button>
+        <button class="desk-tool" type="button" data-desk-tool="resizer"><span data-icon="resizer" data-icon-cls="w-5 h-5"></span>KB Resizer</button>
+        <button class="desk-tool" type="button" data-desk-tool="drop"><span data-icon="download" data-icon-cls="w-5 h-5"></span>File Drop</button>
+        <button class="desk-tool" type="button" data-desk-tool="receive"><span data-icon="folderOpen" data-icon-cls="w-5 h-5"></span>Receive File</button>
+        <button class="desk-tool" type="button" data-desk-tool="share"><span data-icon="sendPc" data-icon-cls="w-5 h-5"></span>File Sharing</button>
+        <button class="desk-tool" type="button" data-desk-tool="queue"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Print Jobs</button>
+      </div>
+      <dialog id="deskWorkspace" aria-labelledby="deskWorkspaceTitle" class="desk-modal">
         <div class="desk-modal-heading"><h2 id="deskWorkspaceTitle" class="font-bold text-lg"></h2><button id="deskWorkspaceClose" type="button" class="desk-tool">Close</button></div>
         <p id="deskLoading" role="status" class="p-3 text-sm" hidden>Loading tool…</p>
         <div id="deskLocalContent" class="space-y-3" hidden></div>
@@ -195,7 +232,7 @@ body dialog::backdrop{background:#0007}
       </dialog>
 
       <!-- KPI Metrics Grid -->
-      <div id="summary" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div id="summary" class="desk-stats">
         <!-- Injected via summary() -->
       </div>
 
@@ -2039,21 +2076,21 @@ body dialog::backdrop{background:#0007}
     var colorPages = printed.filter(function(j){ return j.color_mode === 'color'; }).reduce(function(a, j){ return a + ((j.page_count || 1) * (j.copies || 1)); }, 0);
 
     var tiles = [
-      { label: 'Incoming Queue', pill: 'Needs Action', pillCls: 'bg-amber-500/10 text-amber-400', val: pendingCount, valCls: pendingCount > 0 ? 'text-amber-400 animate-pulse' : 'text-slate-200', note: 'orders pending' },
-      { label: "Today's Revenue", pill: 'Cash', pillCls: 'bg-emerald-500/10 text-emerald-400', val: money(rev), valCls: 'text-emerald-400', note: printed.length + ' printed' },
-      { label: 'Pages Printed', pill: 'Sheets', pillCls: 'bg-brand-500/10 text-brand-400', val: bwPages + colorPages, valCls: 'text-white', note: '(' + bwPages + ' B&W / ' + colorPages + ' Color)' },
-      { label: 'File Drops', pill: 'PC Saved', pillCls: 'bg-purple-500/10 text-purple-400', val: dropJobs.length, valCls: 'text-purple-400', note: 'files received' }
+      { label: 'Incoming Queue', pill: 'Needs Action', val: pendingCount, note: 'orders pending' },
+      { label: "Today's Revenue", pill: 'Cash', val: money(rev), note: printed.length + ' printed' },
+      { label: 'Pages Printed', pill: 'Sheets', val: bwPages + colorPages, note: '(' + bwPages + ' B&W / ' + colorPages + ' Color)' },
+      { label: 'File Drops', pill: 'PC Saved', val: dropJobs.length, note: 'files received' }
     ];
 
     $('summary').innerHTML = tiles.map(function(tile){
-      return '<div class="bg-slate-850 border border-slate-800 rounded-2xl p-4 shadow-sm">' +
-        '<div class="flex items-center justify-between">' +
-          '<span class="text-xs font-bold uppercase tracking-wider text-slate-400">' + esc(tile.label) + '</span>' +
-          '<span class="p-1 rounded-lg text-[10px] font-bold ' + tile.pillCls + '">' + esc(tile.pill) + '</span>' +
+      return '<div class="desk-stat">' +
+        '<div class="flex items-baseline justify-between gap-1">' +
+          '<span class="font-medium">' + esc(tile.label) + '</span>' +
+          '<small class="hidden lg:inline">' + esc(tile.pill) + '</small>' +
         '</div>' +
-        '<div class="mt-2 flex items-baseline gap-2">' +
-          '<span class="font-mono text-3xl font-black ' + tile.valCls + '">' + esc(tile.val) + '</span>' +
-          '<span class="text-xs text-slate-400">' + esc(tile.note) + '</span>' +
+        '<div class="flex flex-wrap items-baseline gap-x-2 mt-1">' +
+          '<strong>' + esc(tile.val) + '</strong>' +
+          '<span>' + esc(tile.note) + '</span>' +
         '</div>' +
       '</div>';
     }).join('');
