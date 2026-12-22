@@ -36,7 +36,24 @@ tailwind.config = {
   }
 }
 </script>
+<script>
+(function(){
+  try{
+    if(window.self!==window.top && new URLSearchParams(location.search).get('operator_tool')==='1'){
+      document.documentElement.setAttribute('data-operator-tool','1');
+    }
+  }catch(e){}
+})();
+</script>
 <style>
+  /* Only the operator's modal uses the tool-only layout; the customer portal is unchanged. */
+  html[data-operator-tool="1"] #homeView,
+  html[data-operator-tool="1"] #appHeader,
+  html[data-operator-tool="1"] #operatorWorkspaceNav,
+  html[data-operator-tool="1"] #toolsSubNavStrip {display:none!important}
+  html[data-operator-tool="1"] #appMain {max-width:960px!important;margin:0 auto;padding:12px!important;width:100%}
+  html[data-operator-tool="1"] body {padding-bottom:12px!important;min-height:0!important}
+
   body {
     -webkit-tap-highlight-color: transparent;
   }
@@ -591,7 +608,7 @@ tailwind.config = {
   <main id="appMain" style="display:none" class="max-w-md mx-auto px-4 pt-3.5">
 
     <!-- Interactive Sliding Mode Selector (Print, Send to PC, Receive from PC, Smart Tools) -->
-    <div class="relative bg-slate-200/90 p-1 rounded-2xl flex mb-4 shadow-inner select-none overflow-hidden">
+    <div id="operatorWorkspaceNav" class="relative bg-slate-200/90 p-1 rounded-2xl flex mb-4 shadow-inner select-none overflow-hidden">
       <!-- Animated Sliding Active Background Indicator Pill -->
       <div id="toolSliderPill" class="absolute top-1 bottom-1 left-1 w-[calc(25%-2px)] bg-white rounded-xl shadow-sm pointer-events-none transition-all duration-300" style="transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1); transform: translateX(0%);"></div>
       
@@ -2241,12 +2258,14 @@ tailwind.config = {
   var localParam = initUrlParams.get('local');
   var sizeParam = parseInt(initUrlParams.get('size') || '0', 10);
 
+  var operatorToolMode = document.documentElement.hasAttribute('data-operator-tool');
   var initToolParam = (initUrlParams.get('tool') || '').toLowerCase();
   var initViewParam = (initUrlParams.get('view') || '').toLowerCase();
   var initDemoParam = initUrlParams.get('demo');
   var defaultPrintPrefs = { mode: 'bw', copies: 1 };
 
   function showHomeStorefront(){
+    if(operatorToolMode){showToolWorkspace();return;}
     if($('homeView')) $('homeView').style.display = 'block';
     if($('appHeader')) $('appHeader').style.display = 'none';
     if($('appMain')) $('appMain').style.display = 'none';
@@ -2445,6 +2464,9 @@ tailwind.config = {
       window.CyberDocToolsUI.openSubTool(subToolAliasMap[initToolParam] || 'hub');
     }
   } else if(initToolParam === 'print' || initDemoParam){
+    showToolWorkspace();
+    switchTool('print', true);
+  } else if(operatorToolMode){
     showToolWorkspace();
     switchTool('print', true);
   } else if(initViewParam === 'home' || !initToolParam){
