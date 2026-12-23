@@ -47,7 +47,6 @@ tailwind.config = {
 </script>
 <style>
   /* Only the operator's modal uses the tool-only layout; the customer portal is unchanged. */
-  html[data-operator-tool="1"] #homeView,
   html[data-operator-tool="1"] #appHeader,
   html[data-operator-tool="1"] #operatorWorkspaceNav,
   html[data-operator-tool="1"] #toolsSubNavStrip {display:none!important}
@@ -226,367 +225,8 @@ tailwind.config = {
 </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen font-sans pb-12 antialiased selection:bg-brand-500 selection:text-white">
-  <!-- ================= STOREFRONT HOMEPAGE VIEW ================= -->
-  <div id="homeView" class="min-h-[100dvh] bg-slate-50 text-slate-900">
-    <!-- Top Storefront Navbar -->
-    <header class="bg-white/95 backdrop-blur-md sticky top-0 z-30">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <a href="#top" class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0" data-cyber-icon="brandPrint" data-icon-cls="w-5 h-5"></div>
-          <span id="homeShopName" class="text-base font-extrabold tracking-tight text-slate-900 truncate">CyberPrint Pay</span>
-        </a>
-        <nav class="hidden lg:flex items-center gap-6 text-[15px] font-semibold text-slate-600">
-          <a href="#toolsShowcase" class="hover:text-slate-900 transition">टूल्स</a>
-          <a href="#howItWorks" class="hover:text-slate-900 transition">प्रक्रिया</a>
-          <a href="#rateAndServices" class="hover:text-slate-900 transition">रेट लिस्ट</a>
-          <a href="#homeServicesSection" class="hover:text-slate-900 transition">दस्तावेज़ गाइड</a>
-          <a href="#homeFaq" class="hover:text-slate-900 transition">सवाल-जवाब</a>
-        </nav>
-        <div class="flex items-center gap-2.5 shrink-0">
-          <button type="button" data-home-open="print" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition tap-tactile inline-flex items-center gap-1.5">
-            <span data-cyber-icon="print" data-icon-cls="w-4 h-4"></span>
-            <span>प्रिंट शुरू करें</span>
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <!-- Hero + Interactive Print Ticket Estimator -->
-    <section id="top" class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-12 sm:pt-14 sm:pb-16">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-        <div class="lg:col-span-7 space-y-5">
-          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.12] max-w-2xl">
-            फ़ोन से प्रिंट, फोटो और फ़ाइल ट्रांसफ़र. बिना इंतज़ार.
-          </h1>
-          <p class="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
-            WhatsApp या USB की ज़रूरत नहीं। PDF प्रिंट करें, 4×6 पासपोर्ट व Self-Attested फोटो बनाएं, PDF जोड़ें या फ़ाइल सीधे दुकान PC पर भेजें।
-          </p>
-          <div class="flex flex-wrap items-center gap-3 pt-1">
-            <button type="button" data-home-open="print" class="px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-[15px] font-bold transition tap-tactile inline-flex items-center gap-2">
-              <span data-cyber-icon="print" data-icon-cls="w-4 h-4"></span>
-              <span>Auto Print खोलें</span>
-              <span data-cyber-icon="arrowRight" data-icon-cls="w-4 h-4"></span>
-            </button>
-            <a href="#toolsShowcase" class="px-4 py-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 text-[15px] font-bold transition inline-flex items-center gap-2">
-              <span>सभी स्मार्ट टूल्स देखें</span>
-            </a>
-          </div>
-          <div class="flex flex-wrap gap-x-5 gap-y-2 pt-2 text-[14px] font-medium text-slate-600">
-            <span class="inline-flex items-center gap-1.5"><span class="text-emerald-600" data-cyber-icon="shieldLock" data-icon-cls="w-4 h-4"></span><span><span class="hc-retain-val">10</span> मिनट में फ़ाइल ऑटो-डिलीट</span></span>
-            <span class="inline-flex items-center gap-1.5"><span class="text-brand-600" data-cyber-icon="bolt" data-icon-cls="w-4 h-4"></span><span>बिना किसी ऐप के सीधे ब्राउज़र से चलता है</span></span>
-          </div>
-        </div>
-
-        <!-- Real UI Artifact: Interactive Counter Print Estimator -->
-        <div class="lg:col-span-5">
-          <div data-ui="print-estimator" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5">
-                <span class="w-9 h-9 rounded-xl bg-blue-50 text-brand-600 inline-flex items-center justify-center" data-cyber-icon="sliders" data-icon-cls="w-5 h-5"></span>
-                <div>
-                  <div class="text-base font-extrabold text-slate-900">प्रिंट खर्च कैलकुलेटर</div>
-                  <div class="text-[13px] text-slate-500">काउंटर रेट के अनुसार तुरंत हिसाब</div>
-                </div>
-              </div>
-              <span class="text-[13px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">A4 साइज</span>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-              <button type="button" id="hcModeBwBtn" class="p-3 rounded-xl border-2 border-brand-600 bg-blue-50/70 text-left transition">
-                <div class="text-sm font-extrabold text-slate-900">ब्लैक &amp; व्हाइट</div>
-                <div class="text-[13px] font-semibold text-slate-600 mt-0.5 tabular-nums"><span id="hcBwRateTxt">₹5</span> / पेज</div>
-              </button>
-              <button type="button" id="hcModeColorBtn" class="p-3 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-white text-left transition">
-                <div class="text-sm font-extrabold text-slate-900">रंगीन (Colour)</div>
-                <div class="text-[13px] font-semibold text-slate-600 mt-0.5 tabular-nums"><span id="hcColorRateTxt">₹10</span> / पेज</div>
-              </button>
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                <div class="text-[13px] font-bold text-slate-600 mb-1.5">पेज (Pages)</div>
-                <div class="flex items-center justify-between">
-                  <button type="button" id="hcPagesMinus" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700 hover:bg-slate-100" aria-label="पेज कम करें">-</button>
-                  <span id="hcPagesVal" class="text-base font-extrabold text-slate-900 tabular-nums">4</span>
-                  <button type="button" id="hcPagesPlus" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700 hover:bg-slate-100" aria-label="पेज बढ़ाएं">+</button>
-                </div>
-              </div>
-              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                <div class="text-[13px] font-bold text-slate-600 mb-1.5">कॉपी (Copies)</div>
-                <div class="flex items-center justify-between">
-                  <button type="button" id="hcCopiesMinus" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700 hover:bg-slate-100" aria-label="कॉपी कम करें">-</button>
-                  <span id="hcCopiesVal" class="text-base font-extrabold text-slate-900 tabular-nums">1</span>
-                  <button type="button" id="hcCopiesPlus" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700 hover:bg-slate-100" aria-label="कॉपी बढ़ाएं">+</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="bg-slate-900 text-white rounded-xl px-4 py-3 flex items-center justify-between gap-3">
-              <div>
-                <div class="text-[13px] text-slate-300 font-medium">अनुमानित काउंटर बिल</div>
-                <div id="hcCalcBreakdown" class="text-[13px] text-slate-300 tabular-nums">4 पेज × ₹5</div>
-              </div>
-              <div id="hcTotalBill" class="text-2xl font-extrabold tabular-nums">₹20</div>
-            </div>
-
-            <button type="button" id="hcLaunchPrintBtn" class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-[15px] font-bold transition tap-tactile flex items-center justify-center gap-2">
-              <span data-cyber-icon="uploadCloud" data-icon-cls="w-4 h-4"></span>
-              <span>इसी सेटिंग के साथ फ़ाइल चुनें</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Dark Counter Showcase: Interactive Tool Panels -->
-    <section id="toolsShowcase" class="bg-slate-900 text-white py-12 sm:py-16">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">दुकान के सभी सेल्फ-सर्विस टूल्स</h2>
-            <p class="text-base text-slate-300 mt-1.5">जिस काम की ज़रूरत हो चुनें, फ़ोन से सीधे तैयार करें या काउंटर पर भेजें</p>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" data-home-open="tools" data-sub="scanner" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-bold text-slate-100 inline-flex items-center gap-1.5 transition">
-              <span data-cyber-icon="docScan" data-icon-cls="w-4 h-4"></span><span>डॉक्यूमेंट स्कैनर</span>
-            </button>
-            <button type="button" data-home-open="tools" data-sub="id-joiner" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-bold text-slate-100 inline-flex items-center gap-1.5 transition">
-              <span data-cyber-icon="idCardPair" data-icon-cls="w-4 h-4"></span><span>आधार / ID जॉइनर</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <!-- Card 1: Auto Print -->
-          <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-5 flex flex-col justify-between gap-4">
-            <div class="space-y-3">
-              <div data-ui="mini-autoprint" class="bg-slate-950 border border-slate-700/80 rounded-xl p-3.5 space-y-2">
-                <div class="flex items-center justify-between text-[13px] text-slate-300">
-                  <span class="font-bold text-white">admit_card.pdf</span>
-                  <span class="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded font-bold">टोकन #A4F2</span>
-                </div>
-                <div class="flex items-center justify-between text-[13px] text-slate-400">
-                  <span>A4 · B&amp;W · 2 पेज</span>
-                  <span class="font-bold text-white tabular-nums">₹10</span>
-                </div>
-              </div>
-              <div>
-                <h3 class="text-lg font-extrabold text-white">ऑटो प्रिंट (Auto Print)</h3>
-                <p class="text-[14px] text-slate-300 mt-1">PDF या फोटो अपलोड करें, लाइव A4 प्रीव्यू देखें और टोकन #CODE पाकर सीधे प्रिंट लें।</p>
-              </div>
-            </div>
-            <button type="button" data-home-open="print" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-sm font-bold transition flex items-center justify-center gap-2">
-              <span>प्रिंट शुरू करें</span><span data-cyber-icon="arrowRight" data-icon-cls="w-4 h-4"></span>
-            </button>
-          </div>
-
-          <!-- Card 2: Passport Photo Studio -->
-          <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-5 flex flex-col justify-between gap-4">
-            <div class="space-y-3">
-              <div data-ui="mini-passport" class="bg-slate-950 border border-slate-700/80 rounded-xl p-3.5">
-                <div class="grid grid-cols-4 gap-1.5">
-                  <div class="h-10 rounded bg-slate-800 border border-slate-700 flex items-end justify-center pb-1 text-[13px] font-bold text-slate-300">4×6</div>
-                  <div class="h-10 rounded bg-slate-800 border border-slate-700 flex items-end justify-center pb-1 text-[13px] font-bold text-slate-300">4×6</div>
-                  <div class="h-10 rounded bg-slate-800 border border-slate-700 flex items-end justify-center pb-1 text-[13px] font-bold text-slate-300">4×6</div>
-                  <div class="h-10 rounded bg-slate-800 border border-slate-700 flex items-end justify-center pb-1 text-[13px] font-bold text-slate-300">4×6</div>
-                </div>
-                <div class="text-[13px] text-sky-300 font-semibold mt-2">4×6 व A4 शीट · नाम व तारीख पट्टी</div>
-              </div>
-              <div>
-                <h3 class="text-lg font-extrabold text-white">पासपोर्ट व स्टैम्प Photo शीट</h3>
-                <p class="text-[14px] text-slate-300 mt-1">1 क्लिक में 4×6 या A4 पासपोर्ट शीट बनाएं, SSC नाम/DOP और बॉर्डर सेटिंग के साथ।</p>
-              </div>
-            </div>
-            <button type="button" data-home-open="tools" data-sub="passport" class="w-full py-2.5 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-sm font-bold transition flex items-center justify-center gap-2">
-              <span>पासपोर्ट शीट बनाएं</span><span data-cyber-icon="arrowRight" data-icon-cls="w-4 h-4"></span>
-            </button>
-          </div>
-
-          <!-- Card 3: Self-Attested Photo Maker -->
-          <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-5 flex flex-col justify-between gap-4">
-            <div class="space-y-3">
-              <div data-ui="mini-self-attest" class="bg-slate-950 border border-slate-700/80 rounded-xl p-3.5 flex items-center justify-between gap-3">
-                <div class="text-[13px]">
-                  <div class="font-bold text-blue-300">Self Attested</div>
-                  <div class="text-slate-400">नीली/काली स्याही + दिनांक</div>
-                </div>
-                <span class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-200 text-[13px] font-bold">20–50 KB</span>
-              </div>
-              <div>
-                <h3 class="text-lg font-extrabold text-white">Self-Attested फोटो मेकर</h3>
-                <p class="text-[14px] text-slate-300 mt-1">फ़ोन की स्क्रीन पर उँगली से साइन करें या साइन फोटो चुनकर तुरंत Self-Attested फोटो पाएं।</p>
-              </div>
-            </div>
-            <button type="button" data-home-open="tools" data-sub="self-attested" class="w-full py-2.5 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-sm font-bold transition flex items-center justify-center gap-2">
-              <span>Self-Attest बनाएं</span><span data-cyber-icon="arrowRight" data-icon-cls="w-4 h-4"></span>
-            </button>
-          </div>
-
-          <!-- Card 4: PDF Merge, Reorder & Split -->
-          <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-5 flex flex-col justify-between gap-4">
-            <div class="space-y-3">
-              <div data-ui="mini-pdf-tools" class="bg-slate-950 border border-slate-700/80 rounded-xl p-3.5 flex items-center justify-between gap-2 text-[13px]">
-                <span class="text-slate-200 font-bold">पेज 1 + पेज 2 + फोटो</span>
-                <span class="bg-rose-500/20 text-rose-200 px-2 py-0.5 rounded font-bold">&lt; 200 KB PDF</span>
-              </div>
-              <div>
-                <h3 class="text-lg font-extrabold text-white">PDF जोड़ें, घुमाएं व अलग करें</h3>
-                <p class="text-[14px] text-slate-300 mt-1">कई PDF या फोटो को जोड़कर 1 PDF बनाएं, क्रम बदलें या बड़ी PDF से ज़रूरी पेज निकालें।</p>
-              </div>
-            </div>
-            <button type="button" data-home-open="tools" data-sub="pdf-tools" class="w-full py-2.5 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-sm font-bold transition flex items-center justify-center gap-2">
-              <span>PDF टूल्स खोलें</span><span data-cyber-icon="arrowRight" data-icon-cls="w-4 h-4"></span>
-            </button>
-          </div>
-
-          <!-- Card 5: Govt Exam KB Resizer -->
-          <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-5 flex flex-col justify-between gap-4">
-            <div class="space-y-3">
-              <div data-ui="mini-resizer" class="bg-slate-950 border border-slate-700/80 rounded-xl p-3.5 flex items-center justify-between text-[13px]">
-                <span class="text-slate-200 font-bold">SSC / UPSC / NTA</span>
-                <span class="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded font-bold">34.8 KB Ready</span>
-              </div>
-              <div>
-                <h3 class="text-lg font-extrabold text-white">KB व एग्जाम फोटो रिसाइज़र</h3>
-                <p class="text-[14px] text-slate-300 mt-1">सरकारी फ़ॉर्म के अनुसार फोटो, साइन व PDF को सटीक KB और पिक्सेल साइज़ में बदलें।</p>
-              </div>
-            </div>
-            <button type="button" data-home-open="tools" data-sub="resizer" class="w-full py-2.5 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-sm font-bold transition flex items-center justify-center gap-2">
-              <span>KB साइज़ बदलें</span><span data-cyber-icon="arrowRight" data-icon-cls="w-4 h-4"></span>
-            </button>
-          </div>
-
-          <!-- Card 6: Phone <-> PC Transfer -->
-          <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-5 flex flex-col justify-between gap-4">
-            <div class="space-y-3">
-              <div data-ui="mini-transfer" class="bg-slate-950 border border-slate-700/80 rounded-xl p-3.5 flex items-center justify-between text-[13px]">
-                <span class="text-slate-200 font-bold">Mobile ↔ Counter PC</span>
-                <span class="bg-blue-500/20 text-blue-200 px-2 py-0.5 rounded font-bold">Original HD</span>
-              </div>
-              <div>
-                <h3 class="text-lg font-extrabold text-white">फ़ोन से PC व PC से फ़ोन ट्रांसफ़र</h3>
-                <p class="text-[14px] text-slate-300 mt-1">काउंटर PC पर फ़ाइल भेजें या #CODE / QR से अपना एडमिट कार्ड व सर्टिफ़िकेट सीधे डाउनलोड करें।</p>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" data-home-open="drop" class="py-2.5 px-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-sm font-bold transition">फ़ोन से PC</button>
-              <button type="button" data-home-open="receive" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition">PC से फ़ोन</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- How It Works: Call & Response Pairs -->
-    <section id="howItWorks" class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-6">
-      <div>
-        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">इनपुट दें, सेकंडों में प्रिंट-रेडी आउटपुट पाएं</h2>
-        <p class="text-base text-slate-600 mt-1.5">हर फ़ाइल सीधे आपके डिवाइस पर तैयार होती है, बिना किसी अतिरिक्त ऐप के</p>
-      </div>
-      <div class="space-y-3">
-        <div class="bg-white rounded-2xl p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-          <div class="md:col-span-5 text-base font-bold text-slate-800">फ़ोन से PDF, फोटो या डॉक्यूमेंट चुनें</div>
-          <div class="md:col-span-2 text-center text-brand-600 font-extrabold hidden md:block">→</div>
-          <div class="md:col-span-5 text-[15px] text-slate-600">लाइव A4 प्रीव्यू और टोकन <span class="font-bold text-slate-900">#CODE</span> के साथ काउंटर पर तुरंत प्रिंट</div>
-        </div>
-        <div class="bg-white rounded-2xl p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-          <div class="md:col-span-5 text-base font-bold text-slate-800">पासपोर्ट फोटो, साइन या कई पेज अपलोड करें</div>
-          <div class="md:col-span-2 text-center text-brand-600 font-extrabold hidden md:block">→</div>
-          <div class="md:col-span-5 text-[15px] text-slate-600">कट-रेडी 4×6 शीट, Self-Attested फोटो या <span class="font-bold text-slate-900">20–50 KB</span> फ़ॉर्म फ़ाइल</div>
-        </div>
-        <div class="bg-white rounded-2xl p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-          <div class="md:col-span-5 text-base font-bold text-slate-800">काउंटर स्क्रीन का QR स्कैन करें या कोड डालें</div>
-          <div class="md:col-span-2 text-center text-brand-600 font-extrabold hidden md:block">→</div>
-          <div class="md:col-span-5 text-[15px] text-slate-600">असली HD क्वालिटी में सीधे अपने फ़ोन में सुरक्षित सेव करें</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Menu-Style Rate List + CSC / Cyber Cafe Required Documents Guide -->
-    <section id="rateAndServices" class="bg-white py-12 sm:py-16">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
-        <!-- Menu-Style Rate Card -->
-        <div class="lg:col-span-5 space-y-5">
-          <div>
-            <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">काउंटर रेट लिस्ट</h2>
-            <p class="text-[15px] text-slate-600 mt-1">प्रिंट लेने के बाद काउंटर पर नकद या UPI से भुगतान करें</p>
-          </div>
-          <div class="space-y-3">
-            <div class="bg-slate-100/80 rounded-2xl p-4 flex items-center justify-between gap-4">
-              <div>
-                <div class="text-base font-bold text-slate-900">ब्लैक &amp; व्हाइट प्रिंट (A4)</div>
-                <div class="text-[14px] text-slate-600">सामान्य डॉक्यूमेंट, नोट्स, फ़ॉर्म</div>
-              </div>
-              <div class="text-lg font-extrabold text-slate-900 tabular-nums"><span id="rateBwVal">₹5</span> / पेज</div>
-            </div>
-            <div class="bg-slate-100/80 rounded-2xl p-4 flex items-center justify-between gap-4">
-              <div>
-                <div class="text-base font-bold text-slate-900">रंगीन प्रिंट (Colour A4)</div>
-                <div class="text-[14px] text-slate-600">सर्टिफ़िकेट, आधार, चार्ट व फ़ोटो</div>
-              </div>
-              <div class="text-lg font-extrabold text-slate-900 tabular-nums"><span id="rateColorVal">₹10</span> / पेज</div>
-            </div>
-            <div class="bg-slate-100/80 rounded-2xl p-4 flex items-center justify-between gap-4">
-              <div>
-                <div class="text-base font-bold text-slate-900">ऑनलाइन सेल्फ-सर्विस टूल्स</div>
-                <div class="text-[14px] text-slate-600">पासपोर्ट शीट, Self-Attest, PDF जोड़ना, KB साइज़, स्कैनर, ट्रांसफ़र</div>
-              </div>
-              <div class="text-lg font-extrabold text-emerald-700 tabular-nums shrink-0">₹0 मुफ़्त</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- CSC / Cyber Cafe Services & Checklist -->
-        <div id="homeServicesSection" class="lg:col-span-7 space-y-5">
-          <div>
-            <h2 class="text-2xl font-extrabold tracking-tight text-slate-900">ऑनलाइन सेवाएं व ज़रूरी दस्तावेज़</h2>
-            <p class="text-[15px] text-slate-600 mt-1">काउंटर पर आने से पहले जांच लें और फ़ोन से सीधे डॉक्यूमेंट्स PC पर भेजें</p>
-          </div>
-          <div id="homeServiceTabs" class="flex flex-wrap gap-2"></div>
-          <div id="homeServiceCard" class="bg-slate-50 rounded-2xl p-5 sm:p-6 space-y-4"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Reading-Text FAQ -->
-    <section id="homeFaq" class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-6">
-      <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">अक्सर पूछे जाने वाले सवाल</h2>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
-        <div>
-          <h3 class="text-base font-extrabold text-slate-900">क्या इसके लिए कोई अलग ऐप डाउनलोड करना होगा?</h3>
-          <p class="text-[15px] text-slate-600 mt-1.5 leading-relaxed">नहीं। बस QR स्कैन करें या वेबसाइट खोलें — आप अपने मोबाइल से तुरंत प्रिंट भेज सकते हैं और फ़ाइल ट्रांसफ़र कर सकते हैं।</p>
-        </div>
-        <div>
-          <h3 class="text-base font-extrabold text-slate-900">मेरी अपलोड की हुई निजी फ़ाइलें कब हटती हैं?</h3>
-          <p class="text-[15px] text-slate-600 mt-1.5 leading-relaxed">प्रिंट या ट्रांसफ़र के लिए भेजी गई फ़ाइलें <span class="hc-retain-val font-bold text-slate-900">10</span> मिनट बाद अपने आप डिलीट हो जाती हैं। स्कैनर, पासपोर्ट और KB टूल्स सीधे आपके फ़ोन पर ही चलते हैं।</p>
-        </div>
-        <div>
-          <h3 class="text-base font-extrabold text-slate-900">WhatsApp से भेजने के मुकाबले क्या फ़ायदा है?</h3>
-          <p class="text-[15px] text-slate-600 mt-1.5 leading-relaxed">WhatsApp फ़ोटो की क्वालिटी घटा देता है और नंबर सेव करना पड़ता है। यहाँ <span class="hc-maxmb-val font-bold text-slate-900">50</span> MB तक की मूल HD फ़ाइल बिना नंबर दिए जाती है।</p>
-        </div>
-        <div>
-          <h3 class="text-base font-extrabold text-slate-900">क्या मैं घर से फ़ोटो/PDF तैयार कर के ला सकता हूँ?</h3>
-          <p class="text-[15px] text-slate-600 mt-1.5 leading-relaxed">हाँ। पासपोर्ट फोटो शीट, Self-Attested फोटो, आधार ID जॉइनर और PDF जोड़ने के सभी टूल्स मुफ़्त हैं। आप इन्हें फ़ोन में सेव करें या काउंटर पर प्रिंट भेजें।</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Single Quiet Footer Line -->
-    <footer class="bg-white">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[14px] text-slate-600">
-        <div><span id="homeFooterShop" class="font-bold text-slate-900">CyberPrint Pay</span> · सेल्फ़-सर्विस प्रिंट और दस्तावेज़ पोर्टल</div>
-        <div class="flex flex-wrap items-center gap-4">
-          <button type="button" data-home-open="print" class="hover:text-slate-900 font-semibold">Auto Print</button>
-          <button type="button" data-home-open="tools" data-sub="passport" class="hover:text-slate-900 font-semibold">पासपोर्ट फोटो</button>
-          <button type="button" data-home-open="drop" class="hover:text-slate-900 font-semibold">फ़ोन से PC</button>
-          <button type="button" data-home-open="receive" class="hover:text-slate-900 font-semibold">PC से फ़ोन</button>
-        </div>
-      </div>
-    </footer>
-  </div>
-
   <!-- Top Clean Header -->
-  <header id="appHeader" style="display:none" class="glass-header sticky top-0 z-30 border-b border-slate-800 text-white shadow-md">
+  <header id="appHeader" class="glass-header sticky top-0 z-30 border-b border-slate-800 text-white shadow-md">
     <div class="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-blue-400 flex items-center justify-center shadow-md shadow-brand-600/30 text-white" data-cyber-icon="brandPrint" data-icon-cls="w-5 h-5 text-white"></div>
@@ -595,17 +235,11 @@ tailwind.config = {
           <p class="text-[11px] text-slate-400 font-medium">ऑनलाइन प्रिंट व डॉक्यूमेंट सेवा</p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <button type="button" id="headerHomeBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition active:scale-95">
-          <span data-cyber-icon="home" data-icon-cls="w-3.5 h-3.5 text-brand-400 shrink-0"></span>
-          <span>होम</span>
-        </button>
-      </div>
     </div>
   </header>
 
   <!-- App Body Container -->
-  <main id="appMain" style="display:none" class="max-w-md mx-auto px-4 pt-3.5">
+  <main id="appMain" class="max-w-md mx-auto px-4 pt-3.5">
 
     <!-- Interactive Sliding Mode Selector (Print, Send to PC, Receive from PC, Smart Tools) -->
     <div id="operatorWorkspaceNav" class="relative bg-slate-200/90 p-1 rounded-2xl flex mb-4 shadow-inner select-none overflow-hidden">
@@ -1287,20 +921,8 @@ tailwind.config = {
 <script>
 (function(){
   var C = window.CYBERPRINT_CONFIG || {};
-  var shopNameText = C.SHOP_NAME || 'CyberPrint Pay';
   var shopEl = document.getElementById('shop');
-  if(shopEl) shopEl.textContent = shopNameText;
-  if(document.getElementById('homeShopName')) document.getElementById('homeShopName').textContent = shopNameText;
-  if(document.getElementById('homeFooterShop')) document.getElementById('homeFooterShop').textContent = shopNameText;
-
-  var rateBw = Number(C.PRICE_BW || 5);
-  var rateColor = Number(C.PRICE_COLOR || 10);
-  if(document.getElementById('hcBwRateTxt')) document.getElementById('hcBwRateTxt').textContent = '\u20b9' + rateBw;
-  if(document.getElementById('hcColorRateTxt')) document.getElementById('hcColorRateTxt').textContent = '\u20b9' + rateColor;
-  if(document.getElementById('rateBwVal')) document.getElementById('rateBwVal').textContent = '\u20b9' + rateBw;
-  if(document.getElementById('rateColorVal')) document.getElementById('rateColorVal').textContent = '\u20b9' + rateColor;
-  document.querySelectorAll('.hc-retain-val').forEach(function(el){ el.textContent = String(C.RETENTION_MINUTES || 10); });
-  document.querySelectorAll('.hc-maxmb-val').forEach(function(el){ el.textContent = String(C.MAX_FILE_MB || 50); });
+  if(shopEl) shopEl.textContent = C.SHOP_NAME || 'CyberPrint Pay';
 
   var sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
@@ -2250,7 +1872,7 @@ tailwind.config = {
     };
   }
 
-  // Check URL param ?tool=drop or ?receive=CODE on initial load vs Homepage
+  // Check URL param ?tool=drop or ?receive=CODE on initial load
   var initUrlParams = new URLSearchParams(window.location.search);
   var receiveParam = initUrlParams.get('receive') || initUrlParams.get('code');
   var fileParam = initUrlParams.get('name') || initUrlParams.get('file');
@@ -2260,29 +1882,6 @@ tailwind.config = {
 
   var operatorToolMode = document.documentElement.hasAttribute('data-operator-tool');
   var initToolParam = (initUrlParams.get('tool') || '').toLowerCase();
-  var initViewParam = (initUrlParams.get('view') || '').toLowerCase();
-  var initDemoParam = initUrlParams.get('demo');
-  var defaultPrintPrefs = { mode: 'bw', copies: 1 };
-
-  function showHomeStorefront(){
-    if(operatorToolMode){showToolWorkspace();return;}
-    if($('homeView')) $('homeView').style.display = 'block';
-    if($('appHeader')) $('appHeader').style.display = 'none';
-    if($('appMain')) $('appMain').style.display = 'none';
-    try {
-      var u = new URL(window.location);
-      u.searchParams.delete('tool');
-      u.searchParams.delete('view');
-      window.history.replaceState({}, '', u);
-    } catch(e){}
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  function showToolWorkspace(){
-    if($('homeView')) $('homeView').style.display = 'none';
-    if($('appHeader')) $('appHeader').style.display = 'block';
-    if($('appMain')) $('appMain').style.display = 'block';
-  }
 
   var subToolAliasMap = {
     'tools': 'hub',
@@ -2294,183 +1893,21 @@ tailwind.config = {
     'pdf-tools': 'pdf-tools', 'merge': 'pdf-tools', 'pdf': 'pdf-tools'
   };
 
-  function openWorkspaceTarget(toolKey, subKey){
-    showToolWorkspace();
-    if(toolKey === 'tools'){
-      switchTool('tools', true);
-      if(window.CyberDocToolsUI){
-        window.CyberDocToolsUI.openSubTool(subKey || 'hub');
-      }
-    } else {
-      switchTool(toolKey || 'print', true);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  // Homepage Interactive Print Cost Calculator
-  var hcState = { mode: 'bw', pages: 4, copies: 1 };
-  function updateHomeCalculator(){
-    var unitRate = hcState.mode === 'color' ? rateColor : rateBw;
-    var totalSheets = hcState.pages * hcState.copies;
-    var totalAmt = totalSheets * unitRate;
-    if($('hcPagesVal')) $('hcPagesVal').textContent = String(hcState.pages);
-    if($('hcCopiesVal')) $('hcCopiesVal').textContent = String(hcState.copies);
-    if($('hcCalcBreakdown')) $('hcCalcBreakdown').textContent = totalSheets + ' पेज × \u20b9' + unitRate + (hcState.mode === 'color' ? ' (Colour)' : ' (B&W)');
-    if($('hcTotalBill')) $('hcTotalBill').textContent = '\u20b9' + totalAmt;
-    if($('hcModeBwBtn') && $('hcModeColorBtn')){
-      $('hcModeBwBtn').className = hcState.mode === 'bw'
-        ? 'p-3 rounded-xl border-2 border-brand-600 bg-blue-50/70 text-left transition'
-        : 'p-3 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-white text-left transition';
-      $('hcModeColorBtn').className = hcState.mode === 'color'
-        ? 'p-3 rounded-xl border-2 border-brand-600 bg-blue-50/70 text-left transition'
-        : 'p-3 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-white text-left transition';
-    }
-  }
-  if($('hcModeBwBtn')) $('hcModeBwBtn').onclick = function(){ hcState.mode = 'bw'; updateHomeCalculator(); };
-  if($('hcModeColorBtn')) $('hcModeColorBtn').onclick = function(){ hcState.mode = 'color'; updateHomeCalculator(); };
-  if($('hcPagesMinus')) $('hcPagesMinus').onclick = function(){ hcState.pages = Math.max(1, hcState.pages - 1); updateHomeCalculator(); };
-  if($('hcPagesPlus')) $('hcPagesPlus').onclick = function(){ hcState.pages = Math.min(200, hcState.pages + 1); updateHomeCalculator(); };
-  if($('hcCopiesMinus')) $('hcCopiesMinus').onclick = function(){ hcState.copies = Math.max(1, hcState.copies - 1); updateHomeCalculator(); };
-  if($('hcCopiesPlus')) $('hcCopiesPlus').onclick = function(){ hcState.copies = Math.min(50, hcState.copies + 1); updateHomeCalculator(); };
-  if($('hcLaunchPrintBtn')){
-    $('hcLaunchPrintBtn').onclick = function(){
-      defaultPrintPrefs.mode = hcState.mode;
-      defaultPrintPrefs.copies = hcState.copies;
-      document.querySelectorAll('input[name=mode]').forEach(function(r){ r.checked = (r.value === hcState.mode); });
-      if($('copies')) $('copies').value = String(hcState.copies);
-      openWorkspaceTarget('print');
-    };
-  }
-  updateHomeCalculator();
-
-  // CSC / Cyber Cafe Service Checklist Data
-  var HOME_SERVICES = [
-    {
-      key: 'pan',
-      label: 'PAN कार्ड (नया / सुधार)',
-      title: 'नया PAN कार्ड या नाम/जन्मतिथि सुधार',
-      eta: 'ई-PAN 3–4 दिन में',
-      docs: ['आधार कार्ड (असली व साफ़ फोटो)', '2 पासपोर्ट साइज रंगीन फोटो', 'सफेद कागज़ पर हस्ताक्षर (Signature)', 'आधार से जुड़ा मोबाइल नंबर (OTP के लिए)'],
-      prepTool: 'self-attested',
-      prepLabel: 'Self-Attested फोटो बनाएं'
-    },
-    {
-      key: 'cert',
-      label: 'जाति / आय / निवास',
-      title: 'जाति, आय या निवास प्रमाण पत्र आवेदन',
-      eta: 'काउंटर आवेदन तुरंत',
-      docs: ['आधार कार्ड (आगे-पीछे दोनों भाग)', '1 पासपोर्ट साइज फोटो', 'स्व-प्रमाणित घोषणा पत्र (Self Declaration)', 'राशन कार्ड / बिजली बिल या पार्षद/प्रधान रिपोर्ट'],
-      prepTool: 'resizer',
-      prepLabel: 'दस्तावेज़ 100 KB में सेट करें'
-    },
-    {
-      key: 'exam',
-      label: 'सरकारी परीक्षा फ़ॉर्म',
-      title: 'SSC, UPSC, रेलवे, पुलिस, NTA व स्कॉलरशिप फ़ॉर्म',
-      eta: 'सभी पोर्टल साइज़ सपोर्ट',
-      docs: ['10वीं व 12वीं की मार्कशीट', 'पासपोर्ट फोटो (नाम व DOP तारीख सहित)', 'सफेद कागज़ पर काला/नीला हस्ताक्षर', 'आधार कार्ड व जाति/ईडब्ल्यूएस सर्टिफ़िकेट'],
-      prepTool: 'passport',
-      prepLabel: 'नाम/तारीख फोटो शीट बनाएं'
-    },
-    {
-      key: 'aadhaar',
-      label: 'आधार / ID प्रिंट व पता',
-      title: 'आधार स्मार्ट कार्ड, पता सुधार व दस्तावेज़ अपडेट',
-      eta: 'HD A4 / PVC तैयार',
-      docs: ['मौजूदा आधार कार्ड / एनरोलमेंट स्लिप', 'पते का प्रमाण (बिजली बिल / बैंक पासबुक / निवास)', 'रजिस्टर्ड मोबाइल नंबर'],
-      prepTool: 'id-joiner',
-      prepLabel: 'आधार फ्रंट-बैक जोड़ें'
-    }
-  ];
-  var activeServiceKey = 'pan';
-
-  function renderHomeServices(){
-    var tabsEl = $('homeServiceTabs');
-    var cardEl = $('homeServiceCard');
-    if(!tabsEl || !cardEl) return;
-
-    tabsEl.innerHTML = HOME_SERVICES.map(function(s){
-      var isAct = s.key === activeServiceKey;
-      return '<button type="button" data-home-svc="' + esc(s.key) + '" class="' + (isAct ? 'px-3.5 py-2 rounded-xl text-sm font-bold bg-slate-900 text-white transition' : 'px-3.5 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition') + '">' + esc(s.label) + '</button>';
-    }).join('');
-
-    var cur = HOME_SERVICES.find(function(x){ return x.key === activeServiceKey; }) || HOME_SERVICES[0];
-    cardEl.innerHTML =
-      '<div class="flex flex-wrap items-center justify-between gap-2">' +
-        '<h3 class="text-lg font-extrabold text-slate-900">' + esc(cur.title) + '</h3>' +
-        '<span class="px-2.5 py-1 rounded-lg bg-blue-50 text-brand-700 text-[13px] font-bold">' + esc(cur.eta) + '</span>' +
-      '</div>' +
-      '<div class="text-[13px] font-bold text-slate-500">काउंटर पर या फ़ोन से भेजने के लिए ज़रूरी दस्तावेज़:</div>' +
-      '<ul class="space-y-2">' +
-        cur.docs.map(function(d){
-          return '<li class="flex items-start gap-2.5 text-[15px] text-slate-800">' +
-            '<span class="text-emerald-600 mt-0.5 shrink-0">' + iconSvg('checkCircle', 'w-4 h-4') + '</span>' +
-            '<span>' + esc(d) + '</span>' +
-          '</li>';
-        }).join('') +
-      '</ul>' +
-      '<div class="flex flex-wrap gap-2.5 pt-2">' +
-        '<button type="button" id="homeSvcDropBtn" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition inline-flex items-center gap-1.5">' + iconSvg('sendPc', 'w-4 h-4') + '<span>फ़ोन से PC में भेजें</span></button>' +
-        '<button type="button" id="homeSvcPrepBtn" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-sm font-bold transition inline-flex items-center gap-1.5">' + iconSvg('sliders', 'w-4 h-4') + '<span>' + esc(cur.prepLabel) + '</span></button>' +
-      '</div>';
-
-    tabsEl.querySelectorAll('[data-home-svc]').forEach(function(b){
-      b.onclick = function(){ activeServiceKey = b.dataset.homeSvc; renderHomeServices(); };
-    });
-    if($('homeSvcDropBtn')) $('homeSvcDropBtn').onclick = function(){ openWorkspaceTarget('drop'); };
-    if($('homeSvcPrepBtn')) $('homeSvcPrepBtn').onclick = function(){ openWorkspaceTarget('tools', cur.prepTool); };
-  }
-  renderHomeServices();
-
-  // Homepage tool launchers & back-to-home navigation
-  document.querySelectorAll('[data-home-open]').forEach(function(b){
-    b.onclick = function(){
-      openWorkspaceTarget(b.dataset.homeOpen, b.dataset.sub);
-    };
-  });
-  if($('headerHomeBtn')) $('headerHomeBtn').onclick = showHomeStorefront;
-
-  // Ensure helper bridges from doc-tools-ui reveal workspace header/main
-  var _origQueueFile = window.cyberprintQueueFile;
-  if(typeof _origQueueFile === 'function'){
-    window.cyberprintQueueFile = function(file, opts){
-      showToolWorkspace();
-      return _origQueueFile(file, opts);
-    };
-  }
-  var _origDropFile = window.cyberprintDropFile;
-  if(typeof _origDropFile === 'function'){
-    window.cyberprintDropFile = function(file){
-      showToolWorkspace();
-      return _origDropFile(file);
-    };
-  }
-
-  // Initial View Routing: Bare URL shows Homepage unless ?tool=, ?receive=, or ?demo= is specified
   if(receiveParam || initToolParam === 'receive' || urlParam || localParam){
-    showToolWorkspace();
     switchTool('receive', true);
     if(receiveParam){
       $('receiveCodeInput').value = receiveParam;
     }
     searchReceiveFile(receiveParam, urlParam, fileParam, sizeParam, localParam);
   } else if(initToolParam === 'drop'){
-    showToolWorkspace();
     switchTool('drop', true);
   } else if(Object.prototype.hasOwnProperty.call(subToolAliasMap, initToolParam)){
-    showToolWorkspace();
     switchTool('tools', true);
     if(window.CyberDocToolsUI){
       window.CyberDocToolsUI.openSubTool(subToolAliasMap[initToolParam] || 'hub');
     }
-  } else if(initToolParam === 'print' || initDemoParam){
-    showToolWorkspace();
+  } else {
     switchTool('print', true);
-  } else if(operatorToolMode){
-    showToolWorkspace();
-    switchTool('print', true);
-  } else if(initViewParam === 'home' || !initToolParam){
-    showHomeStorefront();
   }
 
   function allowed(f){
@@ -2802,8 +2239,8 @@ tailwind.config = {
         size: f.size,
         type: mimeType,
         pages: Math.min(500, Math.max(1, pageCount)),
-        copies: first ? first.copies : defaultPrintPrefs.copies,
-        mode: first ? first.mode : defaultPrintPrefs.mode,
+        copies: first ? first.copies : 1,
+        mode: first ? first.mode : 'bw',
         paper: first ? first.paper : 'A4',
         orient: first ? first.orient : 'portrait',
         from: 1,
@@ -3389,7 +2826,7 @@ tailwind.config = {
   // PWA Service Worker
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('sw.js?v=9').catch(function(){});
+      navigator.serviceWorker.register('sw.js?v=10').catch(function(){});
     });
   }
   // Demo mode: ?demo=connect|printing|printed&pages=5, no real job needed

@@ -1,5 +1,5 @@
 // CyberPrint Pay - Service Worker for PWA installability
-const CACHE_NAME = 'cyberprint-v9';
+const CACHE_NAME = 'cyberprint-v10';
 const ASSETS = [
   './',
   './index.html',
