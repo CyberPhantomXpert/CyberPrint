@@ -910,14 +910,105 @@ tailwind.config = {
     </div>
   </div>
 
+  <!-- ================= WEB LIVE PREVIEW SCANNER MODAL ================= -->
+  <div id="liveScannerModal" class="fixed inset-0 z-50 bg-slate-950 flex flex-col justify-between p-3 sm:p-4 select-none" style="display:none" role="dialog" aria-modal="true" aria-labelledby="liveScanTitle">
+    <!-- Top Header & Camera Controls -->
+    <div class="w-full max-w-lg mx-auto space-y-2">
+      <div class="flex items-center justify-between gap-2 text-white">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 inline-flex items-center justify-center shrink-0" data-cyber-icon="camera" data-icon-cls="w-4 h-4"></span>
+          <div class="min-w-0">
+            <div id="liveScanTitle" class="text-sm font-black truncate">Live Preview Scanner</div>
+            <div id="liveScanSubtitle" class="text-[11px] text-slate-300 truncate">ID Card · Single Card · Document</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="liveScanTorchBtn" style="display:none" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" aria-label="Flash / Torch" title="Flash / Torch">
+            <span data-cyber-icon="bolt" data-icon-cls="w-4 h-4"></span>
+          </button>
+          <button type="button" id="liveScanAutoBtn" class="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-[11px] font-bold text-slate-200 transition inline-flex items-center gap-1" title="Auto-Capture when edge is steady">
+            <span data-cyber-icon="autoTarget" data-icon-cls="w-3.5 h-3.5"></span>
+            <span id="liveScanAutoLabel">Auto: OFF</span>
+          </button>
+          <button type="button" id="liveScanFlipBtn" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" aria-label="Switch Camera" title="Switch Camera">
+            <span data-cyber-icon="refresh" data-icon-cls="w-4 h-4"></span>
+          </button>
+          <button type="button" id="liveScanCloseBtn" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition" aria-label="Close">
+            <span data-cyber-icon="close" data-icon-cls="w-4 h-4"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode Switcher Bar -->
+      <div id="liveScanModeGroup" class="grid grid-cols-3 gap-1 bg-slate-900 border border-slate-800 p-1 rounded-xl">
+        <button type="button" data-live-mode="id_dual" class="py-1.5 px-2 rounded-lg text-[11px] font-black bg-indigo-600 text-white transition flex items-center justify-center gap-1">
+          <span data-cyber-icon="idCardPair" data-icon-cls="w-3.5 h-3.5"></span>
+          <span>ID Card</span>
+        </button>
+        <button type="button" data-live-mode="single_card" class="py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition flex items-center justify-center gap-1">
+          <span data-cyber-icon="idCard" data-icon-cls="w-3.5 h-3.5"></span>
+          <span>Single Card</span>
+        </button>
+        <button type="button" data-live-mode="doc_a4" class="py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition flex items-center justify-center gap-1">
+          <span data-cyber-icon="docScan" data-icon-cls="w-3.5 h-3.5"></span>
+          <span>Document</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Camera Live Viewport & Real-Time Overlay Canvas -->
+    <div id="liveScanViewport" class="w-full max-w-lg mx-auto flex-1 min-h-0 my-2 relative overflow-hidden rounded-2xl bg-black border border-slate-800 flex items-center justify-center">
+      <video id="liveScanVideo" playsinline autoplay muted class="w-full h-full object-contain"></video>
+      <canvas id="liveScanOverlay" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+      <div id="liveScanFlash" class="absolute inset-0 bg-white opacity-0 pointer-events-none transition-opacity duration-150"></div>
+
+      <!-- Guidance Status Pill -->
+      <div id="liveScanStatusPill" class="absolute top-3 left-1/2 -translate-x-1/2 max-w-[calc(100%-24px)] bg-slate-900/85 backdrop-blur-xs border border-white/15 text-white text-[11px] font-bold px-3 py-1 rounded-full shadow-lg whitespace-nowrap pointer-events-none flex items-center gap-1.5">
+        <span id="liveScanStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="liveScanStatusText">Align card inside the frame</span>
+      </div>
+
+      <!-- Fallback Banner if Camera Blocked / Non-HTTPS -->
+      <div id="liveScanFallbackBox" style="display:none" class="absolute inset-0 bg-slate-950/95 p-5 flex flex-col items-center justify-center text-center space-y-3 z-10">
+        <div class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center justify-center" data-cyber-icon="camera" data-icon-cls="w-6 h-6"></div>
+        <div class="space-y-1 max-w-xs">
+          <div class="text-sm font-black text-white">Live Camera Unavailable</div>
+          <p id="liveScanFallbackReason" class="text-xs text-slate-300">Browser live preview requires HTTPS or camera permission.</p>
+        </div>
+        <button type="button" id="liveScanNativeFallbackBtn" class="py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black rounded-xl shadow-md transition inline-flex items-center gap-1.5 tap-tactile">
+          <span data-cyber-icon="camera" data-icon-cls="w-4 h-4"></span>
+          <span>Open Phone Camera App</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Shutter & Page/Card Slot Bar -->
+    <div class="w-full max-w-lg mx-auto flex items-center justify-between gap-3 pt-1">
+      <div id="liveScanSlotBox" class="w-28 min-w-0 flex items-center gap-1.5 text-white">
+        <span id="liveScanSlotHint" class="text-[11px] text-slate-400 font-semibold truncate">Step 1/2: Front</span>
+      </div>
+
+      <button type="button" id="liveScanShutterBtn" class="relative w-16 h-16 rounded-full bg-white/20 p-1.5 flex items-center justify-center active:scale-95 transition shrink-0" aria-label="Capture Photo">
+        <span id="liveScanShutterCore" class="w-full h-full rounded-full bg-white shadow-lg border-2 border-slate-900 block transition-colors"></span>
+      </button>
+
+      <div class="w-28 flex items-center justify-end">
+        <button type="button" id="liveScanDoneBtn" style="display:none" class="py-2 px-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black rounded-xl shadow-md transition inline-flex items-center gap-1 tap-tactile">
+          <span data-cyber-icon="checkCircle" data-icon-cls="w-3.5 h-3.5"></span>
+          <span id="liveScanDoneLabel">Done</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
 <!-- External Scripts -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="config.js?v=4"></script>
 <script src="icons.js?v=8"></script>
-<script src="doc-engine.js?v=11"></script>
-<script src="doc-tools-ui.js?v=8"></script>
+<script src="doc-engine.js?v=12"></script>
+<script src="doc-tools-ui.js?v=9"></script>
 <script>
 (function(){
   var C = window.CYBERPRINT_CONFIG || {};
@@ -1890,7 +1981,9 @@ tailwind.config = {
     'resizer': 'resizer', 'resize': 'resizer',
     'passport': 'passport', 'photo': 'passport',
     'self-attested': 'self-attested', 'attest': 'self-attested', 'self-attest': 'self-attested',
-    'pdf-tools': 'pdf-tools', 'merge': 'pdf-tools', 'pdf': 'pdf-tools'
+    'pdf-tools': 'pdf-tools', 'merge': 'pdf-tools', 'pdf': 'pdf-tools',
+    'live-scanner': 'live-scanner', 'live-scan': 'live-scanner',
+    'live-id': 'live-id', 'live-single': 'live-single'
   };
 
   if(receiveParam || initToolParam === 'receive' || urlParam || localParam){
@@ -2826,7 +2919,7 @@ tailwind.config = {
   // PWA Service Worker
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('sw.js?v=11').catch(function(){});
+      navigator.serviceWorker.register('sw.js?v=12').catch(function(){});
     });
   }
   // Demo mode: ?demo=connect|printing|printed&pages=5, no real job needed

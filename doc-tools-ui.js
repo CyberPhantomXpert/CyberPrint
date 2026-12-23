@@ -1674,6 +1674,17 @@
   // SUB-TOOL NAVIGATION & HTML TEMPLATE INJECTION
   // ---------------------------------------------------------------------------
   function switchSubTool(sub) {
+    if (sub === 'live-scanner' || sub === 'live-id' || sub === 'live-single') {
+      var launchMode = sub === 'live-id' ? 'id_dual' : (sub === 'live-single' ? 'single_card' : 'doc_a4');
+      var targetSub = sub === 'live-scanner' ? 'scanner' : 'id-joiner';
+      if (sub === 'live-id') idState.sideMode = 'dual';
+      if (sub === 'live-single') idState.sideMode = 'single';
+      switchSubTool(targetSub);
+      if (sub === 'live-id' || sub === 'live-single') renderIdJoinerUI();
+      openLiveScanner({ mode: launchMode, sourceTool: targetSub });
+      return;
+    }
+
     activeSubTool = sub || 'hub';
     var views = ['Hub', 'Scanner', 'Id', 'Resizer', 'Passport', 'SelfAttest', 'Pdf'];
     var map = {
@@ -1708,6 +1719,697 @@
       else url.searchParams.set('tool', activeSubTool);
       window.history.replaceState({}, '', url);
     } catch (e) {}
+  }
+
+  // ---------------------------------------------------------------------------
+  // WEB-BASED LIVE PREVIEW SCANNER (ID Card Dual, Single Card, Document A4)
+  // ---------------------------------------------------------------------------
+  var liveScanPrefs = {
+    edgeOverlay: true,
+    autoCapture: false,
+    facingMode: 'environment',
+    modes: { scan: 'doc_a4', id: 'id_dual' },
+    open: { scan: false, id: false }
+  };
+
+  var liveState = {
+    open: false,
+    mode: 'id_dual',        // 'id_dual' | 'single_card' | 'doc_a4'
+    sourceTool: 'scanner',  // 'scanner' | 'id-joiner'
+    step: 'front',          // 'front' | 'back' (used in 'id_dual')
+    front: null,            // { canvas, corners, autoDetected, confidence }
+    docPages: [],           // [{ canvas, corners, autoDetected, confidence }]
+    stream: null,
+    track: null,
+    torchSupported: false,
+    torchOn: false,
+    detectTimer: null,
+    rafId: null,
+    probeCanvas: null,
+    smoothedCorners: null,
+    lastConf: 0,
+    lastStableCorners: null,
+    stableCount: 0,
+    lastAutoCapAt: 0,
+    capturing: false,
+    fallbackActive: false
+  };
+
+  function liveModeTitle(mode) {
+    if (mode === 'id_dual') return 'ID Card (Front + Back)';
+    if (mode === 'single_card') return 'Single Card';
+    return 'Document (Multi-Page)';
+  }
+
+  function playSnapBeep() {
+    try {
+      var Ctx = global.AudioContext || global.webkitAudioContext;
+      if (Ctx) {
+        var ac = new Ctx();
+        var osc = ac.createOscillator();
+        var g = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(920, ac.currentTime);
+        g.gain.setValueAtTime(0.14, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.005, ac.currentTime + 0.11);
+        osc.connect(g);
+        g.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + 0.12);
+      }
+    } catch (_) {}
+    if (global.navigator && global.navigator.vibrate) {
+      try { global.navigator.vibrate(45); } catch (_) {}
+    }
+  }
+
+  function triggerLiveShutterFlash() {
+    var fl = $('liveScanFlash');
+    if (!fl) return;
+    fl.style.opacity = '0.75';
+    setTimeout(function () {
+      if ($('liveScanFlash')) $('liveScanFlash').style.opacity = '0';
+    }, 110);
+  }
+
+  function syncLivePrefsUi() {
+    ['scan', 'id'].forEach(function (prefix) {
+      var edgeEl = $(prefix + 'LiveEdgeCheck');
+      if (edgeEl) edgeEl.checked = !!liveScanPrefs.edgeOverlay;
+      var autoEl = $(prefix + 'LiveAutoCapCheck');
+      if (autoEl) autoEl.checked = !!liveScanPrefs.autoCapture;
+      var camEl = $(prefix + 'CameraFacingSelect');
+      if (camEl) camEl.value = liveScanPrefs.facingMode;
+      var modeEl = $(prefix + 'LiveModeSelect');
+      if (modeEl) modeEl.value = liveScanPrefs.modes[prefix];
+    });
+    var autoBtn = $('liveScanAutoBtn');
+    var autoLbl = $('liveScanAutoLabel');
+    if (autoBtn && autoLbl) {
+      autoLbl.textContent = liveScanPrefs.autoCapture ? 'Auto: ON' : 'Auto: OFF';
+      autoBtn.className = liveScanPrefs.autoCapture
+        ? 'px-2.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-[11px] font-black text-white transition inline-flex items-center gap-1'
+        : 'px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-[11px] font-bold text-slate-200 transition inline-flex items-center gap-1';
+    }
+  }
+
+  function updateLiveModalHud() {
+    var subEl = $('liveScanSubtitle');
+    if (subEl) subEl.textContent = liveModeTitle(liveState.mode);
+
+    var modeGrp = $('liveScanModeGroup');
+    if (modeGrp && typeof modeGrp.querySelectorAll === 'function') {
+      modeGrp.querySelectorAll('[data-live-mode]').forEach(function (btn) {
+        var active = btn.dataset.liveMode === liveState.mode;
+        btn.className = active
+          ? 'py-1.5 px-2 rounded-lg text-[11px] font-black bg-indigo-600 text-white transition flex items-center justify-center gap-1'
+          : 'py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white transition flex items-center justify-center gap-1';
+      });
+    }
+
+    var slotBox = $('liveScanSlotBox');
+    var doneBtn = $('liveScanDoneBtn');
+    var doneLbl = $('liveScanDoneLabel');
+    var statusTxt = $('liveScanStatusText');
+    var statusDot = $('liveScanStatusDot');
+
+    var locked = !!(liveScanPrefs.edgeOverlay && liveState.smoothedCorners && !E.isFullFrame(liveState.smoothedCorners) && liveState.lastConf >= 0.55);
+    if (statusDot) {
+      statusDot.className = locked ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+    }
+
+    var shutterCore = $('liveScanShutterCore');
+    if (shutterCore) {
+      if (liveScanPrefs.autoCapture && liveState.stableCount > 0) {
+        shutterCore.className = 'w-full h-full rounded-full bg-emerald-400 shadow-lg border-2 border-slate-900 block transition-colors';
+      } else if (locked) {
+        shutterCore.className = 'w-full h-full rounded-full bg-emerald-50 shadow-lg border-2 border-emerald-500 block transition-colors';
+      } else {
+        shutterCore.className = 'w-full h-full rounded-full bg-white shadow-lg border-2 border-slate-900 block transition-colors';
+      }
+    }
+
+    if (liveState.mode === 'id_dual') {
+      if (statusTxt) {
+        if (liveState.step === 'front') {
+          statusTxt.textContent = locked ? 'Front locked — tap shutter' : 'Step 1/2: Align Front side';
+        } else {
+          statusTxt.textContent = locked ? 'Back locked — tap shutter' : 'Step 2/2: Flip card to Back side';
+        }
+      }
+      if (slotBox) {
+        if (liveState.front && liveState.front.thumbUrl) {
+          slotBox.innerHTML =
+            '<div class="flex items-center gap-1.5 min-w-0">' +
+              '<img src="' + esc(liveState.front.thumbUrl) + '" class="w-10 h-7 object-cover rounded border border-emerald-400 shrink-0" alt="Front" />' +
+              '<button type="button" id="liveScanRetakeFrontBtn" class="text-[10px] font-bold text-amber-300 hover:text-amber-200 underline truncate">Retake</button>' +
+            '</div>';
+          if ($('liveScanRetakeFrontBtn')) {
+            $('liveScanRetakeFrontBtn').onclick = function () {
+              liveState.front = null;
+              liveState.step = 'front';
+              liveState.stableCount = 0;
+              updateLiveModalHud();
+            };
+          }
+        } else {
+          slotBox.innerHTML = '<span id="liveScanSlotHint" class="text-[11px] text-slate-300 font-bold truncate">Step 1/2: Front</span>';
+        }
+      }
+      if (doneBtn) {
+        doneBtn.style.display = liveState.front ? 'inline-flex' : 'none';
+        if (doneLbl) doneLbl.textContent = 'Front Only';
+      }
+    } else if (liveState.mode === 'single_card') {
+      if (statusTxt) {
+        statusTxt.textContent = locked ? 'Card locked — tap shutter' : 'Align Single Card inside box';
+      }
+      if (slotBox) {
+        slotBox.innerHTML = '<span id="liveScanSlotHint" class="text-[11px] text-slate-300 font-bold truncate">Single Card</span>';
+      }
+      if (doneBtn) doneBtn.style.display = 'none';
+    } else {
+      var pgCnt = liveState.docPages.length;
+      if (statusTxt) {
+        statusTxt.textContent = locked
+          ? ('Page ' + (pgCnt + 1) + ' locked ✓')
+          : ('Document · Page ' + (pgCnt + 1));
+      }
+      if (slotBox) {
+        if (pgCnt > 0) {
+          var lastPg = liveState.docPages[pgCnt - 1];
+          slotBox.innerHTML =
+            '<div class="flex items-center gap-1.5 min-w-0">' +
+              (lastPg.thumbUrl ? '<img src="' + esc(lastPg.thumbUrl) + '" class="w-8 h-10 object-cover rounded border border-indigo-400 shrink-0" alt="Page ' + pgCnt + '" />' : '') +
+              '<span class="text-[11px] font-black text-indigo-200 truncate">' + pgCnt + ' Page' + (pgCnt > 1 ? 's' : '') + '</span>' +
+            '</div>';
+        } else {
+          slotBox.innerHTML = '<span id="liveScanSlotHint" class="text-[11px] text-slate-300 font-bold truncate">Multi-Page Doc</span>';
+        }
+      }
+      if (doneBtn) {
+        doneBtn.style.display = pgCnt > 0 ? 'inline-flex' : 'none';
+        if (doneLbl) doneLbl.textContent = 'Done (' + pgCnt + ')';
+      }
+    }
+  }
+
+  function renderLiveOverlay() {
+    var canvas = $('liveScanOverlay');
+    var video = $('liveScanVideo');
+    var vp = $('liveScanViewport');
+    if (!canvas || !vp || !liveState.open || typeof canvas.getContext !== 'function') return;
+
+    var dispW = vp.clientWidth || 360;
+    var dispH = vp.clientHeight || 480;
+    if (canvas.width !== dispW || canvas.height !== dispH) {
+      canvas.width = dispW;
+      canvas.height = dispH;
+    }
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, dispW, dispH);
+
+    var vw = (video && video.videoWidth) ? video.videoWidth : dispW;
+    var vh = (video && video.videoHeight) ? video.videoHeight : dispH;
+    var scale = Math.min(dispW / Math.max(1, vw), dispH / Math.max(1, vh));
+    var dw = vw * scale;
+    var dh = vh * scale;
+    var dx = (dispW - dw) * 0.5;
+    var dy = (dispH - dh) * 0.5;
+
+    var guide = E.getGuideFrameNorm(liveState.mode, dw, dh);
+    var gx = dx + guide.left * dw;
+    var gy = dy + guide.top * dh;
+    var gw = guide.width * dw;
+    var gh = guide.height * dh;
+
+    // Dark vignette outside target guide area
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
+    ctx.fillRect(0, 0, dispW, gy);
+    ctx.fillRect(0, gy + gh, dispW, Math.max(0, dispH - (gy + gh)));
+    ctx.fillRect(0, gy, gx, gh);
+    ctx.fillRect(gx + gw, gy, Math.max(0, dispW - (gx + gw)), gh);
+
+    // Target mode dashed reticle + bright corner brackets
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 1.5;
+    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([6, 6]);
+    ctx.strokeRect(gx, gy, gw, gh);
+    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+
+    var br = Math.min(22, Math.max(12, Math.min(gw, gh) * 0.14));
+    ctx.strokeStyle = (liveState.smoothedCorners && liveState.lastConf >= 0.55) ? '#34d399' : '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy + br); ctx.lineTo(gx, gy); ctx.lineTo(gx + br, gy);
+    ctx.moveTo(gx + gw - br, gy); ctx.lineTo(gx + gw, gy); ctx.lineTo(gx + gw, gy + br);
+    ctx.moveTo(gx + gw, gy + gh - br); ctx.lineTo(gx + gw, gy + gh); ctx.lineTo(gx + gw - br, gy + gh);
+    ctx.moveTo(gx + br, gy + gh); ctx.lineTo(gx, gy + gh); ctx.lineTo(gx, gy + gh - br);
+    ctx.stroke();
+
+    // Real-time detected quad overlay
+    if (liveScanPrefs.edgeOverlay && liveState.smoothedCorners && !E.isFullFrame(liveState.smoothedCorners)) {
+      var c = liveState.smoothedCorners;
+      var pts = [c.tl, c.tr, c.br, c.bl].map(function (p) {
+        return [dx + p[0] * dw, dy + p[1] * dh];
+      });
+      var isGood = liveState.lastConf >= 0.55;
+      ctx.strokeStyle = isGood ? '#10b981' : '#f59e0b';
+      ctx.fillStyle = isGood ? 'rgba(16, 185, 129, 0.14)' : 'rgba(245, 158, 11, 0.08)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.lineTo(pts[2][0], pts[2][1]);
+      ctx.lineTo(pts[3][0], pts[3][1]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      pts.forEach(function (pt) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pt[0], pt[1], 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isGood ? '#10b981' : '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+  }
+
+  function lerpCorners(prev, next, alpha) {
+    if (!prev || E.isFullFrame(prev)) return E.cloneCorners(next);
+    var out = {};
+    ['tl', 'tr', 'br', 'bl'].forEach(function (k) {
+      out[k] = [
+        prev[k][0] + (next[k][0] - prev[k][0]) * alpha,
+        prev[k][1] + (next[k][1] - prev[k][1]) * alpha
+      ];
+    });
+    return out;
+  }
+
+  function stopLiveCameraStream() {
+    if (liveState.detectTimer) { clearInterval(liveState.detectTimer); liveState.detectTimer = null; }
+    if (liveState.rafId && typeof global.cancelAnimationFrame === 'function') {
+      global.cancelAnimationFrame(liveState.rafId);
+      liveState.rafId = null;
+    }
+    var video = $('liveScanVideo');
+    if (video) {
+      try { if (typeof video.pause === 'function') video.pause(); } catch (_) {}
+      video.srcObject = null;
+    }
+    if (liveState.stream && typeof liveState.stream.getTracks === 'function') {
+      liveState.stream.getTracks().forEach(function (t) {
+        try { t.stop(); } catch (_) {}
+      });
+    }
+    liveState.stream = null;
+    liveState.track = null;
+    liveState.torchSupported = false;
+    liveState.torchOn = false;
+    if ($('liveScanTorchBtn')) $('liveScanTorchBtn').style.display = 'none';
+  }
+
+  function stopLiveScanner() {
+    liveState.open = false;
+    liveState.capturing = false;
+    stopLiveCameraStream();
+    var modal = $('liveScannerModal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function detectLiveEdgesTick() {
+    if (!liveState.open || liveState.capturing || liveState.fallbackActive) return;
+    var video = $('liveScanVideo');
+    if (!video || !video.videoWidth || !video.videoHeight || (video.readyState || 0) < 2) return;
+
+    if (!liveScanPrefs.edgeOverlay && !liveScanPrefs.autoCapture) {
+      liveState.smoothedCorners = null;
+      liveState.lastConf = 0;
+      liveState.stableCount = 0;
+      renderLiveOverlay();
+      return;
+    }
+
+    var maxDim = 360;
+    var sc = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+    var pw = Math.max(64, Math.round(video.videoWidth * sc));
+    var ph = Math.max(64, Math.round(video.videoHeight * sc));
+    if (!liveState.probeCanvas) liveState.probeCanvas = E.createCanvas(pw, ph);
+    if (liveState.probeCanvas.width !== pw || liveState.probeCanvas.height !== ph) {
+      liveState.probeCanvas.width = pw;
+      liveState.probeCanvas.height = ph;
+    }
+    var pctx = liveState.probeCanvas.getContext('2d', { willReadFrequently: true });
+    pctx.drawImage(video, 0, 0, pw, ph);
+
+    var det = E.detectDocumentCorners(liveState.probeCanvas);
+    if (det.detected && !E.isFullFrame(det.corners)) {
+      liveState.smoothedCorners = lerpCorners(liveState.smoothedCorners, det.corners, 0.45);
+      liveState.lastConf = det.confidence || 0;
+      if (liveScanPrefs.autoCapture && Date.now() > liveState.lastAutoCapAt) {
+        if (det.confidence >= 0.60 && E.isQuadStable(liveState.lastStableCorners, det.corners, 0.025)) {
+          liveState.stableCount++;
+        } else {
+          liveState.stableCount = 1;
+        }
+        liveState.lastStableCorners = E.cloneCorners(det.corners);
+      } else {
+        liveState.stableCount = 0;
+      }
+    } else {
+      liveState.smoothedCorners = null;
+      liveState.lastConf = 0;
+      liveState.stableCount = 0;
+      liveState.lastStableCorners = null;
+    }
+
+    updateLiveModalHud();
+    renderLiveOverlay();
+
+    if (liveScanPrefs.autoCapture && liveState.stableCount >= 3 && Date.now() > liveState.lastAutoCapAt) {
+      liveState.stableCount = 0;
+      liveState.lastAutoCapAt = Date.now() + 1400;
+      captureLiveFrame();
+    }
+  }
+
+  async function startLiveCameraStream() {
+    stopLiveCameraStream();
+    liveState.fallbackActive = false;
+    var fbBox = $('liveScanFallbackBox');
+    var fbReason = $('liveScanFallbackReason');
+    if (fbBox) fbBox.style.display = 'none';
+
+    var md = global.navigator && global.navigator.mediaDevices;
+    if (global.isSecureContext === false || !md || typeof md.getUserMedia !== 'function') {
+      liveState.fallbackActive = true;
+      if (fbReason) {
+        fbReason.textContent = global.isSecureContext === false
+          ? 'Browser live camera needs HTTPS or localhost. Open phone camera app instead.'
+          : 'Live camera API unavailable in this browser. Open phone camera app instead.';
+      }
+      if (fbBox) fbBox.style.display = 'flex';
+      return;
+    }
+
+    try {
+      var stream = await md.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: liveScanPrefs.facingMode },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        }
+      });
+      if (!liveState.open) {
+        if (stream && typeof stream.getTracks === 'function') {
+          stream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+        }
+        return;
+      }
+      liveState.stream = stream;
+      var tracks = (stream && typeof stream.getVideoTracks === 'function') ? stream.getVideoTracks() : [];
+      liveState.track = tracks[0] || null;
+      if (liveState.track && typeof liveState.track.getCapabilities === 'function') {
+        try {
+          var caps = liveState.track.getCapabilities();
+          liveState.torchSupported = !!(caps && caps.torch);
+        } catch (_) {
+          liveState.torchSupported = false;
+        }
+      }
+      if ($('liveScanTorchBtn')) $('liveScanTorchBtn').style.display = liveState.torchSupported ? 'flex' : 'none';
+
+      var video = $('liveScanVideo');
+      if (video) {
+        video.srcObject = stream;
+        if (typeof video.play === 'function') await video.play().catch(function () {});
+      }
+
+      renderLiveOverlay();
+      liveState.detectTimer = setInterval(detectLiveEdgesTick, 220);
+    } catch (err) {
+      liveState.fallbackActive = true;
+      if (fbReason) {
+        fbReason.textContent = 'Camera access denied or busy (' + (err && err.name ? err.name : 'Error') + '). Use your phone camera app instead.';
+      }
+      if (fbBox) fbBox.style.display = 'flex';
+    }
+  }
+
+  function makeThumbDataUrl(baseCanvas, corners, aspectHint) {
+    var cropped = E.applyCropAndRotate(baseCanvas, corners, 0, { aspectHint: aspectHint || 'auto' });
+    var thW = Math.min(160, cropped.width);
+    var thH = Math.max(40, Math.round(cropped.height * (thW / Math.max(1, cropped.width))));
+    return E.stepResizeCanvas(cropped, thW, thH).toDataURL('image/jpeg', 0.78);
+  }
+
+  async function finalizeLiveIdDual(frontCap, backCap) {
+    stopLiveScanner();
+    idState.sideMode = backCap ? 'dual' : 'single';
+    idState.front = {
+      name: 'live_id_front.jpg',
+      baseCanvas: frontCap.canvas,
+      corners: E.cloneCorners(frontCap.corners),
+      rotation: 0,
+      autoDetected: frontCap.autoDetected,
+      confidence: frontCap.confidence || 0,
+      aspectHint: 'id_card',
+      cropStatus: (frontCap.autoDetected && !E.isFullFrame(frontCap.corners)) ? 'auto' : 'full',
+      fromFrontPdf: false
+    };
+    if (backCap) {
+      idState.back = {
+        name: 'live_id_back.jpg',
+        baseCanvas: backCap.canvas,
+        corners: E.cloneCorners(backCap.corners),
+        rotation: 0,
+        autoDetected: backCap.autoDetected,
+        confidence: backCap.confidence || 0,
+        aspectHint: 'id_card',
+        cropStatus: (backCap.autoDetected && !E.isFullFrame(backCap.corners)) ? 'auto' : 'full',
+        fromFrontPdf: false
+      };
+    } else {
+      idState.back = emptyCardSide();
+    }
+    if ($('idBackAutoPdfHint')) $('idBackAutoPdfHint').style.display = 'none';
+    idState.resultPreviewUrl = '';
+    switchSubTool('id-joiner');
+    renderIdJoinerUI();
+    await generateIdCardOutput();
+  }
+
+  function finalizeLiveSingleCard(cardCap) {
+    stopLiveScanner();
+    idState.sideMode = 'single';
+    idState.front = {
+      name: 'live_single_card.jpg',
+      baseCanvas: cardCap.canvas,
+      corners: E.cloneCorners(cardCap.corners),
+      rotation: 0,
+      autoDetected: cardCap.autoDetected,
+      confidence: cardCap.confidence || 0,
+      aspectHint: 'id_card',
+      cropStatus: (cardCap.autoDetected && !E.isFullFrame(cardCap.corners)) ? 'auto' : 'full',
+      fromFrontPdf: false
+    };
+    idState.back = emptyCardSide();
+    if ($('idBackAutoPdfHint')) $('idBackAutoPdfHint').style.display = 'none';
+    idState.resultPreviewUrl = '';
+    switchSubTool('id-joiner');
+    renderIdJoinerUI();
+    openCropModal({
+      title: 'Single Card — Confirm Border',
+      baseCanvas: idState.front.baseCanvas,
+      corners: idState.front.corners,
+      rotation: 0,
+      enhanceMode: idState.mode,
+      aspectHint: 'id_card',
+      autoDetected: idState.front.autoDetected,
+      confidence: idState.front.confidence,
+      onSave: async function (newCorners, newRot, newAspect) {
+        idState.front.corners = newCorners;
+        idState.front.rotation = newRot;
+        idState.front.aspectHint = newAspect || 'id_card';
+        idState.front.cropStatus = E.isFullFrame(newCorners) ? 'full' : 'manual';
+        renderIdJoinerUI();
+        await generateIdCardOutput();
+      }
+    });
+  }
+
+  async function finalizeLiveDocPages() {
+    var captured = liveState.docPages.slice();
+    stopLiveScanner();
+    if (!captured.length) return;
+    captured.forEach(function (item, i) {
+      var pg = {
+        id: Math.random().toString(36).slice(2, 9),
+        name: 'live_scan_' + (scanState.pages.length + 1) + '.jpg',
+        baseCanvas: item.canvas,
+        corners: E.cloneCorners(item.corners),
+        rotation: 0,
+        autoDetected: item.autoDetected,
+        confidence: item.confidence || 0,
+        aspectHint: 'auto',
+        enhancedCanvas: null,
+        previewUrl: ''
+      };
+      processScanPagePreview(pg);
+      scanState.pages.push(pg);
+    });
+    scanState.activeIdx = scanState.pages.length - 1;
+    await rebuildScannerOutput();
+    switchSubTool('scanner');
+    renderScannerUI();
+    if (captured.length === 1 && scanState.pages[scanState.activeIdx]) {
+      var pgLast = scanState.pages[scanState.activeIdx];
+      var idxLast = scanState.activeIdx;
+      openCropModal({
+        title: 'पेज ' + (idxLast + 1) + ' — बॉर्डर ठीक करें',
+        baseCanvas: pgLast.baseCanvas,
+        corners: pgLast.corners,
+        rotation: 0,
+        enhanceMode: scanState.mode,
+        aspectHint: 'auto',
+        autoDetected: pgLast.autoDetected,
+        confidence: pgLast.confidence,
+        onSave: async function (newCorners, newRot, newAspect) {
+          pgLast.corners = newCorners;
+          pgLast.rotation = newRot;
+          pgLast.aspectHint = newAspect || 'auto';
+          processScanPagePreview(pgLast);
+          await rebuildScannerOutput();
+          renderScannerUI();
+        }
+      });
+    }
+  }
+
+  async function captureLiveFrame() {
+    if (!liveState.open || liveState.capturing || liveState.fallbackActive) return;
+    var video = $('liveScanVideo');
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+
+    liveState.capturing = true;
+    try {
+      var maxDim = 2000;
+      var sc = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+      var cw = Math.max(32, Math.round(video.videoWidth * sc));
+      var ch = Math.max(32, Math.round(video.videoHeight * sc));
+      var capCanvas = E.createCanvas(cw, ch);
+      capCanvas.getContext('2d').drawImage(video, 0, 0, cw, ch);
+
+      playSnapBeep();
+      triggerLiveShutterFlash();
+
+      var det = E.detectDocumentCorners(capCanvas);
+      var capItem = {
+        canvas: capCanvas,
+        corners: E.cloneCorners(det.corners),
+        autoDetected: !!det.detected,
+        confidence: det.confidence || 0
+      };
+
+      if (liveState.mode === 'id_dual') {
+        capItem.thumbUrl = makeThumbDataUrl(capCanvas, capItem.corners, 'id_card');
+        if (liveState.step === 'front') {
+          liveState.front = capItem;
+          liveState.step = 'back';
+          liveState.stableCount = 0;
+          liveState.lastAutoCapAt = Date.now() + 1400;
+          updateLiveModalHud();
+        } else {
+          await finalizeLiveIdDual(liveState.front, capItem);
+        }
+      } else if (liveState.mode === 'single_card') {
+        finalizeLiveSingleCard(capItem);
+      } else {
+        capItem.thumbUrl = makeThumbDataUrl(capCanvas, capItem.corners, 'auto');
+        liveState.docPages.push(capItem);
+        liveState.stableCount = 0;
+        liveState.lastAutoCapAt = Date.now() + 1200;
+        updateLiveModalHud();
+      }
+    } finally {
+      liveState.capturing = false;
+    }
+  }
+
+  function setLiveScannerMode(nextMode) {
+    if (nextMode !== 'id_dual' && nextMode !== 'single_card' && nextMode !== 'doc_a4') nextMode = 'doc_a4';
+    liveState.mode = nextMode;
+    liveState.step = 'front';
+    liveState.front = null;
+    liveState.docPages = [];
+    liveState.smoothedCorners = null;
+    liveState.lastStableCorners = null;
+    liveState.stableCount = 0;
+    updateLiveModalHud();
+    renderLiveOverlay();
+  }
+
+  function openLiveScanner(opts) {
+    opts = opts || {};
+    var modal = $('liveScannerModal');
+    if (!modal) return;
+    liveState.open = true;
+    liveState.sourceTool = opts.sourceTool || (activeSubTool === 'id-joiner' ? 'id-joiner' : 'scanner');
+    setLiveScannerMode(opts.mode || liveScanPrefs.modes[liveState.sourceTool === 'id-joiner' ? 'id' : 'scan'] || 'doc_a4');
+    syncLivePrefsUi();
+    modal.style.display = 'flex';
+    startLiveCameraStream();
+  }
+
+  function advancedSettingsHtml(prefix, defaultMode) {
+    return '<div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">' +
+      '<button type="button" id="' + prefix + 'AdvancedToggleBtn" aria-expanded="false" class="w-full px-3.5 py-3 flex items-center justify-between text-left bg-slate-50 hover:bg-slate-100 transition">' +
+        '<span class="inline-flex items-center gap-2 text-xs font-extrabold text-slate-800">' +
+          btnIconSpan('sliders', 'w-4 h-4 text-slate-600') +
+          '<span>Advanced Settings</span>' +
+          '<span class="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">Live Scanner</span>' +
+        '</span>' +
+        '<span id="' + prefix + 'AdvancedChevron" class="inline-flex items-center text-slate-500 transition-transform duration-200">' + btnIconSpan('chevronDown', 'w-4 h-4', '⌄') + '</span>' +
+      '</button>' +
+      '<div id="' + prefix + 'AdvancedPanel" style="display:none" class="p-3.5 border-t border-slate-200 space-y-3">' +
+        '<button type="button" id="' + prefix + 'OpenLiveScannerBtn" class="w-full py-3 px-3 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-2 tap-tactile">' +
+          btnIconSpan('camera', 'w-4 h-4') +
+          '<span>Open Live Preview Scanner</span>' +
+        '</button>' +
+        '<div class="grid grid-cols-2 gap-2.5">' +
+          '<div>' +
+            '<label class="block text-[11px] font-bold text-slate-600 mb-1">Scanner Mode</label>' +
+            '<select id="' + prefix + 'LiveModeSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800">' +
+              '<option value="id_dual"' + (defaultMode === 'id_dual' ? ' selected' : '') + '>ID Card (Front + Back)</option>' +
+              '<option value="single_card"' + (defaultMode === 'single_card' ? ' selected' : '') + '>Single Card</option>' +
+              '<option value="doc_a4"' + (defaultMode === 'doc_a4' ? ' selected' : '') + '>Document (Multi-Page)</option>' +
+            '</select>' +
+          '</div>' +
+          '<div>' +
+            '<label class="block text-[11px] font-bold text-slate-600 mb-1">Camera Lens</label>' +
+            '<select id="' + prefix + 'CameraFacingSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800">' +
+              '<option value="environment" selected>Rear Camera</option>' +
+              '<option value="user">Front Camera</option>' +
+            '</select>' +
+          '</div>' +
+        '</div>' +
+        '<label class="flex items-center justify-between text-xs font-bold text-slate-700 cursor-pointer">' +
+          '<span>Live Edge Detection Overlay</span>' +
+          '<input id="' + prefix + 'LiveEdgeCheck" type="checkbox" checked class="w-4 h-4 accent-indigo-600" />' +
+        '</label>' +
+        '<label class="flex items-center justify-between text-xs font-bold text-slate-700 cursor-pointer">' +
+          '<span>Auto-Capture When Edge Steady</span>' +
+          '<input id="' + prefix + 'LiveAutoCapCheck" type="checkbox" class="w-4 h-4 accent-indigo-600" />' +
+        '</label>' +
+      '</div>' +
+    '</div>';
   }
 
   function buildToolsMarkup() {
@@ -1901,6 +2603,7 @@
             '</div>' +
           '</div>' +
         '</div>' +
+        advancedSettingsHtml('scan', 'doc_a4') +
       '</div>' +
 
       '<!-- SUB-TOOL 2: ID CARD JOINER -->' +
@@ -2004,6 +2707,8 @@
             btnIconSpan('idCardPair', 'w-4 h-4') + '<span>ID Card तैयार करें</span>' +
           '</button>' +
         '</div>' +
+
+        advancedSettingsHtml('id', 'id_dual') +
 
         '<div id="idResultCard" style="display:none" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 space-y-3 shadow-xs">' +
           '<div class="inline-flex items-center gap-1.5 text-xs font-black text-emerald-900">' + btnIconSpan('checkCircle', 'w-4 h-4 text-emerald-600') + '<span>ID Card शीट तैयार है</span></div>' +
@@ -2363,8 +3068,131 @@
       '</div>';
   }
 
+  function initLiveScannerEvents() {
+    if ($('liveScanCloseBtn')) $('liveScanCloseBtn').onclick = stopLiveScanner;
+    if ($('liveScanShutterBtn')) $('liveScanShutterBtn').onclick = captureLiveFrame;
+    if ($('liveScanFlipBtn')) {
+      $('liveScanFlipBtn').onclick = function () {
+        liveScanPrefs.facingMode = (liveScanPrefs.facingMode === 'environment') ? 'user' : 'environment';
+        syncLivePrefsUi();
+        if (liveState.open) startLiveCameraStream();
+      };
+    }
+    if ($('liveScanAutoBtn')) {
+      $('liveScanAutoBtn').onclick = function () {
+        liveScanPrefs.autoCapture = !liveScanPrefs.autoCapture;
+        liveState.stableCount = 0;
+        syncLivePrefsUi();
+        updateLiveModalHud();
+      };
+    }
+    if ($('liveScanTorchBtn')) {
+      $('liveScanTorchBtn').onclick = async function () {
+        if (!liveState.track || !liveState.torchSupported) return;
+        liveState.torchOn = !liveState.torchOn;
+        try {
+          await liveState.track.applyConstraints({ advanced: [{ torch: liveState.torchOn }] });
+        } catch (_) {
+          liveState.torchOn = false;
+        }
+        $('liveScanTorchBtn').className = liveState.torchOn
+          ? 'w-8 h-8 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center transition'
+          : 'w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition';
+      };
+    }
+    if ($('liveScanDoneBtn')) {
+      $('liveScanDoneBtn').onclick = function () {
+        if (liveState.mode === 'id_dual' && liveState.front) {
+          finalizeLiveIdDual(liveState.front, null);
+        } else if (liveState.mode === 'doc_a4' && liveState.docPages.length) {
+          finalizeLiveDocPages();
+        }
+      };
+    }
+    if ($('liveScanNativeFallbackBtn')) {
+      $('liveScanNativeFallbackBtn').onclick = function () {
+        var mode = liveState.mode;
+        var src = liveState.sourceTool;
+        stopLiveScanner();
+        if (mode === 'doc_a4' || src === 'scanner') {
+          if ($('scanCameraInput')) $('scanCameraInput').click();
+        } else {
+          if (mode === 'single_card') idState.sideMode = 'single';
+          if (mode === 'id_dual') idState.sideMode = 'dual';
+          renderIdJoinerUI();
+          if ($('idFrontCamInput')) $('idFrontCamInput').click();
+        }
+      };
+    }
+    var modeGrp = $('liveScanModeGroup');
+    if (modeGrp && typeof modeGrp.querySelectorAll === 'function') {
+      modeGrp.querySelectorAll('[data-live-mode]').forEach(function (btn) {
+        btn.onclick = function () { setLiveScannerMode(btn.dataset.liveMode); };
+      });
+    }
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('resize', renderLiveOverlay);
+    }
+  }
+
+  function wireAdvancedSettingsPanel(prefix, sourceTool) {
+    var toggleBtn = $(prefix + 'AdvancedToggleBtn');
+    var panel = $(prefix + 'AdvancedPanel');
+    var chevron = $(prefix + 'AdvancedChevron');
+    if (toggleBtn && panel) {
+      toggleBtn.onclick = function () {
+        liveScanPrefs.open[prefix] = !liveScanPrefs.open[prefix];
+        var isOpen = liveScanPrefs.open[prefix];
+        panel.style.display = isOpen ? 'block' : 'none';
+        toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        if (chevron) chevron.style.transform = isOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+      };
+    }
+    var openBtn = $(prefix + 'OpenLiveScannerBtn');
+    if (openBtn) {
+      openBtn.onclick = function () {
+        openLiveScanner({
+          mode: liveScanPrefs.modes[prefix],
+          sourceTool: sourceTool
+        });
+      };
+    }
+    var modeSel = $(prefix + 'LiveModeSelect');
+    if (modeSel) {
+      modeSel.onchange = function () {
+        liveScanPrefs.modes[prefix] = modeSel.value || (sourceTool === 'id-joiner' ? 'id_dual' : 'doc_a4');
+      };
+    }
+    var edgeChk = $(prefix + 'LiveEdgeCheck');
+    if (edgeChk) {
+      edgeChk.onchange = function () {
+        liveScanPrefs.edgeOverlay = !!edgeChk.checked;
+        syncLivePrefsUi();
+        renderLiveOverlay();
+      };
+    }
+    var autoChk = $(prefix + 'LiveAutoCapCheck');
+    if (autoChk) {
+      autoChk.onchange = function () {
+        liveScanPrefs.autoCapture = !!autoChk.checked;
+        syncLivePrefsUi();
+        updateLiveModalHud();
+      };
+    }
+    var camSel = $(prefix + 'CameraFacingSelect');
+    if (camSel) {
+      camSel.onchange = function () {
+        liveScanPrefs.facingMode = camSel.value === 'user' ? 'user' : 'environment';
+        syncLivePrefsUi();
+      };
+    }
+  }
+
   function wireEvents() {
     initCropModalEvents();
+    initLiveScannerEvents();
+    wireAdvancedSettingsPanel('scan', 'scanner');
+    wireAdvancedSettingsPanel('id', 'id-joiner');
 
     // Sub-tool navigation
     if ($('toolsBackHubBtn')) $('toolsBackHubBtn').onclick = function () { switchSubTool('hub'); };
@@ -2437,8 +3265,18 @@
     };
 
     // ID Card Joiner events
-    $('idModeDualBtn').onclick = function () { idState.sideMode = 'dual'; renderIdJoinerUI(); };
-    $('idModeSingleBtn').onclick = function () { idState.sideMode = 'single'; renderIdJoinerUI(); };
+    $('idModeDualBtn').onclick = function () {
+      idState.sideMode = 'dual';
+      liveScanPrefs.modes.id = 'id_dual';
+      syncLivePrefsUi();
+      renderIdJoinerUI();
+    };
+    $('idModeSingleBtn').onclick = function () {
+      idState.sideMode = 'single';
+      liveScanPrefs.modes.id = 'single_card';
+      syncLivePrefsUi();
+      renderIdJoinerUI();
+    };
     $('idAutoCropCheck').onchange = function () { idState.autoCrop = $('idAutoCropCheck').checked; };
     $('idLayoutSelect').onchange = function () { idState.layout = $('idLayoutSelect').value; };
 
@@ -2843,6 +3681,20 @@
 
   global.CyberDocToolsUI = {
     init: init,
-    openSubTool: switchSubTool
+    openSubTool: switchSubTool,
+    openLiveScanner: openLiveScanner,
+    stopLiveScanner: stopLiveScanner,
+    setLiveScannerMode: setLiveScannerMode,
+    getLiveScannerState: function () {
+      return {
+        open: liveState.open,
+        mode: liveState.mode,
+        step: liveState.step,
+        hasStream: !!liveState.stream,
+        fallbackActive: liveState.fallbackActive,
+        docPageCount: liveState.docPages.length,
+        hasFront: !!liveState.front
+      };
+    }
   };
 })(window);

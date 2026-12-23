@@ -3529,6 +3529,64 @@
     return { bytes: pdfBytes, pageCount: prepared.length, width: prepared[0].width, height: prepared[0].height };
   }
 
+  /**
+   * Compute normalized guide rectangle inside a preview viewport for live scanning modes.
+   */
+  function getGuideFrameNorm(mode, viewW, viewH) {
+    var vw = Math.max(1, Number(viewW) || 1);
+    var vh = Math.max(1, Number(viewH) || 1);
+    var viewAspect = vw / vh;
+    var targetAspect = (mode === 'id_dual' || mode === 'single_card')
+      ? (CARD_WIDTH_PX / CARD_HEIGHT_PX)
+      : (viewAspect > 1.15 ? (A4_HEIGHT_PX / A4_WIDTH_PX) : (A4_WIDTH_PX / A4_HEIGHT_PX));
+
+    var maxW = vw * ((mode === 'id_dual' || mode === 'single_card') ? 0.88 : 0.84);
+    var maxH = vh * ((mode === 'id_dual' || mode === 'single_card') ? 0.72 : 0.82);
+    var boxW = maxW;
+    var boxH = boxW / targetAspect;
+    if (boxH > maxH) {
+      boxH = maxH;
+      boxW = boxH * targetAspect;
+    }
+    var nW = boxW / vw;
+    var nH = boxH / vh;
+    var left = (1 - nW) * 0.5;
+    var top = (1 - nH) * 0.5;
+    var right = left + nW;
+    var bottom = top + nH;
+    return {
+      left: left,
+      top: top,
+      width: nW,
+      height: nH,
+      right: right,
+      bottom: bottom,
+      aspect: targetAspect,
+      corners: {
+        tl: [left, top],
+        tr: [right, top],
+        br: [right, bottom],
+        bl: [left, bottom]
+      }
+    };
+  }
+
+  /**
+   * Check whether two detected corner quads agree within maxDelta (normalized coords) for steady auto-capture.
+   */
+  function isQuadStable(prevCorners, nextCorners, maxDelta) {
+    if (!prevCorners || !nextCorners || isFullFrame(prevCorners) || isFullFrame(nextCorners)) return false;
+    var tol = maxDelta > 0 ? maxDelta : 0.025;
+    var keys = ['tl', 'tr', 'br', 'bl'];
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var a = prevCorners[k], b = nextCorners[k];
+      if (!a || !b) return false;
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) > tol) return false;
+    }
+    return true;
+  }
+
   global.CyberDocEngine = {
     DPI: DPI,
     CARD_WIDTH_PX: CARD_WIDTH_PX,
@@ -3554,6 +3612,8 @@
     canvasToJpegBytes: canvasToJpegBytes,
     buildPdfFromJpegPages: buildPdfFromJpegPages,
     detectDocumentCorners: detectDocumentCorners,
+    getGuideFrameNorm: getGuideFrameNorm,
+    isQuadStable: isQuadStable,
     applyCropAndRotate: applyCropAndRotate,
     enhanceDocument: enhanceDocument,
     composeIdCardSheet: composeIdCardSheet,
