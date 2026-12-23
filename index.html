@@ -916,7 +916,7 @@ tailwind.config = {
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="config.js?v=4"></script>
 <script src="icons.js?v=8"></script>
-<script src="doc-engine.js?v=8"></script>
+<script src="doc-engine.js?v=11"></script>
 <script src="doc-tools-ui.js?v=8"></script>
 <script>
 (function(){
@@ -2826,7 +2826,7 @@ tailwind.config = {
   // PWA Service Worker
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('sw.js?v=10').catch(function(){});
+      navigator.serviceWorker.register('sw.js?v=11').catch(function(){});
     });
   }
   // Demo mode: ?demo=connect|printing|printed&pages=5, no real job needed

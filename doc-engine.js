@@ -436,39 +436,196 @@
     return edgeHits === 4 || (area >= 0.87 && edgeHits >= 3);
   }
 
-  function _binaryDilate(mask, w, h, radius, padVal) {
-    if (radius <= 0) return mask;
+  // Reusable scratch buffers for zero-GC morphology & connected components (single-threaded synchronous calls)
+  var _morphScratchLen = 0;
+  var _morphHoriz = null;
+  var _morphOutA = null;
+  var _morphOutB = null;
+  var _morphCompMask = null;
+  var _morphHullSeen = null;
+  var _ccRunMax = 0;
+  var _ccRunR = null;
+  var _ccRunC0 = null;
+  var _ccRunC1 = null;
+  var _ccParent = null;
+  var _ccRoots = null;
+  var _ccFlag = null;
+  var _ccRowCount = null;
+  var _ccRowHead = null;
+  var _ccRunNext = null;
+
+  var _imgPoolLen = 0;
+  var _poolTmpH = null, _poolArrBlur = null, _poolGrayBlur = null, _poolGrayU8 = null;
+  var _poolGrad = null, _poolDomGx = null, _poolDomGy = null, _poolNms = null;
+  var _poolCanny = null, _poolStrong = null;
+  var _poolCandMasks = [];
+  var _poolGradSmp = null, _poolNmsSmp = null;
+  var _houghAcc = null;
+  var _ransacSmpCap = 0;
+  var _rSmpT = null, _rSmpN = null, _rSmpW = null, _rSmpPol = null;
+  var _rBinMaxN = 64;
+  var _rBinW = new Float32Array(12 * 64);
+  var _rBinWT = new Float32Array(12 * 64);
+  var _rBinWN = new Float32Array(12 * 64);
+  var _rBinCnt = new Int32Array(12 * 64);
+  var _rUsedBins = new Int32Array(12 * 64);
+  var _rFitT = null, _rFitN = null, _rFitW = null;
+
+  function _ensureImagePool(len) {
+    if (len > _imgPoolLen) {
+      _imgPoolLen = len;
+      _poolTmpH = new Float32Array(len * 3);
+      _poolArrBlur = new Float32Array(len * 3);
+      _poolGrayBlur = new Float32Array(len);
+      _poolGrayU8 = new Uint8Array(len);
+      _poolGrad = new Float32Array(len);
+      _poolDomGx = new Float32Array(len);
+      _poolDomGy = new Float32Array(len);
+      _poolNms = new Float32Array(len);
+      _poolCanny = new Uint8Array(len);
+      _poolStrong = new Uint8Array(len);
+      _poolCandMasks = [];
+      for (var i = 0; i < 10; i++) _poolCandMasks.push(new Uint8Array(len));
+      _poolGradSmp = new Float32Array(Math.ceil(len / 4) + 16);
+      _poolNmsSmp = new Float32Array(Math.ceil(len / 4) + 16);
+    }
+  }
+
+  function _ensureRansacSmpCap(cap) {
+    if (cap > _ransacSmpCap) {
+      _ransacSmpCap = cap;
+      _rSmpT = new Float32Array(cap);
+      _rSmpN = new Float32Array(cap);
+      _rSmpW = new Float32Array(cap);
+      _rSmpPol = new Int8Array(cap);
+      _rFitT = new Float32Array(cap);
+      _rFitN = new Float32Array(cap);
+      _rFitW = new Float32Array(cap);
+    }
+  }
+
+  function _ensureMorphScratch(len) {
+    if (len > _morphScratchLen) {
+      _morphScratchLen = len;
+      _morphHoriz = new Uint8Array(len);
+      _morphOutA = new Uint8Array(len);
+      _morphOutB = new Uint8Array(len);
+      _morphCompMask = new Uint8Array(len);
+      _morphHullSeen = new Uint8Array(len);
+    }
+  }
+
+  function _ensureCCScratch(maxRuns, h) {
+    if (!_ccRowCount || _ccRowCount.length < h) {
+      _ccRowCount = new Int32Array(h);
+      _ccRowHead = new Int32Array(h);
+    }
+    if (maxRuns > _ccRunMax) {
+      _ccRunMax = maxRuns;
+      _ccRunR = new Int32Array(maxRuns);
+      _ccRunC0 = new Int32Array(maxRuns);
+      _ccRunC1 = new Int32Array(maxRuns);
+      _ccParent = new Int32Array(maxRuns);
+      _ccRoots = new Int32Array(maxRuns);
+      _ccFlag = new Int32Array(maxRuns);
+      _ccRunNext = new Int32Array(maxRuns);
+    }
+  }
+
+  function _histMedianFromCounts(hist, total) {
+    if (!total) return 0;
+    var midLo = (total - 1) >> 1;
+    var midHi = total >> 1;
+    var cum = 0, vLo = -1, vHi = -1;
+    for (var i = 0; i < 256; i++) {
+      cum += hist[i];
+      if (vLo < 0 && cum > midLo) vLo = i;
+      if (cum > midHi) { vHi = i; break; }
+    }
+    return 0.5 * (vLo + vHi);
+  }
+
+  function _binaryDilateInto(mask, w, h, radius, padVal, out) {
+    if (radius <= 0) {
+      if (out !== mask) out.set(mask);
+      return out;
+    }
     var len = w * h;
-    var horiz = new Uint8Array(len);
-    var out = new Uint8Array(len);
+    _ensureMorphScratch(len);
+    var horiz = _morphHoriz;
+    var pv = padVal ? 1 : 0;
+    var hInitLim = Math.min(w - 1, radius);
     for (var y = 0; y < h; y++) {
       var rowOff = y * w;
+      var cnt = 0;
+      for (var kx = 0; kx <= hInitLim; kx++) {
+        if (mask[rowOff + kx]) cnt++;
+      }
       for (var x = 0; x < w; x++) {
-        var hit = 0;
-        for (var dx = -radius; dx <= radius; dx++) {
-          var sx = x + dx;
-          if (sx < 0 || sx >= w) {
-            if (padVal) { hit = 1; break; }
-          } else if (mask[rowOff + sx]) {
-            hit = 1; break;
-          }
-        }
-        horiz[rowOff + x] = hit;
+        horiz[rowOff + x] = (cnt > 0 || (pv && (x < radius || x + radius >= w))) ? 1 : 0;
+        var outIdx = x - radius;
+        if (outIdx >= 0 && mask[rowOff + outIdx]) cnt--;
+        var inIdx = x + radius + 1;
+        if (inIdx < w && mask[rowOff + inIdx]) cnt++;
       }
     }
-    for (var y2 = 0; y2 < h; y2++) {
-      var outOff = y2 * w;
-      for (var x2 = 0; x2 < w; x2++) {
-        var hit2 = 0;
-        for (var dy = -radius; dy <= radius; dy++) {
-          var sy = y2 + dy;
-          if (sy < 0 || sy >= h) {
-            if (padVal) { hit2 = 1; break; }
-          } else if (horiz[sy * w + x2]) {
-            hit2 = 1; break;
-          }
-        }
-        out[outOff + x2] = hit2;
+    var vInitLim = Math.min(h - 1, radius);
+    for (var x2 = 0; x2 < w; x2++) {
+      var cnt2 = 0;
+      for (var ky = 0; ky <= vInitLim; ky++) {
+        if (horiz[ky * w + x2]) cnt2++;
+      }
+      for (var y2 = 0; y2 < h; y2++) {
+        out[y2 * w + x2] = (cnt2 > 0 || (pv && (y2 < radius || y2 + radius >= h))) ? 1 : 0;
+        var outY = y2 - radius;
+        if (outY >= 0 && horiz[outY * w + x2]) cnt2--;
+        var inY = y2 + radius + 1;
+        if (inY < h && horiz[inY * w + x2]) cnt2++;
+      }
+    }
+    return out;
+  }
+
+  function _binaryDilate(mask, w, h, radius, padVal) {
+    if (radius <= 0) return mask;
+    return _binaryDilateInto(mask, w, h, radius, padVal, new Uint8Array(w * h));
+  }
+
+  function _binaryErodeInto(mask, w, h, radius, out) {
+    if (radius <= 0) {
+      if (out !== mask) out.set(mask);
+      return out;
+    }
+    var len = w * h;
+    _ensureMorphScratch(len);
+    var horiz = _morphHoriz;
+    var hInitLim = Math.min(w - 1, radius);
+    for (var y = 0; y < h; y++) {
+      var rowOff = y * w;
+      var zCnt = 0;
+      for (var kx = 0; kx <= hInitLim; kx++) {
+        if (!mask[rowOff + kx]) zCnt++;
+      }
+      for (var x = 0; x < w; x++) {
+        horiz[rowOff + x] = (zCnt === 0 && x >= radius && x + radius < w) ? 1 : 0;
+        var outIdx = x - radius;
+        if (outIdx >= 0 && !mask[rowOff + outIdx]) zCnt--;
+        var inIdx = x + radius + 1;
+        if (inIdx < w && !mask[rowOff + inIdx]) zCnt++;
+      }
+    }
+    var vInitLim = Math.min(h - 1, radius);
+    for (var x2 = 0; x2 < w; x2++) {
+      var zCnt2 = 0;
+      for (var ky = 0; ky <= vInitLim; ky++) {
+        if (!horiz[ky * w + x2]) zCnt2++;
+      }
+      for (var y2 = 0; y2 < h; y2++) {
+        out[y2 * w + x2] = (zCnt2 === 0 && y2 >= radius && y2 + radius < h) ? 1 : 0;
+        var outY = y2 - radius;
+        if (outY >= 0 && !horiz[outY * w + x2]) zCnt2--;
+        var inY = y2 + radius + 1;
+        if (inY < h && !horiz[inY * w + x2]) zCnt2++;
       }
     }
     return out;
@@ -476,38 +633,41 @@
 
   function _binaryErode(mask, w, h, radius) {
     if (radius <= 0) return mask;
-    var inv = new Uint8Array(w * h);
-    for (var i = 0; i < inv.length; i++) inv[i] = mask[i] ? 0 : 1;
-    var dil = _binaryDilate(inv, w, h, radius, 1);
-    var out = new Uint8Array(w * h);
-    for (var j = 0; j < out.length; j++) out[j] = dil[j] ? 0 : 1;
-    return out;
+    return _binaryErodeInto(mask, w, h, radius, new Uint8Array(w * h));
   }
 
-  function _connectedRuns(mask, w, h, targetVal) {
-    var runs = [];
-    var rowRanges = new Array(h);
+  function _connectedRunsFast(mask, w, h, targetVal) {
+    _ensureCCScratch(Math.max(256, ((w + 1) >> 1) * h), h);
+    var rowHead = _ccRowHead;
+    var rowCount = _ccRowCount;
+    var runR = _ccRunR, runC0 = _ccRunC0, runC1 = _ccRunC1, runNext = _ccRunNext;
+    var nRuns = 0;
     for (var r = 0; r < h; r++) {
-      var row = [];
       var off = r * w;
       var c = 0;
+      var head = -1, tail = -1, cnt = 0;
       while (c < w) {
         if ((mask[off + c] ? 1 : 0) === targetVal) {
           var c0 = c;
           while (c < w && (mask[off + c] ? 1 : 0) === targetVal) c++;
-          var id = runs.length;
-          runs.push([r, c0, c]);
-          row.push(id);
+          var id = nRuns++;
+          runR[id] = r;
+          runC0[id] = c0;
+          runC1[id] = c;
+          runNext[id] = -1;
+          if (head < 0) head = id; else runNext[tail] = id;
+          tail = id;
+          cnt++;
         } else {
           c++;
         }
       }
-      rowRanges[r] = row;
+      rowHead[r] = head;
+      rowCount[r] = cnt;
     }
-    var nRuns = runs.length;
-    if (nRuns === 0) return { runs: runs, roots: [] };
+    if (nRuns === 0) return 0;
 
-    var parent = new Int32Array(nRuns);
+    var parent = _ccParent;
     for (var i = 0; i < nRuns; i++) parent[i] = i;
 
     function find(x) {
@@ -519,71 +679,78 @@
     }
 
     for (var r2 = 0; r2 < h - 1; r2++) {
-      var upper = rowRanges[r2];
-      var lower = rowRanges[r2 + 1];
-      if (!upper.length || !lower.length) continue;
-      var ui = 0, li = 0;
-      while (ui < upper.length && li < lower.length) {
-        var uId = upper[ui], lId = lower[li];
-        var u0 = runs[uId][1], u1 = runs[uId][2];
-        var l0 = runs[lId][1], l1 = runs[lId][2];
+      if (!rowCount[r2] || !rowCount[r2 + 1]) continue;
+      var uId = rowHead[r2];
+      var lId = rowHead[r2 + 1];
+      while (uId >= 0 && lId >= 0) {
+        var u0 = runC0[uId], u1 = runC1[uId];
+        var l0 = runC0[lId], l1 = runC1[lId];
         if (u0 < l1 && l0 < u1) {
           var ru = find(uId), rl = find(lId);
           if (ru !== rl) parent[rl] = ru;
         }
-        if (u1 < l1) ui++; else li++;
+        if (u1 < l1) uId = runNext[uId]; else lId = runNext[lId];
       }
     }
 
-    var roots = new Int32Array(nRuns);
+    var roots = _ccRoots;
     for (var k = 0; k < nRuns; k++) roots[k] = find(k);
-    return { runs: runs, roots: roots };
+    return nRuns;
+  }
+
+  function _fillHolesInPlace(mask, w, h, out) {
+    var nRuns = _connectedRunsFast(mask, w, h, 0);
+    if (out !== mask) out.set(mask);
+    if (!nRuns) return out;
+    var flag = _ccFlag;
+    for (var i0 = 0; i0 < nRuns; i0++) flag[i0] = 0;
+    var runR = _ccRunR, runC0 = _ccRunC0, runC1 = _ccRunC1, roots = _ccRoots;
+    for (var i = 0; i < nRuns; i++) {
+      if (runR[i] === 0 || runR[i] === h - 1 || runC0[i] === 0 || runC1[i] === w) {
+        flag[roots[i]] = 1;
+      }
+    }
+    for (var j = 0; j < nRuns; j++) {
+      if (!flag[roots[j]]) {
+        var off = runR[j] * w;
+        var c0 = runC0[j], c1 = runC1[j];
+        for (var c = c0; c < c1; c++) out[off + c] = 1;
+      }
+    }
+    return out;
   }
 
   function _fillHoles(mask, w, h) {
-    var conn = _connectedRuns(mask, w, h, 0);
-    if (!conn.runs.length) return mask;
-    var touchesBorder = new Set();
-    for (var i = 0; i < conn.runs.length; i++) {
-      var run = conn.runs[i];
-      if (run[0] === 0 || run[0] === h - 1 || run[1] === 0 || run[2] === w) {
-        touchesBorder.add(conn.roots[i]);
-      }
+    return _fillHolesInPlace(mask, w, h, new Uint8Array(w * h));
+  }
+
+  function _largestComponentInto(mask, w, h, out) {
+    var nRuns = _connectedRunsFast(mask, w, h, 1);
+    if (!nRuns) return null;
+    var areas = _ccFlag;
+    for (var i0 = 0; i0 < nRuns; i0++) areas[i0] = 0;
+    var runR = _ccRunR, runC0 = _ccRunC0, runC1 = _ccRunC1, roots = _ccRoots;
+    for (var i = 0; i < nRuns; i++) {
+      areas[roots[i]] += (runC1[i] - runC0[i]);
     }
-    var out = new Uint8Array(mask);
-    for (var j = 0; j < conn.runs.length; j++) {
-      if (!touchesBorder.has(conn.roots[j])) {
-        var r = conn.runs[j];
-        var off = r[0] * w;
-        for (var c = r[1]; c < r[2]; c++) out[off + c] = 1;
+    var bestRoot = -1, bestArea = -1;
+    for (var k = 0; k < nRuns; k++) {
+      if (areas[k] > bestArea) { bestArea = areas[k]; bestRoot = k; }
+    }
+    if (bestArea < 25) return null;
+    out.fill(0);
+    for (var j = 0; j < nRuns; j++) {
+      if (roots[j] === bestRoot) {
+        var off = runR[j] * w;
+        var c0 = runC0[j], c1 = runC1[j];
+        for (var c = c0; c < c1; c++) out[off + c] = 1;
       }
     }
     return out;
   }
 
   function _largestComponent(mask, w, h) {
-    var conn = _connectedRuns(mask, w, h, 1);
-    if (!conn.runs.length) return null;
-    var areas = new Map();
-    for (var i = 0; i < conn.runs.length; i++) {
-      var rt = conn.roots[i];
-      var len = conn.runs[i][2] - conn.runs[i][1];
-      areas.set(rt, (areas.get(rt) || 0) + len);
-    }
-    var bestRoot = -1, bestArea = -1;
-    areas.forEach(function (area, rt) {
-      if (area > bestArea) { bestArea = area; bestRoot = rt; }
-    });
-    if (bestArea < 25) return null;
-    var out = new Uint8Array(w * h);
-    for (var j = 0; j < conn.runs.length; j++) {
-      if (conn.roots[j] === bestRoot) {
-        var r = conn.runs[j];
-        var off = r[0] * w;
-        for (var c = r[1]; c < r[2]; c++) out[off + c] = 1;
-      }
-    }
-    return out;
+    return _largestComponentInto(mask, w, h, new Uint8Array(w * h));
   }
 
   function _convexHull(points) {
@@ -665,14 +832,14 @@
 
   function _median(arr) {
     if (!arr.length) return 0;
-    var s = Array.from(arr).sort(function (a, b) { return a - b; });
+    var s = Float64Array.from(arr).sort();
     var m = s.length >> 1;
     return (s.length & 1) ? s[m] : 0.5 * (s[m - 1] + s[m]);
   }
 
   function _percentile(arr, pct) {
     if (!arr.length) return 0;
-    var s = Array.from(arr).sort(function (a, b) { return a - b; });
+    var s = Float64Array.from(arr).sort();
     var idx = Math.max(0, Math.min(s.length - 1, (pct / 100.0) * (s.length - 1)));
     var lo = Math.floor(idx), hi = Math.ceil(idx);
     if (lo === hi) return s[lo];
@@ -793,7 +960,280 @@
     return quad;
   }
 
-  function _scoreQuadCandidate(quad, arrBlur, grayBlur, grad, strongEdges, totalStrong, w, h, consistentBg) {
+  function _fitWeightedLineTN(ptsT, ptsN, ptsW) {
+    if (!ptsT.length) return null;
+    var wSum = 0, tMean = 0, nMean = 0;
+    for (var i = 0; i < ptsT.length; i++) {
+      var wt = ptsW ? ptsW[i] : 1.0;
+      wSum += wt;
+      tMean += wt * ptsT[i];
+      nMean += wt * ptsN[i];
+    }
+    if (wSum <= 1e-6) return null;
+    tMean /= wSum;
+    nMean /= wSum;
+    var num = 0, den = 0;
+    for (var j = 0; j < ptsT.length; j++) {
+      var wj = ptsW ? ptsW[j] : 1.0;
+      var dt = ptsT[j] - tMean;
+      num += wj * dt * (ptsN[j] - nMean);
+      den += wj * dt * dt;
+    }
+    var slope = den > 1e-6 ? (num / den) : 0.0;
+    return { slope: slope, intercept: nMean - slope * tMean };
+  }
+
+  function _refineQuadEdgesRansac(quad, cannyEdges, grad, domGx, domGy, w, h) {
+    if (!quad || quad.length !== 4) return quad;
+    var ordered = orderCorners(quad);
+    var cx = 0, cy = 0;
+    for (var c0 = 0; c0 < 4; c0++) { cx += ordered[c0][0]; cy += ordered[c0][1]; }
+    cx *= 0.25; cy *= 0.25;
+
+    var lines = [];
+    for (var s = 0; s < 4; s++) {
+      var p0 = ordered[s], p1 = ordered[(s + 1) % 4];
+      var vx = p1[0] - p0[0], vy = p1[1] - p0[1];
+      var sideLen = Math.hypot(vx, vy);
+      if (sideLen < 12) return ordered;
+      var ux = vx / sideLen, uy = vy / sideLen;
+      var nxOut = uy, nyOut = -ux;
+      var midX = 0.5 * (p0[0] + p1[0]), midY = 0.5 * (p0[1] + p1[1]);
+      if ((midX - cx) * nxOut + (midY - cy) * nyOut < 0) {
+        nxOut = -nxOut; nyOut = -nyOut;
+      }
+
+      // Clip scanline x-interval [xLo, xHi] to rotated band around edge (|np| <= tol, tp in [0.04*L, 0.96*L])
+      var tol = Math.max(8.0, Math.min(28.0, sideLen * 0.14));
+      var cornerPtsX = [
+        p0[0] + 0.04 * vx - tol * nxOut, p0[0] + 0.04 * vx + tol * nxOut,
+        p0[0] + 0.96 * vx - tol * nxOut, p0[0] + 0.96 * vx + tol * nxOut
+      ];
+      var cornerPtsY = [
+        p0[1] + 0.04 * vy - tol * nyOut, p0[1] + 0.04 * vy + tol * nyOut,
+        p0[1] + 0.96 * vy - tol * nyOut, p0[1] + 0.96 * vy + tol * nyOut
+      ];
+      var minBy = Math.max(1, Math.floor(Math.min.apply(null, cornerPtsY)));
+      var maxBy = Math.min(h - 2, Math.ceil(Math.max.apply(null, cornerPtsY)));
+      var bandMinX = Math.max(1, Math.floor(Math.min.apply(null, cornerPtsX)));
+      var bandMaxX = Math.min(w - 2, Math.ceil(Math.max.apply(null, cornerPtsX)));
+      var bandEdgeA = [0, 1, 3, 2], bandEdgeB = [1, 3, 2, 0];
+
+      _ensureRansacSmpCap((xHi - xLo + 1 > 0 ? (maxBy - minBy + 1) * 64 : 256));
+      var smpCap = Math.min(w * h, Math.max(512, Math.round(sideLen * (tol * 2 + 4))));
+      _ensureRansacSmpCap(smpCap);
+
+      var smpLen = 0;
+      var posW = 0, negW = 0;
+      for (var y = minBy; y <= maxBy; y++) {
+        var xLoF = bandMaxX + 1, xHiF = bandMinX - 1;
+        for (var be = 0; be < 4; be++) {
+          var ia = bandEdgeA[be], ib = bandEdgeB[be];
+          var ya = cornerPtsY[ia], yb = cornerPtsY[ib];
+          if ((y >= ya && y <= yb) || (y >= yb && y <= ya)) {
+            var dyb = yb - ya;
+            if (Math.abs(dyb) > 1e-4) {
+              var xInt = cornerPtsX[ia] + ((y - ya) * (cornerPtsX[ib] - cornerPtsX[ia])) / dyb;
+              if (xInt < xLoF) xLoF = xInt;
+              if (xInt > xHiF) xHiF = xInt;
+            }
+          }
+        }
+        var xLo = Math.max(bandMinX, Math.floor(xLoF));
+        var xHi = Math.min(bandMaxX, Math.ceil(xHiF));
+        if (xLo > xHi) continue;
+        var rOff = y * w;
+        var ry = y - p0[1];
+        for (var x = xLo; x <= xHi; x++) {
+          var idx = rOff + x;
+          var gMag = grad[idx];
+          if (!cannyEdges[idx] && gMag < 14.0) continue;
+          var rx = x - p0[0];
+          var tp = rx * ux + ry * uy;
+          if (tp < 0.04 * sideLen || tp > 0.96 * sideLen) continue;
+          var np = rx * nxOut + ry * nyOut;
+          if (Math.abs(np) > tol) continue;
+
+          var dGx = domGx[idx], dGy = domGy[idx];
+          var domMag = Math.sqrt(dGx * dGx + dGy * dGy);
+          if (domMag < 1e-6) continue;
+          var gnProj = dGx * nxOut + dGy * nyOut;
+          var alignCos = Math.abs(gnProj) / domMag;
+          if (alignCos < 0.72) continue;
+
+          var wt = (gMag < 80.0 ? gMag : 80.0) * (cannyEdges[idx] ? 1.35 : 0.75) * alignCos;
+          var pol = gnProj >= 0 ? 1 : -1;
+          if (pol > 0) posW += wt; else negW += wt;
+          if (smpLen >= _ransacSmpCap) _ensureRansacSmpCap(_ransacSmpCap * 2);
+          _rSmpT[smpLen] = tp;
+          _rSmpN[smpLen] = np;
+          _rSmpW[smpLen] = wt;
+          _rSmpPol[smpLen] = pol;
+          smpLen++;
+        }
+      }
+
+      if (smpLen < 6) {
+        lines.push([p0, [ux, uy]]);
+        continue;
+      }
+
+      // Filter to dominant gradient polarity if clearly consistent along side
+      var usePolFilter = false;
+      var domPol = posW >= negW ? 1 : -1;
+      if (Math.max(posW, negW) >= 1.85 * Math.max(1.0, Math.min(posW, negW))) {
+        var polCnt = 0;
+        for (var pk = 0; pk < smpLen; pk++) if (_rSmpPol[pk] === domPol) polCnt++;
+        if (polCnt >= 6) usePolFilter = true;
+      }
+
+      // Partition [0.04 * sideLen, 0.96 * sideLen] into 12 buckets, merge into flat 1px n-clusters (zero object alloc)
+      var nBuckets = 12;
+      var tStart = 0.04 * sideLen, tSpan = Math.max(1.0, 0.92 * sideLen);
+      var nOff = 31;
+      var usedLen = 0;
+      for (var si = 0; si < smpLen; si++) {
+        if (usePolFilter && _rSmpPol[si] !== domPol) continue;
+        var stp = _rSmpT[si], snp = _rSmpN[si], swt = _rSmpW[si];
+        var bIdx = Math.floor(((stp - tStart) / tSpan) * nBuckets);
+        if (bIdx < 0) bIdx = 0; else if (bIdx >= nBuckets) bIdx = nBuckets - 1;
+        var nBin = Math.round(snp) + nOff;
+        if (nBin < 0) nBin = 0; else if (nBin >= 64) nBin = 63;
+        var cellIdx = (bIdx << 6) + nBin;
+        if (_rBinCnt[cellIdx] === 0) _rUsedBins[usedLen++] = cellIdx;
+        _rBinW[cellIdx] += swt;
+        _rBinWT[cellIdx] += swt * stp;
+        _rBinWN[cellIdx] += swt * snp;
+        _rBinCnt[cellIdx] += 1;
+      }
+
+      var bPerBucket = [[], [], [], [], [], [], [], [], [], [], [], []];
+      for (var ui = 0; ui < usedLen; ui++) {
+        var ci3 = _rUsedBins[ui];
+        var bBucket = ci3 >> 6;
+        var cSw = _rBinW[ci3];
+        bPerBucket[bBucket].push({ b: bBucket, t: _rBinWT[ci3] / cSw, n: _rBinWN[ci3] / cSw, w: cSw, cnt: _rBinCnt[ci3] });
+        _rBinW[ci3] = 0; _rBinWT[ci3] = 0; _rBinWN[ci3] = 0; _rBinCnt[ci3] = 0;
+      }
+
+      var seeds = [];
+      var clB = [], clT = [], clN = [], clW = [], clCnt = [];
+      for (var b2 = 0; b2 < nBuckets; b2++) {
+        var bList = bPerBucket[b2];
+        if (!bList.length) continue;
+        bList.sort(function (a, b) { return b.w - a.w; });
+        var first = bList[0];
+        seeds.push(first);
+        var limit = Math.min(6, bList.length);
+        for (var kc = 0; kc < limit; kc++) {
+          var ck = bList[kc];
+          clB.push(ck.b); clT.push(ck.t); clN.push(ck.n); clW.push(ck.w); clCnt.push(ck.cnt);
+        }
+        for (var k2 = 1; k2 < limit; k2++) {
+          if (Math.abs(bList[k2].n - first.n) >= 3.5 && bList[k2].w >= first.w * 0.25) {
+            seeds.push(bList[k2]);
+            break;
+          }
+        }
+      }
+
+      if (seeds.length < 2) {
+        lines.push([p0, [ux, uy]]);
+        continue;
+      }
+
+      var bestScore = -1.0;
+      var bestHyp = null;
+      var inlierTol = 2.0;
+
+      var hypSlope = [0.0], hypInt = [0.0];
+      for (var s1 = 0; s1 < seeds.length; s1++) {
+        for (var s2 = s1 + 1; s2 < seeds.length; s2++) {
+          if (Math.abs(seeds[s2].b - seeds[s1].b) < 2) continue;
+          var dtS = seeds[s2].t - seeds[s1].t;
+          if (Math.abs(dtS) < sideLen * 0.12) continue;
+          var slp = (seeds[s2].n - seeds[s1].n) / dtS;
+          if (Math.abs(slp) > 0.45) continue;
+          hypSlope.push(slp);
+          hypInt.push(seeds[s1].n - slp * seeds[s1].t);
+        }
+      }
+
+      var nCl = clT.length;
+      for (var hi = 0; hi < hypSlope.length; hi++) {
+        var hSlp = hypSlope[hi], hInt = hypInt[hi];
+        var hitMask = 0;
+        var wScore = 0.0;
+        var nSum = 0.0, nCnt = 0;
+        for (var ai = 0; ai < nCl; ai++) {
+          var diff = clN[ai] - (hInt + hSlp * clT[ai]);
+          if (diff <= inlierTol && diff >= -inlierTol) {
+            wScore += clW[ai];
+            hitMask |= (1 << clB[ai]);
+            nSum += clN[ai] * clCnt[ai];
+            nCnt += clCnt[ai];
+          }
+        }
+        if (nCnt < 4) continue;
+        var bucketCnt = 0;
+        for (var mBit = 0; mBit < 12; mBit++) {
+          if ((hitMask >> mBit) & 1) bucketCnt++;
+        }
+        var avgN = nSum / nCnt;
+        var totalHypScore = wScore + bucketCnt * 28.0 + (avgN > -1.0 ? 0.5 * Math.min(6.0, avgN + 1.0) : 0.0);
+        if (totalHypScore > bestScore) {
+          bestScore = totalHypScore;
+          bestHyp = { slope: hSlp, intercept: hInt };
+        }
+      }
+
+      if (!bestHyp) {
+        lines.push([p0, [ux, uy]]);
+        continue;
+      }
+
+      var fitLen = 0;
+      for (var fi = 0; fi < smpLen; fi++) {
+        if (usePolFilter && _rSmpPol[fi] !== domPol) continue;
+        var ft = _rSmpT[fi], fn = _rSmpN[fi];
+        var df = fn - (bestHyp.intercept + bestHyp.slope * ft);
+        if (df <= 2.2 && df >= -2.2) {
+          _rFitT[fitLen] = ft; _rFitN[fitLen] = fn; _rFitW[fitLen] = _rSmpW[fi];
+          fitLen++;
+        }
+      }
+      var refit = fitLen ? _fitWeightedLineTN(_rFitT.subarray(0, fitLen), _rFitN.subarray(0, fitLen), _rFitW.subarray(0, fitLen)) : null;
+      if (!refit) refit = bestHyp;
+      var fSlope = Math.abs(refit.slope) <= 0.45 ? refit.slope : bestHyp.slope;
+      var fInt = Math.abs(refit.slope) <= 0.45 ? refit.intercept : bestHyp.intercept;
+      var origin = [p0[0] + fInt * nxOut, p0[1] + fInt * nyOut];
+      var dx = ux + fSlope * nxOut, dy = uy + fSlope * nyOut;
+      var dNorm = Math.hypot(dx, dy);
+      lines.push([origin, [dx / dNorm, dy / dNorm]]);
+    }
+
+    var outQuad = [];
+    for (var q = 0; q < 4; q++) {
+      var prevL = lines[(q + 3) % 4], currL = lines[q];
+      var pt = _lineIntersection(prevL[0], prevL[1], currL[0], currL[1]);
+      if (!pt || pt[0] < -0.10 * w || pt[0] > 1.10 * w || pt[1] < -0.10 * h || pt[1] > 1.10 * h) {
+        return ordered;
+      }
+      outQuad.push([Math.max(0, Math.min(w - 1, pt[0])), Math.max(0, Math.min(h - 1, pt[1]))]);
+    }
+    outQuad = orderCorners(outQuad);
+    for (var qi = 0; qi < 4; qi++) {
+      var va = [outQuad[(qi + 3) % 4][0] - outQuad[qi][0], outQuad[(qi + 3) % 4][1] - outQuad[qi][1]];
+      var vb = [outQuad[(qi + 1) % 4][0] - outQuad[qi][0], outQuad[(qi + 1) % 4][1] - outQuad[qi][1]];
+      var n1 = Math.hypot(va[0], va[1]), n2 = Math.hypot(vb[0], vb[1]);
+      if (n1 < 12 || n2 < 12) return ordered;
+      var cosA = (va[0] * vb[0] + va[1] * vb[1]) / (n1 * n2);
+      if (Math.abs(cosA) > 0.65) return ordered;
+    }
+    return outQuad;
+  }
+
+  function _scoreQuadCandidate(quad, arrBlur, grayBlur, grad, domGx, domGy, strongEdges, totalStrong, w, h, consistentBg) {
     if (!quad || quad.length !== 4) return -1;
     var ordered = orderCorners(quad);
     var area = 0;
@@ -834,10 +1274,10 @@
     var ratio = Math.max(aw, ah) / Math.max(1, Math.min(aw, ah));
     if (ratio > 3.2) return -1;
 
-    var sideScores = [];
-    var sideP40 = [];
+    var sideStats = [];
     var contrastSum = 0, contrastCnt = 0;
-    var whiteOutsideCount = 0, whiteOutsideSamples = 0;
+    var whiteOutsideSides = 0;
+    var whiteOutsideTotalFrac = 0;
 
     for (var s = 0; s < 4; s++) {
       var p0 = ordered[s], p1 = ordered[(s + 1) % 4];
@@ -852,6 +1292,8 @@
       }
 
       var sideSamples = [];
+      var activeCnt = 0;
+      var sideWhiteCnt = 0, sideWhiteTot = 0;
       for (var k = 1; k < 24; k++) {
         var t = k / 24.0;
         var bx = p0[0] + vx * t, by = p0[1] + vy * t;
@@ -859,12 +1301,18 @@
         for (var off = -2; off <= 2; off++) {
           var px = Math.round(bx + off * nxOut), py = Math.round(by + off * nyOut);
           if (px >= 0 && px < w && py >= 0 && py < h) {
-            var gv = grad[py * w + px];
-            if (gv > localBest) localBest = gv;
+            var idxG = py * w + px;
+            var gv = grad[idxG];
+            var dm = Math.hypot(domGx[idxG], domGy[idxG]);
+            var align = dm > 1e-6 ? Math.abs(domGx[idxG] * nxOut + domGy[idxG] * nyOut) / dm : 0.0;
+            var ag = gv * (0.25 + 0.75 * align);
+            if (ag > localBest) localBest = ag;
           }
         }
         // Saturate very strong internal contrast edges so clean outer borders aren't overpowered by bold headers
-        sideSamples.push(Math.min(localBest, 55.0));
+        var capped = Math.min(localBest, 55.0);
+        sideSamples.push(capped);
+        if (capped >= 7.0) activeCnt++;
 
         var ix = Math.round(bx - 4.0 * nxOut), iy = Math.round(by - 4.0 * nyOut);
         var ox = Math.round(bx + 4.0 * nxOut), oy = Math.round(by + 4.0 * nyOut);
@@ -879,7 +1327,7 @@
           var inGray = grayBlur[iy * w + ix];
           var outGray = grayBlur[oy * w + ox];
 
-          // Detect quads that shrunk onto an inner box/banner inside a white document margin
+          // Detect quads that shrunk inside a white margin around an internal box/banner
           var oxFar = Math.round(bx + 9.0 * nxOut), oyFar = Math.round(by + 9.0 * nyOut);
           if (oxFar >= 0 && oxFar < w && oyFar >= 0 && oyFar < h) {
             var outFarGray = grayBlur[oyFar * w + oxFar];
@@ -887,33 +1335,50 @@
             var bgDistOut = consistentBg
               ? Math.hypot(arrBlur[oIdx] - consistentBg[0], arrBlur[oIdx + 1] - consistentBg[1], arrBlur[oIdx + 2] - consistentBg[2])
               : 30.0;
-            whiteOutsideSamples++;
+            sideWhiteTot++;
             if (outGray > 185 && outFarGray > 180 && satOut < 25 && grad[oy * w + ox] < 15 &&
                 (bgDistOut > 24.0 || outGray > inGray + 18.0)) {
-              whiteOutsideCount++;
+              sideWhiteCnt++;
             }
           }
         }
       }
-      // Ascending sort to measure lower-tail support (prevents missing edge hanging over table as in skewed crops)
+
+      if (sideWhiteTot > 0) {
+        var swFrac = sideWhiteCnt / sideWhiteTot;
+        whiteOutsideTotalFrac += swFrac * 0.25;
+        if (swFrac > 0.35) whiteOutsideSides++;
+      }
+
+      // Measure unoccluded collinear support on top 60% & top 40% of samples
       sideSamples.sort(function (x, y) { return x - y; });
-      sideP40.push(sideSamples[Math.floor(sideSamples.length * 0.40)]);
-      // Trimmed mean over top 75% along this side so <=20% finger occlusion leaves full support
-      var trimStart = Math.floor(sideSamples.length * 0.25);
-      var sumKeep = 0;
-      for (var si = trimStart; si < sideSamples.length; si++) sumKeep += sideSamples[si];
-      sideScores.push(sumKeep / Math.max(1, sideSamples.length - trimStart));
+      var nSamp = sideSamples.length;
+      var iTop60 = Math.max(0, nSamp - Math.ceil(nSamp * 0.60));
+      var iTop40 = Math.max(0, nSamp - Math.ceil(nSamp * 0.40));
+      var sum60 = 0, sum40 = 0;
+      for (var si6 = iTop60; si6 < nSamp; si6++) sum60 += sideSamples[si6];
+      for (var si4 = iTop40; si4 < nSamp; si4++) sum40 += sideSamples[si4];
+
+      sideStats.push({
+        activeFrac: activeCnt / nSamp,
+        top60: sum60 / Math.max(1, nSamp - iTop60),
+        top40: sum40 / Math.max(1, nSamp - iTop40)
+      });
     }
 
-    // Disqualify quads that clearly shrunk inside a white paper margin around an internal banner/photo
-    if (whiteOutsideSamples > 0 && (whiteOutsideCount / whiteOutsideSamples) > 0.22) return -1;
+    // Disqualify only if shrunk inside white margin across >=3 sides (an overlapping white sheet on 1-2 sides stays eligible)
+    if (whiteOutsideSides >= 3 || (whiteOutsideSides >= 2 && whiteOutsideTotalFrac > 0.48)) return -1;
 
-    sideScores.sort(function (x, y) { return x - y; });
-    sideP40.sort(function (x, y) { return x - y; });
-    // Every side must have real edge support (even allowing 20% finger occlusion, >=60% of each side must track an edge)
-    if (sideScores[0] < 7.5 || sideP40[0] < 5.5) return -1;
+    var byCov = sideStats.map(function (st) { return st.activeFrac; }).sort(function (a, b) { return a - b; });
+    var by60 = sideStats.map(function (st) { return st.top60; }).sort(function (a, b) { return a - b; });
+    var by40 = sideStats.map(function (st) { return st.top40; }).sort(function (a, b) { return a - b; });
 
-    var edgeScore = 0.25 * (sideScores[0] + sideScores[1] + sideScores[2] + sideScores[3]);
+    // Require 3 sides clearly tracked (>=45% coverage) AND allow heavy (~55-65%) occlusion on at most 1 side (>=28% anchor)
+    if (byCov[1] < 0.45 || by60[1] < 7.8) return -1;
+    if (byCov[0] < 0.28 || by40[0] < 7.2) return -1;
+
+    var edgeScore = 0.25 * (by60[0] + by60[1] + by60[2] + by60[3]);
+    var covBonus = 6.0 * (0.25 * (byCov[0] + byCov[1] + byCov[2] + byCov[3]));
     var contrastScore = contrastCnt ? contrastSum / contrastCnt : 0;
     if (edgeScore < 8.0 && contrastScore < 13.0) return -1;
 
@@ -925,19 +1390,22 @@
 
     var insideStrong = 0;
     for (var y = minY; y <= maxY; y++) {
-      // Intersect horizontal scanline y with the 4 edges (expanded slightly by 3px via tolerance)
-      var xs = [];
+      var rowMinX = 1e9, rowMaxX = -1e9, hitsX = 0;
       for (var e = 0; e < 4; e++) {
         var q0 = ordered[e], q1 = ordered[(e + 1) % 4];
-        var yMinE = Math.min(q0[1], q1[1]) - 0.01, yMaxE = Math.max(q0[1], q1[1]) + 0.01;
-        if (y >= yMinE && y <= yMaxE && Math.abs(q1[1] - q0[1]) > 1e-4) {
-          var tx = q0[0] + (y - q0[1]) * (q1[0] - q0[0]) / (q1[1] - q0[1]);
-          xs.push(tx);
+        var yMinE = q0[1] < q1[1] ? q0[1] - 0.01 : q1[1] - 0.01;
+        var yMaxE = q0[1] > q1[1] ? q0[1] + 0.01 : q1[1] + 0.01;
+        var dyE = q1[1] - q0[1];
+        if (y >= yMinE && y <= yMaxE && (dyE > 1e-4 || dyE < -1e-4)) {
+          var tx = q0[0] + (y - q0[1]) * (q1[0] - q0[0]) / dyE;
+          if (tx < rowMinX) rowMinX = tx;
+          if (tx > rowMaxX) rowMaxX = tx;
+          hitsX++;
         }
       }
-      if (xs.length < 2) continue;
-      var xLo = Math.max(2, Math.floor(Math.min.apply(null, xs)) - 3);
-      var xHi = Math.min(w - 3, Math.ceil(Math.max.apply(null, xs)) + 3);
+      if (hitsX < 2) continue;
+      var xLo = Math.max(2, Math.floor(rowMinX) - 3);
+      var xHi = Math.min(w - 3, Math.ceil(rowMaxX) + 3);
       var rowOff = y * w;
       for (var x = xLo; x <= xHi; x++) {
         if (strongEdges[rowOff + x]) insideStrong++;
@@ -946,11 +1414,11 @@
     var outsideStrong = Math.max(0, totalStrong - insideStrong);
     var outsideFrac = outsideStrong / Math.max(1, totalStrong);
 
-    var whiteOutsidePenalty = whiteOutsideSamples > 0 ? 40.0 * (whiteOutsideCount / whiteOutsideSamples) : 0;
+    var whiteOutsidePenalty = whiteOutsideSides >= 2 ? 24.0 * whiteOutsideTotalFrac : 0.0;
     var areaBonus = 12.0 * Math.sqrt(areaRatio);
-    var weakSidePenalty = sideScores[0] < 10.0 ? (10.0 - sideScores[0]) * 1.5 : 0;
+    var weakSidePenalty = by60[0] < 9.5 ? (9.5 - by60[0]) * 1.1 : 0;
 
-    return edgeScore + 0.35 * contrastScore + areaBonus - 6.0 * Math.min(0.65, outsideFrac) - whiteOutsidePenalty - weakSidePenalty;
+    return edgeScore + covBonus + 0.35 * contrastScore + areaBonus - 6.0 * Math.min(0.65, outsideFrac) - whiteOutsidePenalty - weakSidePenalty;
   }
 
   function _snapQuadOutward(quad, arrBlur, grayBlur, grad, w, h) {
@@ -974,30 +1442,30 @@
       }
 
       var maxOut = Math.min(18, Math.max(6, Math.round(slen * 0.06)));
-      // Sample reference interior paper color just inside current edge (-5px .. -9px)
-      var refR = 0, refG = 0, refB = 0, refCnt = 0, baseGrad = 0;
+      // Sample median reference interior paper tone (immune to partial finger/object occlusion)
+      var refRs = [], refGs = [], refBs = [], refGrays = [], baseGrad = 0;
       for (var k = 2; k <= 14; k++) {
         var t = k / 16.0;
         var bx = p0[0] + vx * t, by = p0[1] + vy * t;
         var rx = Math.round(bx - 6.0 * nxOut), ry = Math.round(by - 6.0 * nyOut);
         if (rx >= 0 && rx < w && ry >= 0 && ry < h) {
           var ri = (ry * w + rx) * 3;
-          refR += arrBlur[ri]; refG += arrBlur[ri + 1]; refB += arrBlur[ri + 2]; refCnt++;
+          refRs.push(arrBlur[ri]); refGs.push(arrBlur[ri + 1]); refBs.push(arrBlur[ri + 2]);
+          refGrays.push(grayBlur[ry * w + rx]);
         }
         var gx0 = Math.round(bx), gy0 = Math.round(by);
         if (gx0 >= 0 && gx0 < w && gy0 >= 0 && gy0 < h) baseGrad += grad[gy0 * w + gx0];
       }
-      if (!refCnt) { edgeLines.push([p0, [ux, uy]]); continue; }
-      refR /= refCnt; refG /= refCnt; refB /= refCnt;
-      var refGray = 0.299 * refR + 0.587 * refG + 0.114 * refB;
+      if (!refRs.length) { edgeLines.push([p0, [ux, uy]]); continue; }
+      var refR = _median(refRs), refG = _median(refGs), refB = _median(refBs);
+      var refGray = _median(refGrays);
       baseGrad /= 13.0;
 
-      // Test shifting the edge outward along (nxOut, nyOut); look for the outermost valid edge
-      // whose interior bridge still matches light/paper tones (so we rescue clipped white borders without grabbing table clutter)
+      // Test shifting the edge outward along (nxOut, nyOut); look for outermost valid edge
       var bestOff = 0;
       var bestMetric = -1e9;
       for (var off = -2; off <= maxOut; off++) {
-        var gSum = 0, cSum = 0, paperMatch = 0, okCnt = 0;
+        var gVals = [], cSum = 0, paperMatch = 0, okCnt = 0;
         for (var k2 = 2; k2 <= 14; k2++) {
           var t2 = k2 / 16.0;
           var cxp = p0[0] + vx * t2 + off * nxOut;
@@ -1006,11 +1474,10 @@
           var ix = Math.round(cxp - 3.0 * nxOut), iy = Math.round(cyp - 3.0 * nyOut);
           var ox = Math.round(cxp + 3.0 * nxOut), oy = Math.round(cyp + 3.0 * nyOut);
           if (px < 1 || px >= w - 1 || py < 1 || py >= h - 1 || ix < 0 || ix >= w || iy < 0 || iy >= h || ox < 0 || ox >= w || oy < 0 || oy >= h) continue;
-          gSum += grad[py * w + px];
+          gVals.push(grad[py * w + px]);
           var iIdx = (iy * w + ix) * 3, oIdx = (oy * w + ox) * 3;
           var cDiff = Math.hypot(arrBlur[iIdx] - arrBlur[oIdx], arrBlur[iIdx + 1] - arrBlur[oIdx + 1], arrBlur[iIdx + 2] - arrBlur[oIdx + 2]);
           cSum += cDiff;
-          // Inside at off-3 should still resemble bright/paper tones if stepping outward across a white border
           var inG = grayBlur[iy * w + ix];
           if (inG >= Math.max(150, refGray - 25) || Math.hypot(arrBlur[iIdx] - refR, arrBlur[iIdx + 1] - refG, arrBlur[iIdx + 2] - refB) < 28) {
             paperMatch++;
@@ -1018,13 +1485,17 @@
           okCnt++;
         }
         if (okCnt < 6) continue;
-        var gAvg = gSum / okCnt;
+        gVals.sort(function (a, b) { return b - a; });
+        var topK = Math.max(4, Math.ceil(gVals.length * 0.65));
+        var gTopSum = 0;
+        for (var gi = 0; gi < topK; gi++) gTopSum += gVals[gi];
+        var gTopAvg = gTopSum / topK;
         var cAvg = cSum / okCnt;
         var pFrac = paperMatch / okCnt;
-        if (off > 1 && pFrac < 0.55) break; // crossed off paper onto desk
-        var metric = gAvg + 0.32 * cAvg + (off > 0 ? 0.55 * off * pFrac : 0);
-        if (off === 0 && baseGrad > 25 && pFrac < 0.7) metric += 3.0;
-        if (metric > bestMetric && (off <= 1 || (gAvg >= Math.max(8.0, baseGrad * 0.55) && pFrac >= 0.6))) {
+        if (off > 1 && pFrac < 0.38) break;
+        var metric = gTopAvg + 0.32 * cAvg + (off > 0 ? 0.55 * off * pFrac : 0);
+        if (off === 0 && baseGrad > 25 && pFrac < 0.65) metric += 3.0;
+        if (metric > bestMetric && (off <= 1 || (gTopAvg >= Math.max(7.5, baseGrad * 0.50) && pFrac >= 0.42))) {
           bestMetric = metric;
           bestOff = off;
         }
@@ -1045,7 +1516,10 @@
   function _detectHoughQuadCandidates(arrBlur, grayBlur, grad, domGx, domGy, cannyEdges, w, h) {
     var diag = Math.ceil(Math.hypot(w, h));
     var rhoBins = diag + 1;
-    var acc = new Float32Array(180 * rhoBins);
+    var accSize = 180 * rhoBins;
+    if (!_houghAcc || _houghAcc.length < accSize) _houghAcc = new Float32Array(accSize);
+    else _houghAcc.fill(0, 0, accSize);
+    var acc = _houghAcc;
     var cosT = new Float32Array(180);
     var sinT = new Float32Array(180);
     var orientHist = new Float32Array(18); // 5-degree bins modulo 90 degrees
@@ -1082,24 +1556,34 @@
       }
     }
 
-    // Smooth circular 90-degree orientation histogram to find main orthogonal document pair (alpha, alpha + 90)
-    var bestAlphaBin = 0, bestAlphaScore = -1;
+    // Score orthogonal orientation bins and keep top 2 distinct pairs (resists large tilted hand/paper clutter)
+    var orientBinsScored = [];
     for (var b = 0; b < 18; b++) {
       var bPrev = (b + 17) % 18, bNext = (b + 1) % 18;
       var sc = orientHist[b] + 0.55 * (orientHist[bPrev] + orientHist[bNext]);
-      if (sc > bestAlphaScore) { bestAlphaScore = sc; bestAlphaBin = b; }
+      orientBinsScored.push({ bin: b, deg: b * 5.0 + 2.5, score: sc });
     }
-    var alpha = bestAlphaBin * 5.0 + 2.5;
-    var beta = (alpha + 90.0) % 180.0;
+    orientBinsScored.sort(function (a, b) { return b.score - a.score; });
 
-    var minPeakScore = Math.max(100.0, Math.min(w, h) * 2.4);
+    var orientPairs = [];
+    if (orientBinsScored.length) orientPairs.push(orientBinsScored[0].deg);
+    for (var oi = 1; oi < orientBinsScored.length && orientPairs.length < 2; oi++) {
+      var candDeg = orientBinsScored[oi].deg;
+      var dPair = Math.abs(candDeg - orientPairs[0]);
+      if (dPair > 45.0) dPair = 90.0 - dPair;
+      if (dPair >= 15.0 && orientBinsScored[oi].score >= orientBinsScored[0].score * 0.35) {
+        orientPairs.push(candDeg);
+      }
+    }
+
+    // Lowered peak floor preserves edges with up to ~55% occlusion
+    var minPeakScore = Math.max(52.0, Math.min(w, h) * 1.15);
     var rawPeaks = [];
     for (var th2 = 0; th2 < 180; th2++) {
       var rowA = th2 * rhoBins;
       for (var r2 = 1; r2 < rhoBins - 1; r2++) {
         var v = acc[rowA + r2];
         if (v < minPeakScore) continue;
-        // Local 3x3 NMS check in Hough space
         if (v >= acc[rowA + r2 - 1] && v >= acc[rowA + r2 + 1]) {
           rawPeaks.push({ theta: th2, rho: r2 * 2.0 - diag, score: v });
         }
@@ -1108,8 +1592,8 @@
     rawPeaks.sort(function (a, b) { return b.score - a.score; });
 
     var peaks = [];
-    var minSep = Math.max(9.0, Math.min(w, h) * 0.04);
-    for (var pi = 0; pi < rawPeaks.length && peaks.length < 72; pi++) {
+    var minSep = Math.max(8.0, Math.min(w, h) * 0.035);
+    for (var pi = 0; pi < rawPeaks.length && peaks.length < 90; pi++) {
       var cand = rawPeaks[pi];
       var dup = false;
       for (var pj = 0; pj < peaks.length; pj++) {
@@ -1120,7 +1604,7 @@
           dTh = 180 - dTh;
           cRho = -cRho;
         }
-        if (dTh <= 9 && Math.abs(cRho - eRho) <= minSep) {
+        if (dTh <= 8 && Math.abs(cRho - eRho) <= minSep) {
           dup = true; break;
         }
       }
@@ -1139,86 +1623,90 @@
           var nx = cosT[pk.theta], ny = sinT[pk.theta], rr = pk.rho;
           if (nx * ux + ny * uy < 0) { nx = -nx; ny = -ny; rr = -rr; }
           var p0 = [rr * nx, rr * ny];
-          all.push({
-            pt: p0,
-            dir: [-ny, nx],
-            nx: nx,
-            ny: ny,
-            proj: rr,
-            score: pk.score
-          });
+          all.push({ pt: p0, dir: [-ny, nx], nx: nx, ny: ny, proj: rr, score: pk.score });
         }
       }
-      if (all.length <= 8) return all;
+      if (all.length <= 7) return all;
 
-      // Keep both strongest vote lines AND outermost strong lines so internal text/table rows never crowd out page edges
       var maxScore = all[0].score;
-      var strong = all.filter(function (l) { return l.score >= maxScore * 0.24; });
+      var strong = all.filter(function (l) { return l.score >= maxScore * 0.18; });
       var out = all.slice(0, 4);
       var byProj = strong.slice().sort(function (a, b) { return a.proj - b.proj; });
-      var extremes = byProj.slice(0, 3).concat(byProj.slice(-3));
+      var extremes = byProj.slice(0, 2).concat(byProj.slice(-2));
       for (var ei = 0; ei < extremes.length; ei++) {
         if (out.indexOf(extremes[ei]) === -1) out.push(extremes[ei]);
       }
-      return out.slice(0, 9);
+      return out.slice(0, 7);
     }
-
-    var famA = assignFamily(alpha);
-    var famB = assignFamily(beta);
-    if (famA.length < 2 || famB.length < 2) return [];
 
     var minSideGap = Math.min(w, h) * 0.16;
     var ranked = [];
-    for (var a1 = 0; a1 < famA.length; a1++) {
-      for (var a2 = a1 + 1; a2 < famA.length; a2++) {
-        if (Math.abs(famA[a1].proj - famA[a2].proj) < minSideGap) continue;
-        for (var b1 = 0; b1 < famB.length; b1++) {
-          for (var b2 = b1 + 1; b2 < famB.length; b2++) {
-            if (Math.abs(famB[b1].proj - famB[b2].proj) < minSideGap) continue;
-            var c1 = _lineIntersection(famA[a1].pt, famA[a1].dir, famB[b1].pt, famB[b1].dir);
-            var c2 = _lineIntersection(famA[a1].pt, famA[a1].dir, famB[b2].pt, famB[b2].dir);
-            var c3 = _lineIntersection(famA[a2].pt, famA[a2].dir, famB[b2].pt, famB[b2].dir);
-            var c4 = _lineIntersection(famA[a2].pt, famA[a2].dir, famB[b1].pt, famB[b1].dir);
-            if (!c1 || !c2 || !c3 || !c4) continue;
+    for (var opIdx = 0; opIdx < orientPairs.length; opIdx++) {
+      var alpha = orientPairs[opIdx];
+      var beta = (alpha + 90.0) % 180.0;
+      var famA = assignFamily(alpha);
+      var famB = assignFamily(beta);
+      if (famA.length < 2 || famB.length < 2) continue;
 
-            var q = [c1, c2, c3, c4];
-            var outOfBounds = false;
-            for (var vi = 0; vi < 4; vi++) {
-              if (q[vi][0] < -0.06 * w || q[vi][0] > 1.06 * w || q[vi][1] < -0.06 * h || q[vi][1] > 1.06 * h) {
-                outOfBounds = true; break;
-              }
-              q[vi] = [Math.max(0, Math.min(w - 1, q[vi][0])), Math.max(0, Math.min(h - 1, q[vi][1]))];
-            }
-            if (outOfBounds) continue;
+      for (var a1 = 0; a1 < famA.length; a1++) {
+        for (var a2 = a1 + 1; a2 < famA.length; a2++) {
+          if (Math.abs(famA[a1].proj - famA[a2].proj) < minSideGap) continue;
+          for (var b1 = 0; b1 < famB.length; b1++) {
+            for (var b2 = b1 + 1; b2 < famB.length; b2++) {
+              if (Math.abs(famB[b1].proj - famB[b2].proj) < minSideGap) continue;
+              var c1 = _lineIntersection(famA[a1].pt, famA[a1].dir, famB[b1].pt, famB[b1].dir);
+              var c2 = _lineIntersection(famA[a1].pt, famA[a1].dir, famB[b2].pt, famB[b2].dir);
+              var c3 = _lineIntersection(famA[a2].pt, famA[a2].dir, famB[b2].pt, famB[b2].dir);
+              var c4 = _lineIntersection(famA[a2].pt, famA[a2].dir, famB[b1].pt, famB[b1].dir);
+              if (!c1 || !c2 || !c3 || !c4) continue;
 
-            var oq = orderCorners(q);
-            var qArea = 0;
-            for (var ai = 0; ai < 4; ai++) {
-              var pa = oq[ai], pb = oq[(ai + 1) % 4];
-              qArea += pa[0] * pb[1] - pb[0] * pa[1];
-            }
-            qArea = 0.5 * Math.abs(qArea);
-            var qRatio = qArea / Math.max(1, w * h);
-            if (qRatio < 0.08 || qRatio > 0.94) continue;
-
-            // Fast perimeter Canny + contrast pre-score
-            var perimSupport = 0, perimTot = 0;
-            for (var s = 0; s < 4; s++) {
-              var s0 = oq[s], s1 = oq[(s + 1) % 4];
-              for (var k = 1; k < 12; k++) {
-                var t = k / 12.0;
-                var px = Math.round(s0[0] + (s1[0] - s0[0]) * t);
-                var py = Math.round(s0[1] + (s1[1] - s0[1]) * t);
-                if (px >= 1 && px < w - 1 && py >= 1 && py < h - 1) {
-                  perimTot++;
-                  if (cannyEdges[py * w + px] || grad[py * w + px] > 14.0) perimSupport++;
+              var q = [c1, c2, c3, c4];
+              var outOfBounds = false;
+              for (var vi = 0; vi < 4; vi++) {
+                if (q[vi][0] < -0.06 * w || q[vi][0] > 1.06 * w || q[vi][1] < -0.06 * h || q[vi][1] > 1.06 * h) {
+                  outOfBounds = true; break;
                 }
+                q[vi] = [Math.max(0, Math.min(w - 1, q[vi][0])), Math.max(0, Math.min(h - 1, q[vi][1]))];
               }
+              if (outOfBounds) continue;
+
+              var oq = orderCorners(q);
+              var qArea = 0;
+              for (var ai = 0; ai < 4; ai++) {
+                var pa = oq[ai], pb = oq[(ai + 1) % 4];
+                qArea += pa[0] * pb[1] - pb[0] * pa[1];
+              }
+              qArea = 0.5 * Math.abs(qArea);
+              var qRatio = qArea / Math.max(1, w * h);
+              if (qRatio < 0.08 || qRatio > 0.94) continue;
+
+              // Fast occlusion-resilient perimeter pre-score (18 samples/side with +-1px Canny tolerance)
+              var sideSupports = [];
+              for (var s = 0; s < 4; s++) {
+                var s0 = oq[s], s1 = oq[(s + 1) % 4];
+                var hitS = 0, totS = 0;
+                for (var k = 1; k < 19; k++) {
+                  var t = k / 19.0;
+                  var px = Math.round(s0[0] + (s1[0] - s0[0]) * t);
+                  var py = Math.round(s0[1] + (s1[1] - s0[1]) * t);
+                  if (px < 1 || px >= w - 1 || py < 1 || py >= h - 1) continue;
+                  totS++;
+                  var rRow = py * w;
+                  if (cannyEdges[rRow + px] || cannyEdges[rRow + px - 1] || cannyEdges[rRow + px + 1] ||
+                      cannyEdges[(py - 1) * w + px] || cannyEdges[(py + 1) * w + px] || grad[rRow + px] > 14.0) {
+                    hitS++;
+                  }
+                }
+                sideSupports.push(totS ? hitS / totS : 0);
+              }
+              sideSupports.sort(function (a, b) { return a - b; });
+              if (sideSupports[0] < 0.25 || sideSupports[1] < 0.42) continue;
+              var trimSup = (sideSupports[0] * 0.6 + sideSupports[1] + sideSupports[2] + sideSupports[3]) / 3.6;
+
+              var quickScore = trimSup * 42.0 + Math.sqrt(qRatio) * 14.0 +
+                0.004 * Math.min(4000, famA[a1].score + famA[a2].score + famB[b1].score + famB[b2].score);
+              ranked.push({ quad: oq, quick: quickScore });
             }
-            if (!perimTot) continue;
-            var quickScore = (perimSupport / perimTot) * 40.0 + Math.sqrt(qRatio) * 14.0 +
-              0.004 * Math.min(4000, famA[a1].score + famA[a2].score + famB[b1].score + famB[b2].score);
-            ranked.push({ quad: oq, quick: quickScore });
           }
         }
       }
@@ -1226,7 +1714,7 @@
 
     ranked.sort(function (a, b) { return b.quick - a.quick; });
     var out = [];
-    for (var ri = 0; ri < Math.min(12, ranked.length); ri++) out.push(ranked[ri].quad);
+    for (var ri = 0; ri < Math.min(6, ranked.length); ri++) out.push(ranked[ri].quad);
     return out;
   }
 
@@ -1246,9 +1734,11 @@
     sctx.drawImage(srcCanvas, 0, 0, sw, sh);
     var rgba = sctx.getImageData(0, 0, sw, sh).data;
     var len = sw * sh;
+    _ensureImagePool(len);
+    _ensureMorphScratch(len);
 
-    // Separable 5x5 Gaussian blur ([1, 4, 6, 4, 1] / 16)
-    var tmpH = new Float32Array(len * 3);
+    // Separable 5x5 Gaussian blur ([1, 4, 6, 4, 1] / 16) reusing module typed-array pool
+    var tmpH = _poolTmpH;
     for (var y = 0; y < sh; y++) {
       var yOff = y * sw;
       for (var x = 0; x < sw; x++) {
@@ -1262,9 +1752,9 @@
         tmpH[o3 + 2] = (rgba[iM2 + 2] + 4 * rgba[iM1 + 2] + 6 * rgba[i0 + 2] + 4 * rgba[iP1 + 2] + rgba[iP2 + 2]) / 16.0;
       }
     }
-    var arrBlur = new Float32Array(len * 3);
-    var grayBlur = new Float32Array(len);
-    var grayU8 = new Uint8Array(len);
+    var arrBlur = _poolArrBlur;
+    var grayBlur = _poolGrayBlur;
+    var grayU8 = _poolGrayU8;
     for (var yB = 0; yB < sh; yB++) {
       var yM2 = Math.max(0, yB - 2) * sw, yM1 = Math.max(0, yB - 1) * sw, y0 = yB * sw;
       var yP1 = Math.min(sh - 1, yB + 1) * sw, yP2 = Math.min(sh - 1, yB + 2) * sw;
@@ -1282,10 +1772,11 @@
     }
 
     // Multi-channel Sobel gradient + dominant signed orientation (domGx, domGy)
-    var grad = new Float32Array(len);
-    var domGx = new Float32Array(len);
-    var domGy = new Float32Array(len);
-    var gradSamples = [];
+    var grad = _poolGrad;
+    var domGx = _poolDomGx;
+    var domGy = _poolDomGy;
+    var gradSamples = _poolGradSmp;
+    var gradSmpLen = 0;
     for (var y2 = 0; y2 < sh; y2++) {
       var yUp = Math.max(0, y2 - 1) * sw, yMid = y2 * sw, yDn = Math.min(sh - 1, y2 + 1) * sw;
       for (var x2 = 0; x2 < sw; x2++) {
@@ -1309,13 +1800,15 @@
 
         var gMag = Math.sqrt(0.65 * Math.max(g0, g1, g2) + 0.35 * ((g0 + g1 + g2) / 3.0));
         grad[idx2] = gMag;
-        if ((x2 & 1) === 0 && (y2 & 1) === 0) gradSamples.push(gMag);
+        if ((x2 & 1) === 0 && (y2 & 1) === 0) gradSamples[gradSmpLen++] = gMag;
       }
     }
 
     // 4-Direction Canny Non-Maximum Suppression (NMS) + Hysteresis
-    var nms = new Float32Array(len);
-    var nmsSamples = [];
+    var nms = _poolNms;
+    nms.fill(0, 0, len);
+    var nmsSamples = _poolNmsSmp;
+    var nmsSmpLen = 0;
     for (var yn = 1; yn < sh - 1; yn++) {
       var rn = yn * sw;
       for (var xn = 1; xn < sw - 1; xn++) {
@@ -1336,14 +1829,15 @@
         }
         if (gC >= gA && gC >= gB) {
           nms[idn] = gC;
-          if ((xn & 1) === 0 && (yn & 1) === 0) nmsSamples.push(gC);
+          if ((xn & 1) === 0 && (yn & 1) === 0) nmsSamples[nmsSmpLen++] = gC;
         }
       }
     }
 
-    var cannyHi = Math.max(18.0, nmsSamples.length ? _percentile(nmsSamples, 86) : 22.0);
+    var cannyHi = Math.max(18.0, nmsSmpLen ? _percentile(nmsSamples.subarray(0, nmsSmpLen), 86) : 22.0);
     var cannyLo = Math.max(7.0, cannyHi * 0.40);
-    var cannyEdges = new Uint8Array(len);
+    var cannyEdges = _poolCanny;
+    cannyEdges.fill(0, 0, len);
     var stack = [];
     for (var ci0 = 0; ci0 < len; ci0++) {
       if (nms[ci0] >= cannyHi) { cannyEdges[ci0] = 1; stack.push(ci0); }
@@ -1367,74 +1861,105 @@
       }
     }
 
-    // Border strip background color estimation
+    // Fast histogram-based border strip background estimation (zero per-pixel arrays)
     var m = Math.max(3, Math.floor(Math.min(sw, sh) / 30));
-    var strips = [[], [], [], []];
+    var sHistR = [new Int32Array(256), new Int32Array(256), new Int32Array(256), new Int32Array(256)];
+    var sHistG = [new Int32Array(256), new Int32Array(256), new Int32Array(256), new Int32Array(256)];
+    var sHistB = [new Int32Array(256), new Int32Array(256), new Int32Array(256), new Int32Array(256)];
+    var sHistGray = [new Int32Array(256), new Int32Array(256), new Int32Array(256), new Int32Array(256)];
+    var sCnt = [0, 0, 0, 0];
+    var allHistR = new Int32Array(256), allHistG = new Int32Array(256), allHistB = new Int32Array(256);
+    var allCnt = 0;
+
+    function addStripSample(si, pixIdx) {
+      var j3 = pixIdx * 3;
+      var rU = arrBlur[j3] < 0 ? 0 : (arrBlur[j3] > 255 ? 255 : (arrBlur[j3] + 0.5) | 0);
+      var gU = arrBlur[j3 + 1] < 0 ? 0 : (arrBlur[j3 + 1] > 255 ? 255 : (arrBlur[j3 + 1] + 0.5) | 0);
+      var bU = arrBlur[j3 + 2] < 0 ? 0 : (arrBlur[j3 + 2] > 255 ? 255 : (arrBlur[j3 + 2] + 0.5) | 0);
+      sHistR[si][rU]++; sHistG[si][gU]++; sHistB[si][bU]++;
+      sHistGray[si][grayU8[pixIdx]]++;
+      sCnt[si]++;
+      allHistR[rU]++; allHistG[gU]++; allHistB[bU]++;
+      allCnt++;
+    }
+
     for (var sy = 0; sy < sh; sy++) {
+      var yOffS = sy * sw;
       for (var sx = 0; sx < sw; sx++) {
-        var idx3 = (sy * sw + sx) * 3;
-        var rgb = [arrBlur[idx3], arrBlur[idx3 + 1], arrBlur[idx3 + 2]];
-        if (sy < m) strips[0].push(rgb);
-        if (sy >= sh - m) strips[1].push(rgb);
-        if (sx < m) strips[2].push(rgb);
-        if (sx >= sw - m) strips[3].push(rgb);
+        var pixIdx = yOffS + sx;
+        if (sy < m) addStripSample(0, pixIdx);
+        if (sy >= sh - m) addStripSample(1, pixIdx);
+        if (sx < m) addStripSample(2, pixIdx);
+        if (sx >= sw - m) addStripSample(3, pixIdx);
       }
     }
-    var edgeMeds = strips.map(function (st) {
+
+    var edgeMeds = [0, 1, 2, 3].map(function (si) {
       return [
-        _median(st.map(function (v) { return v[0]; })),
-        _median(st.map(function (v) { return v[1]; })),
-        _median(st.map(function (v) { return v[2]; }))
+        _histMedianFromCounts(sHistR[si], sCnt[si]),
+        _histMedianFromCounts(sHistG[si], sCnt[si]),
+        _histMedianFromCounts(sHistB[si], sCnt[si])
       ];
     });
-    var allBorder = strips[0].concat(strips[1], strips[2], strips[3]);
     var bgMed = [
-      _median(allBorder.map(function (v) { return v[0]; })),
-      _median(allBorder.map(function (v) { return v[1]; })),
-      _median(allBorder.map(function (v) { return v[2]; }))
+      _histMedianFromCounts(allHistR, allCnt),
+      _histMedianFromCounts(allHistG, allCnt),
+      _histMedianFromCounts(allHistB, allCnt)
     ];
-    var absDevs = [];
-    for (var bi = 0; bi < allBorder.length; bi++) {
-      absDevs.push(Math.abs(allBorder[bi][0] - bgMed[0]));
-      absDevs.push(Math.abs(allBorder[bi][1] - bgMed[1]));
-      absDevs.push(Math.abs(allBorder[bi][2] - bgMed[2]));
+    var madHist = new Int32Array(256);
+    var mR = Math.round(bgMed[0]), mG = Math.round(bgMed[1]), mB = Math.round(bgMed[2]);
+    for (var hb = 0; hb < 256; hb++) {
+      if (allHistR[hb]) madHist[Math.abs(hb - mR)] += allHistR[hb];
+      if (allHistG[hb]) madHist[Math.abs(hb - mG)] += allHistG[hb];
+      if (allHistB[hb]) madHist[Math.abs(hb - mB)] += allHistB[hb];
     }
-    var bgMad = _median(absDevs);
+    var bgMad = _histMedianFromCounts(madHist, allCnt * 3);
 
-    var consistentStrips = [];
+    var consistentIdx = [];
     for (var sIdx = 0; sIdx < 4; sIdx++) {
       var cnt = 0;
       for (var oIdx = 0; oIdx < 4; oIdx++) {
         var dist = Math.hypot(edgeMeds[sIdx][0] - edgeMeds[oIdx][0], edgeMeds[sIdx][1] - edgeMeds[oIdx][1], edgeMeds[sIdx][2] - edgeMeds[oIdx][2]);
         if (dist < 38.0) cnt++;
       }
-      if (cnt >= 3) consistentStrips.push(strips[sIdx]);
+      if (cnt >= 3) consistentIdx.push(sIdx);
     }
     var consistentBg = bgMed;
-    if (consistentStrips.length >= 3) {
-      var joined = [];
-      consistentStrips.forEach(function (st) { joined = joined.concat(st); });
+    if (consistentIdx.length >= 3) {
+      var cHistR = new Int32Array(256), cHistG = new Int32Array(256), cHistB = new Int32Array(256);
+      var cCnt = 0;
+      for (var ci2 = 0; ci2 < consistentIdx.length; ci2++) {
+        var cs = consistentIdx[ci2];
+        cCnt += sCnt[cs];
+        for (var hb2 = 0; hb2 < 256; hb2++) {
+          cHistR[hb2] += sHistR[cs][hb2];
+          cHistG[hb2] += sHistG[cs][hb2];
+          cHistB[hb2] += sHistB[cs][hb2];
+        }
+      }
       consistentBg = [
-        _median(joined.map(function (v) { return v[0]; })),
-        _median(joined.map(function (v) { return v[1]; })),
-        _median(joined.map(function (v) { return v[2]; }))
+        _histMedianFromCounts(cHistR, cCnt),
+        _histMedianFromCounts(cHistG, cCnt),
+        _histMedianFromCounts(cHistB, cCnt)
       ];
     }
 
-    // Foreground Candidate 1: Background RGB distance
+    // Foreground Candidate 1..6 reusing preallocated mask pool (0..9)
+    var candSlot = 0;
+    var candidates = [];
     var tBg = Math.max(20.0, Math.min(56.0, bgMad * 3.3 + 14.0));
-    var cand1 = new Uint8Array(len);
+    var cand1 = _poolCandMasks[candSlot++];
     for (var i2 = 0; i2 < len; i2++) {
       var j3 = i2 * 3;
-      var d = Math.hypot(arrBlur[j3] - consistentBg[0], arrBlur[j3 + 1] - consistentBg[1], arrBlur[j3 + 2] - consistentBg[2]);
-      cand1[i2] = d > tBg ? 1 : 0;
+      var d0 = arrBlur[j3] - consistentBg[0], d1 = arrBlur[j3 + 1] - consistentBg[1], d2 = arrBlur[j3 + 2] - consistentBg[2];
+      cand1[i2] = (d0 * d0 + d1 * d1 + d2 * d2) > (tBg * tBg) ? 1 : 0;
     }
-    var candidates = [cand1];
+    candidates.push({ mask: cand1, mode: 'raw' });
 
     // Candidate 2: White-paper desk fallback
     var bgMean = (consistentBg[0] + consistentBg[1] + consistentBg[2]) / 3.0;
     if (bgMean > 196.0 && bgMad < 22.0) {
-      var cand2 = new Uint8Array(len);
+      var cand2 = _poolCandMasks[candSlot++];
       for (var k2 = 0; k2 < len; k2++) {
         var k3 = k2 * 3;
         var r = arrBlur[k3], g = arrBlur[k3 + 1], b = arrBlur[k3 + 2];
@@ -1442,26 +1967,26 @@
         var dark = bgMean - grayBlur[k2];
         cand2[k2] = (dark > 12.0 || sat > 13.0 || grad[k2] > 14.0) ? 1 : 0;
       }
-      candidates.push(cand2);
+      candidates.push({ mask: cand2, mode: 'raw' });
     }
 
     // Candidate 3: Bright-paper Otsu & slightly lifted Otsu masks (robust under cluttered borders)
     var otsuTh = _otsuThreshold(grayU8);
-    var candOtsu = new Uint8Array(len);
-    var candOtsuTight = new Uint8Array(len);
+    var candOtsu = _poolCandMasks[candSlot++];
+    var candOtsuTight = _poolCandMasks[candSlot++];
     var tightTh = Math.min(225, otsuTh + 14);
     for (var oi = 0; oi < len; oi++) {
       candOtsu[oi] = grayU8[oi] >= otsuTh ? 1 : 0;
       candOtsuTight[oi] = grayU8[oi] >= tightTh ? 1 : 0;
     }
-    candidates.push(candOtsu, candOtsuTight);
+    candidates.push({ mask: candOtsu, mode: 'raw' }, { mask: candOtsuTight, mode: 'raw' });
 
     // Candidate 4: Border-fitted linear plane illumination-normalized foreground mask (lamp gradient resistance)
-    var topGray = _median(strips[0].map(function (v) { return 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]; }));
-    var botGray = _median(strips[1].map(function (v) { return 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]; }));
-    var leftGray = _median(strips[2].map(function (v) { return 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]; }));
-    var rightGray = _median(strips[3].map(function (v) { return 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]; }));
-    var candIllum = new Uint8Array(len);
+    var topGray = _histMedianFromCounts(sHistGray[0], sCnt[0]);
+    var botGray = _histMedianFromCounts(sHistGray[1], sCnt[1]);
+    var leftGray = _histMedianFromCounts(sHistGray[2], sCnt[2]);
+    var rightGray = _histMedianFromCounts(sHistGray[3], sCnt[3]);
+    var candIllum = _poolCandMasks[candSlot++];
     for (var iy = 0; iy < sh; iy++) {
       var ty = iy / Math.max(1, sh - 1);
       var vertEst = topGray * (1 - ty) + botGray * ty;
@@ -1473,21 +1998,35 @@
         candIllum[idxI] = (grayBlur[idxI] / bgEst > 1.16 || grayBlur[idxI] - bgEst > 18.0) ? 1 : 0;
       }
     }
-    candidates.push(candIllum);
+    candidates.push({ mask: candIllum, mode: 'raw' });
 
     // Candidate 5: Closed Canny contour mask (handles glossy/colored cards & uneven wood desks)
     var rClose = Math.max(3, Math.floor(Math.min(sw, sh) / 26));
-    candidates.push(_binaryErode(_fillHoles(_binaryDilate(cannyEdges, sw, sh, rClose, 0), sw, sh), sw, sh, Math.max(1, rClose - 1)));
+    _binaryDilateInto(cannyEdges, sw, sh, rClose, 0, _morphOutA);
+    _fillHolesInPlace(_morphOutA, sw, sh, _morphOutA);
+    candidates.push({ mask: _binaryErodeInto(_morphOutA, sw, sh, Math.max(1, rClose - 1), _poolCandMasks[candSlot++]), mode: 'closed' });
 
-    if (consistentStrips.length >= 3) {
-      var combSeed = new Uint8Array(len);
+    if (consistentIdx.length >= 3) {
+      var combSeed = _poolCandMasks[candSlot++];
       for (var cb = 0; cb < len; cb++) combSeed[cb] = (cand1[cb] || cannyEdges[cb]) ? 1 : 0;
-      candidates.push(_binaryErode(_fillHoles(_binaryDilate(combSeed, sw, sh, rClose, 0), sw, sh), sw, sh, Math.max(1, rClose - 1)));
+      _binaryDilateInto(combSeed, sw, sh, rClose, 0, _morphOutA);
+      _fillHolesInPlace(_morphOutA, sw, sh, _morphOutA);
+      candidates.push({ mask: _binaryErodeInto(_morphOutA, sw, sh, Math.max(1, rClose - 1), combSeed), mode: 'closed' });
     }
 
+    // Candidate 6: Morphologically opened finger-shaving masks (detaches protruding fingers/pens cleanly)
+    var rOpen = Math.max(4, Math.floor(Math.min(sw, sh) / 24));
+    _binaryErodeInto(cand1, sw, sh, rOpen, _morphOutA);
+    candidates.push({ mask: _binaryDilateInto(_morphOutA, sw, sh, rOpen, 0, _poolCandMasks[candSlot++]), mode: 'opened' });
+    _binaryErodeInto(candOtsu, sw, sh, rOpen, _morphOutA);
+    candidates.push({ mask: _binaryDilateInto(_morphOutA, sw, sh, rOpen, 0, _poolCandMasks[candSlot++]), mode: 'opened' });
+    _binaryErodeInto(candIllum, sw, sh, rOpen, _morphOutA);
+    candidates.push({ mask: _binaryDilateInto(_morphOutA, sw, sh, rOpen, 0, _poolCandMasks[candSlot++]), mode: 'opened' });
+
     // Strong edge map for fast scanline outside-clutter scoring
-    var strongTh = Math.max(20.0, _percentile(gradSamples, 86));
-    var strongEdges = new Uint8Array(len);
+    var strongTh = Math.max(20.0, _percentile(gradSamples.subarray(0, gradSmpLen), 86));
+    var strongEdges = _poolStrong;
+    strongEdges.fill(0, 0, len);
     var totalStrong = 0;
     for (var y3 = 2; y3 < sh - 2; y3++) {
       for (var x3 = 2; x3 < sw - 2; x3++) {
@@ -1498,27 +2037,89 @@
 
     var bestScore = -1.0;
     var bestQuad = null;
+    var seenQuadKeys = new Set();
+    var seenRansacKeys = new Set();
+    var seenSnapKeys = new Set();
 
-    function evalQuadAndSnapped(qCand) {
-      var scRaw = _scoreQuadCandidate(qCand, arrBlur, grayBlur, grad, strongEdges, totalStrong, sw, sh, consistentBg);
-      if (scRaw > bestScore) { bestScore = scRaw; bestQuad = orderCorners(qCand); }
-      var qSnapped = _snapQuadOutward(qCand, arrBlur, grayBlur, grad, sw, sh);
-      var scSnap = _scoreQuadCandidate(qSnapped, arrBlur, grayBlur, grad, strongEdges, totalStrong, sw, sh, consistentBg);
-      if (scSnap > bestScore) { bestScore = scSnap; bestQuad = orderCorners(qSnapped); }
+    function quadKey(oq, step) {
+      var key = '';
+      for (var qi = 0; qi < 4; qi++) key += Math.round(oq[qi][0] / step) + ',' + Math.round(oq[qi][1] / step) + ';';
+      return key;
     }
 
-    // Strategy A: Morphological Region Candidates
+    function testCandidate(qRaw) {
+      if (!qRaw || qRaw.length !== 4) return;
+      var oq = orderCorners(qRaw);
+      var key = quadKey(oq, 3);
+      if (seenQuadKeys.has(key)) return;
+      seenQuadKeys.add(key);
+
+      var sc = _scoreQuadCandidate(oq, arrBlur, grayBlur, grad, domGx, domGy, strongEdges, totalStrong, sw, sh, consistentBg);
+      if (sc > bestScore) { bestScore = sc; bestQuad = oq; }
+    }
+
+    function runSnapUnique(oq) {
+      var sk = quadKey(oq, 3);
+      if (seenSnapKeys.has(sk)) return;
+      seenSnapKeys.add(sk);
+      testCandidate(_snapQuadOutward(oq, arrBlur, grayBlur, grad, sw, sh));
+    }
+
+    function evalQuadAndSnapped(qCand) {
+      if (!qCand || qCand.length !== 4) return;
+      var oq = orderCorners(qCand);
+      testCandidate(oq);
+      var rk = quadKey(oq, 4);
+      var qRansac = null;
+      if (!seenRansacKeys.has(rk)) {
+        seenRansacKeys.add(rk);
+        qRansac = _refineQuadEdgesRansac(oq, cannyEdges, grad, domGx, domGy, sw, sh);
+        testCandidate(qRansac);
+      }
+      runSnapUnique(oq);
+      if (qRansac) runSnapUnique(qRansac);
+    }
+
+    // Strategy A: Morphological Region Candidates (reusing scratch buffers & deduplicating near-identical masks)
+    var maskGridStep = Math.max(1, Math.floor(len / 320));
+    var processedMasks = [];
     for (var ci = 0; ci < candidates.length; ci++) {
-      var cleaned = _binaryErode(_fillHoles(_binaryDilate(candidates[ci], sw, sh, 2, 0), sw, sh), sw, sh, 2);
-      var comp = _largestComponent(cleaned, sw, sh);
+      var candEntry = candidates[ci];
+      var curCand = candEntry.mask;
+      var curMode = candEntry.mode;
+      var isDupMask = false;
+      for (var pi = 0; pi < processedMasks.length; pi++) {
+        var prevCand = processedMasks[pi];
+        var same = 0, tot = 0;
+        for (var gi = 0; gi < len; gi += maskGridStep) {
+          tot++;
+          if (curCand[gi] === prevCand[gi]) same++;
+        }
+        if (same >= tot * 0.98) { isDupMask = true; break; }
+      }
+      if (isDupMask) continue;
+      processedMasks.push(curCand);
+
+      var compSrc = curCand;
+      if (curMode === 'raw') {
+        _binaryDilateInto(curCand, sw, sh, 2, 0, _morphOutA);
+        _fillHolesInPlace(_morphOutA, sw, sh, _morphOutA);
+        compSrc = _binaryErodeInto(_morphOutA, sw, sh, 2, _morphOutB);
+      } else if (curMode === 'opened') {
+        compSrc = _fillHolesInPlace(curCand, sw, sh, _morphOutA);
+      }
+      var comp = _largestComponentInto(compSrc, sw, sh, _morphCompMask);
       if (!comp) continue;
 
-      var erodedComp = _binaryErode(comp, sw, sh, 1);
       var bPts = [];
       for (var by = 0; by < sh; by++) {
+        var rOffB = by * sw;
+        var edgeY = (by === 0 || by === sh - 1);
         for (var bx = 0; bx < sw; bx++) {
-          var bi2 = by * sw + bx;
-          if (comp[bi2] && !erodedComp[bi2]) bPts.push([bx, by]);
+          var bi2 = rOffB + bx;
+          if (comp[bi2] && (edgeY || bx === 0 || bx === sw - 1 || !comp[bi2 - 1] || !comp[bi2 + 1] || !comp[bi2 - sw] || !comp[bi2 + sw])) {
+            bPts.push([bx, by]);
+          }
         }
       }
       if (bPts.length < 18) continue;
@@ -1527,7 +2128,13 @@
       var rect = _minAreaRect(hull);
       var quad = _refinePerspectiveQuad(rect, bPts, grad, sw, sh);
       evalQuadAndSnapped(quad);
-      evalQuadAndSnapped(rect);
+      var maxCornerShift = 0;
+      for (var dq = 0; dq < 4; dq++) {
+        var dCorner = Math.hypot(quad[dq][0] - rect[dq][0], quad[dq][1] - rect[dq][1]);
+        if (dCorner > maxCornerShift) maxCornerShift = dCorner;
+      }
+      if (maxCornerShift > 8.0) evalQuadAndSnapped(rect);
+      else testCandidate(rect);
     }
 
     // Strategy B: Dominant 4-Line Gradient-Oriented Hough Quad (handles fingers/shadows/cluttered desks)
