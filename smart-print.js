@@ -31,7 +31,9 @@ function installSmartPaper(getSession){
     <option value="default">Printer default</option><option value="bw">Black &amp; White</option><option value="color">Colour</option>
   </select></label>
   <button id="spp-check" type="button" class="bg-slate-700 rounded p-2">Check printer</button>
+  <button id="spp-test" type="button" class="bg-slate-700 rounded p-2 disabled:opacity-40">Test Print (A4)</button>
   <button id="spp-print" type="button" disabled class="bg-blue-600 disabled:opacity-40 rounded p-2 font-bold">Print</button></div>
+  <div id="spp-test-note" role="status" class="text-sm mt-2">A4 test · Four faint outside marks only · Centred where possible</div>
   <div class="mt-3 border border-slate-700 rounded p-3 space-y-2"><b class="text-sm">Saved templates</b><div class="flex flex-wrap gap-2 items-center text-sm"><select id="spp-template" aria-label="Saved templates" class="bg-slate-800 rounded p-2"><option value="">Select template</option></select><button id="spp-load" class="bg-slate-700 rounded p-2" type="button">Load</button><button id="spp-save" class="bg-slate-700 rounded p-2" type="button">Save as template</button><button id="spp-update" class="bg-slate-700 rounded p-2" type="button">Update</button><button id="spp-rename" class="bg-slate-700 rounded p-2" type="button">Rename</button><button id="spp-delete" class="bg-slate-700 rounded p-2" type="button">Delete</button></div><p class="text-xs text-slate-400">Settings only, stored in this browser. No customer document is saved.</p></div>
   <p id="spp-status" role="status" class="text-sm mt-3"></p><div id="spp-suggestions" class="flex flex-wrap gap-2 mt-2" hidden></div>`;
   document.body.appendChild(modal);
@@ -73,6 +75,7 @@ function installSmartPaper(getSession){
   $("copies").oninput=()=>{$("print").disabled=!canPrint();};
   $("color").onchange=()=>check();
   function render(){
+    $("test").disabled=busy;
     ac.fillStyle="#a3a3a3";ac.fillRect(0,0,a.width,a.height);paint(ac,2,0,0,false);
     ac.strokeStyle="#444444";ac.lineWidth=2;ac.strokeRect(0,0,w*2,h*2);ac.fillStyle="#444444";ac.fillRect(w*2-10,h*2-10,10,10);
     pc.fillStyle="#737373";pc.fillRect(0,0,p.width,p.height);
@@ -202,6 +205,50 @@ function installSmartPaper(getSession){
       reader.readAsDataURL(blob);
     },"image/png"));
   }
+  function a4Guide(width,height,margins){
+    // Tenths of a millimetre per pixel. Keep the full stroke outside.
+    const W=Math.round(width*10), H=Math.round(height*10);
+    const left=Math.ceil(margins.left*10), top=Math.ceil(margins.top*10);
+    const right=2100-Math.ceil(margins.right*10), bottom=2970-Math.ceil(margins.bottom*10);
+    const X=Math.round((2100-W)/2), Y=Math.round((2970-H)/2);
+    const x=clamp(X,left+1,right-W-1), y=clamp(Y,top+1,bottom-H-1);
+    if(!(right-left>=W+2 && bottom-top>=H+2))
+      throw Error("Outside marks do not fit within A4 printer margins. Choose a smaller size.");
+    const canvas=document.createElement("canvas");
+    canvas.width=W+2;canvas.height=H+2;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#fff";ctx.fillRect(0,0,W+2,H+2);
+    ctx.fillStyle="#d9d9d9";
+    const arm=Math.min(20,Math.floor(Math.min(W,H)/3));
+    for(const i of [0,W+1])for(const j of [0,H+1]){
+      ctx.fillRect(i?i-arm+1:0,j,arm,1);
+      ctx.fillRect(i,j?j-arm+1:0,1,arm);
+    }
+    return {canvas,x_mm:(x-1)/10,y_mm:(y-1)/10,doc_width_mm:(W+2)/10,doc_height_mm:(H+2)/10};
+  }
+  $("test").onclick=async()=>{
+    if(busy)return;
+    const width=w,height=h,rev=revision;
+    const paper={width_mm:210,height_mm:297,color_mode:"default"};
+    const note=$("test-note");
+    busy=true;render();note.textContent="Checking A4 margins…";
+    let submitted=false;
+    try{
+      const {margins}=await api("capabilities",paper);
+      if(!modal.open||rev!==revision){note.textContent="Test cancelled. Please retry.";return;}
+      const {canvas,...box}=a4Guide(width,height,margins);
+      const position=`Left ${(box.x_mm+.1).toFixed(1)} mm · Top ${(box.y_mm+.1).toFixed(1)} mm`;
+      if(!confirm(`Load one A4 sheet. Print only four faint marks outside ${width} × ${height} mm?\n${position}\nDocument and its offsets are excluded.`)){
+        note.textContent="Test cancelled.";return;
+      }
+      const image=await encodeImage(canvas);
+      if(!modal.open||rev!==revision){note.textContent="Test cancelled.";return;}
+      submitted=true;
+      await api("print",{...paper,...box,image,copies:1});
+      note.textContent=`A4 test submitted · ${width} × ${height} mm · ${position}`;
+    }catch(e){note.textContent=(submitted?"Check spooler before retrying. ":"Test stopped. ")+e.message;}
+    finally{busy=false;$("test").disabled=false;$("print").disabled=!canPrint();}
+  };
   $("print").onclick=async()=>{
     if(!canPrint())return;
     const copies=$("copies").valueAsNumber,color_mode=$("color").value;
@@ -209,7 +256,7 @@ function installSmartPaper(getSession){
     if(!confirm(`Print ${copies} ${copies===1?"copy":"copies"} · ${mode} on ${w} × ${h} mm paper?`))return;
     busy=true;render();status("Submitting to Windows spooler…");
     try{const b=layout().box;const out=await api("print",{copies,color_mode,width_mm:w,height_mm:h,x_mm:b.x,y_mm:b.y,doc_width_mm:dw,doc_height_mm:dh,image:await encodeImage(asset)});status(out.message||"Submitted to spooler. Check the printer.");}
-    catch(e){status("Print not confirmed: "+e.message+" — check the spooler before retrying.");if(e.suggestions?.length){m=null;capKey="";showSuggestions(e.suggestions);}}finally{busy=false;$("print").disabled=!canPrint();}
+    catch(e){status("Print not confirmed: "+e.message+" — check the spooler before retrying.");if(e.suggestions?.length){m=null;capKey="";showSuggestions(e.suggestions);}}finally{busy=false;$("test").disabled=false;$("print").disabled=!canPrint();}
   };
   $("close").onclick=()=>modal.close();modal.addEventListener("close",()=>{++loadId;++revision;drag=null;pendingTemplate=null;rotation=0;showSuggestions([]);$("copies").value="1";marginsCache.clear();clearTimeout(timer);if(pdf)pdf.destroy().catch(()=>{});pdf=null;asset=null;source=null;m=null;capKey="";$("file").value="";$("page-label").hidden=true;render();});
   return {open(){if(!modal.open){modal.showModal();render();check();}},close(){if(modal.open)modal.close();}};
