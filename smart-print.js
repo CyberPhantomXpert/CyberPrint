@@ -28,6 +28,7 @@ function installSmartPaper(getSession){
   </div><div class="flex flex-wrap gap-2 text-sm items-end mt-3">
   <label>Copies<input id="spp-copies" type="number" min="1" max="100" step="1" required value="1" class="block w-20 bg-slate-800 rounded p-2"></label>
   <button id="spp-photo" type="button" class="bg-slate-700 rounded p-2">Photo Print · Glossy + High + Colour</button>
+  <button id="spp-driver" type="button" class="bg-slate-700 rounded p-2">Use Windows Photo Settings</button>
   <label>Paper type<select id="spp-media" class="block bg-slate-800 rounded p-2"><option value="default">Printer default</option><option value="glossy">Glossy Photo Paper</option></select></label>
   <label>Quality<select id="spp-quality" class="block bg-slate-800 rounded p-2"><option value="default">Printer default</option><option value="high">High</option></select></label>
   <label>Colour<select id="spp-color" class="block bg-slate-800 rounded p-2">
@@ -36,8 +37,8 @@ function installSmartPaper(getSession){
   <button id="spp-check" type="button" class="bg-slate-700 rounded p-2">Check printer</button>
   <button id="spp-test" type="button" class="bg-slate-700 rounded p-2 disabled:opacity-40">Test Print (A4)</button>
   <button id="spp-print" type="button" disabled class="bg-blue-600 disabled:opacity-40 rounded p-2 font-bold">Print</button></div>
-  <button type="button" class="mt-2 bg-slate-700 rounded p-2 disabled:opacity-40" disabled id="spp-download">Download Print-Ready PDF</button>
-  <div id="spp-export-note" role="status" class="text-sm">Current page only · Print at 100%</div>
+  <button type="button" class="mt-2 bg-slate-700 rounded p-2 disabled:opacity-40" disabled id="spp-download">Download Centred A4 PDF</button>
+  <div id="spp-export-note" role="status" class="text-sm">Current layout centred on A4 · Print at 100%</div>
   <div id="spp-test-note" role="status" class="text-sm mt-2">A4 test · Four faint outside marks only · Centred where possible</div>
   <div class="mt-3 border border-slate-700 rounded p-3 space-y-2"><b class="text-sm">Saved templates</b><div class="flex flex-wrap gap-2 items-center text-sm"><select id="spp-template" aria-label="Saved templates" class="bg-slate-800 rounded p-2"><option value="">Select template</option></select><button id="spp-load" class="bg-slate-700 rounded p-2" type="button">Load</button><button id="spp-save" class="bg-slate-700 rounded p-2" type="button">Save as template</button><button id="spp-update" class="bg-slate-700 rounded p-2" type="button">Update</button><button id="spp-rename" class="bg-slate-700 rounded p-2" type="button">Rename</button><button id="spp-delete" class="bg-slate-700 rounded p-2" type="button">Delete</button></div><p class="text-xs text-slate-400">Settings only, stored in this browser. No customer document is saved.</p></div>
   <p id="spp-status" role="status" class="text-sm mt-3"></p><div id="spp-suggestions" class="flex flex-wrap gap-2 mt-2" hidden></div>`;
@@ -80,6 +81,11 @@ function installSmartPaper(getSession){
   }
   $("copies").oninput=()=>{$("print").disabled=!canPrint();};
   for(const id of ["color","media","quality"])$(id).onchange=()=>check();
+  $("driver").onclick=()=>{
+    if(busy||!confirm("In Windows Printing Preferences for this printer, select Glossy Photo Paper and High quality, then Apply. Use those defaults for paper type and quality? The app cannot verify those choices."))return;
+    $("media").value="default";$("quality").value="default";$("color").value="color";
+    check(true);
+  };
   $("photo").onclick=()=>{
     $("media").value="glossy";$("quality").value="high";$("color").value="color";check(true);
   };
@@ -136,7 +142,7 @@ function installSmartPaper(getSession){
       }
       capKey=k;render();
     }
-    catch(e){if(rev===revision){status("Printer not verified: "+e.message);render();showSuggestions(e.suggestions);}}
+    catch(e){if(rev===revision){status("Printer not verified: "+(/Glossy not confirmed|High quality not confirmed/i.test(e.message)?"Driver could not confirm photo settings. Choose Use Windows Photo Settings or download the A4 PDF.":e.message));render();showSuggestions(e.suggestions);}}
   }
   function changePaper(nw,nh){
     if(!Number.isFinite(nw)||!Number.isFinite(nh))return;
@@ -247,11 +253,14 @@ function installSmartPaper(getSession){
     }
     $("download").disabled=true;
     try{
-      const blob=await printPDF(asset,width,height,layout().box,$("color").value==="bw");
+      // Translate the whole selected sheet; preserve the document's local offsets.
+      const b=layout().box;
+      const centred={...b,x:(210-width)/2+b.x,y:(297-height)/2+b.y};
+      const blob=await printPDF(asset,210,297,centred,$("color").value==="bw");
       const link=document.createElement("a");
-      link.href=URL.createObjectURL(blob);link.download=`CyberPrint-${width}x${height}mm.pdf`;
+      link.href=URL.createObjectURL(blob);link.download=`CyberPrint-A4-${width}x${height}mm.pdf`;
       link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
-      note.textContent="Current page exported. Print at Actual Size (100%). Set media and quality in the print dialog.";
+      note.textContent="Layout centred on A4. Print at Actual Size (100%). Set media and quality in the print dialog.";
     }catch(e){note.textContent="PDF export failed: "+e.message;}
     finally{$("download").disabled=!asset;}
   };
