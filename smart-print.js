@@ -38,8 +38,8 @@ function installSmartPaper(getSession){
   <button id="spp-test" type="button" class="bg-slate-700 rounded p-2 disabled:opacity-40">Test Print (A4)</button>
   <button id="spp-print" type="button" disabled class="bg-blue-600 disabled:opacity-40 rounded p-2 font-bold">Print</button>
   <button id="spp-dialog" type="button" disabled class="bg-slate-700 rounded p-2 disabled:opacity-40">Print Dialog</button></div>
-  <button type="button" class="mt-2 bg-slate-700 rounded p-2 disabled:opacity-40" disabled id="spp-download">Download Centred A4 PDF</button>
-  <div id="spp-export-note" role="status" class="text-sm">Current layout centred on A4 · Print at 100%</div>
+  <button type="button" class="mt-2 bg-slate-700 rounded p-2 disabled:opacity-40" disabled id="spp-download">Download A4 PDF (Top Centre)</button>
+  <div id="spp-export-note" role="status" class="text-sm">A4 · Top centre · Keeps your Y offset · Print at 100%</div>
   <div id="spp-test-note" role="status" class="text-sm mt-2">A4 test · Four faint outside marks only · Centred where possible</div>
   <div class="mt-3 border border-slate-700 rounded p-3 space-y-2"><b class="text-sm">Saved templates</b><div class="flex flex-wrap gap-2 items-center text-sm"><select id="spp-template" aria-label="Saved templates" class="bg-slate-800 rounded p-2"><option value="">Select template</option></select><button id="spp-load" class="bg-slate-700 rounded p-2" type="button">Load</button><button id="spp-save" class="bg-slate-700 rounded p-2" type="button">Save as template</button><button id="spp-update" class="bg-slate-700 rounded p-2" type="button">Update</button><button id="spp-rename" class="bg-slate-700 rounded p-2" type="button">Rename</button><button id="spp-delete" class="bg-slate-700 rounded p-2" type="button">Delete</button></div><p class="text-xs text-slate-400">Settings only, stored in this browser. No customer document is saved.</p></div>
   <p id="spp-status" role="status" class="text-sm mt-3"></p><div id="spp-suggestions" class="flex flex-wrap gap-2 mt-2" hidden></div>`;
@@ -247,18 +247,18 @@ function installSmartPaper(getSession){
     add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
     return new Blob(parts,{type:"application/pdf"});
   }
-  function centredLayout(){
+  function topAlignedA4Layout(){
     if(!asset)return null;
     const g=smartPaperGeometry(w,h,x,y,dw,dh,...offsets(),{left:0,right:0,top:0,bottom:0});
     if(!g.inside){
       $("export-note").textContent="Document extends beyond the paper. Use Fit first.";
       return null;
     }
-    return {...g.box,x:(210-w)/2+g.box.x,y:(297-h)/2+g.box.y};
+    return {...g.box,x:(210-w)/2+g.box.x,y:g.box.y};
   }
   let printFrame=null;
   $("dialog").onclick=()=>{
-    const b=centredLayout();
+    const b=topAlignedA4Layout();
     if(!b)return;
     const note=$("export-note");
     printFrame?.remove();
@@ -282,20 +282,20 @@ function installSmartPaper(getSession){
       note.textContent="A4 · Scale 100% · Margins None. Choose copies and photo settings in the print dialog.";
       win.addEventListener("afterprint",()=>setTimeout(cleanup,0),{once:true});
       win.print();
-    }catch(e){cleanup();note.textContent="Could not open print dialog. Download the centred A4 PDF instead.";}
+    }catch(e){cleanup();note.textContent="Could not open print dialog. Download the top-aligned A4 PDF instead.";}
   };
   modal.addEventListener("close",()=>{printFrame?.remove();printFrame=null;});
   $("download").onclick=async()=>{
-    const centred=centredLayout();
-    if(!centred)return;
+    const placement=topAlignedA4Layout();
+    if(!placement)return;
     const note=$("export-note"),width=w,height=h;
     $("download").disabled=true;
     try{
-      const blob=await printPDF(asset,210,297,centred,$("color").value==="bw");
+      const blob=await printPDF(asset,210,297,placement,$("color").value==="bw");
       const link=document.createElement("a");
       link.href=URL.createObjectURL(blob);link.download=`CyberPrint-A4-${width}x${height}mm.pdf`;
       link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
-      note.textContent="Layout centred on A4. Print at Actual Size (100%). Set media and quality in the print dialog.";
+      note.textContent="Layout at top centre of A4. Print at Actual Size (100%). Set media and quality in the print dialog.";
     }catch(e){note.textContent="PDF export failed: "+e.message;}
     finally{$("download").disabled=!asset;}
   };
