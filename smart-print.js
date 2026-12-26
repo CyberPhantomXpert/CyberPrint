@@ -36,7 +36,8 @@ function installSmartPaper(getSession){
   </select></label>
   <button id="spp-check" type="button" class="bg-slate-700 rounded p-2">Check printer</button>
   <button id="spp-test" type="button" class="bg-slate-700 rounded p-2 disabled:opacity-40">Test Print (A4)</button>
-  <button id="spp-print" type="button" disabled class="bg-blue-600 disabled:opacity-40 rounded p-2 font-bold">Print</button></div>
+  <button id="spp-print" type="button" disabled class="bg-blue-600 disabled:opacity-40 rounded p-2 font-bold">Print</button>
+  <button id="spp-dialog" type="button" disabled class="bg-slate-700 rounded p-2 disabled:opacity-40">Print Dialog</button></div>
   <button type="button" class="mt-2 bg-slate-700 rounded p-2 disabled:opacity-40" disabled id="spp-download">Download Centred A4 PDF</button>
   <div id="spp-export-note" role="status" class="text-sm">Current layout centred on A4 · Print at 100%</div>
   <div id="spp-test-note" role="status" class="text-sm mt-2">A4 test · Four faint outside marks only · Centred where possible</div>
@@ -90,6 +91,7 @@ function installSmartPaper(getSession){
     $("media").value="glossy";$("quality").value="high";$("color").value="color";check(true);
   };
   function render(){
+    $("dialog").disabled=!asset;
     $("download").disabled=!asset;
     $("test").disabled=busy;
     ac.fillStyle="#a3a3a3";ac.fillRect(0,0,a.width,a.height);paint(ac,2,0,0,false);
@@ -245,17 +247,50 @@ function installSmartPaper(getSession){
     add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
     return new Blob(parts,{type:"application/pdf"});
   }
-  $("download").onclick=async()=>{
-    if(!asset)return;
-    const note=$("export-note"),width=w,height=h;
-    if(!smartPaperGeometry(w,h,x,y,dw,dh,...offsets(),{left:0,right:0,top:0,bottom:0}).inside){
-      note.textContent="Document extends beyond the paper. Use Fit before downloading.";return;
+  function centredLayout(){
+    if(!asset)return null;
+    const g=smartPaperGeometry(w,h,x,y,dw,dh,...offsets(),{left:0,right:0,top:0,bottom:0});
+    if(!g.inside){
+      $("export-note").textContent="Document extends beyond the paper. Use Fit first.";
+      return null;
     }
+    return {...g.box,x:(210-w)/2+g.box.x,y:(297-h)/2+g.box.y};
+  }
+  let printFrame=null;
+  $("dialog").onclick=()=>{
+    const b=centredLayout();
+    if(!b)return;
+    const note=$("export-note");
+    printFrame?.remove();
+    const frame=printFrame=document.createElement("iframe");
+    frame.style.cssText="position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0";
+    frame.title="A4 print layout";
+    const cleanup=()=>{frame.remove();if(printFrame===frame)printFrame=null;};
+    try{
+      document.body.appendChild(frame);
+      const doc=frame.contentDocument,win=frame.contentWindow;
+      const style=doc.createElement("style");
+      style.textContent="@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0}canvas{position:absolute;display:block;print-color-adjust:exact}";
+      doc.head.appendChild(style);
+      const canvas=doc.createElement("canvas");
+      canvas.width=asset.width;canvas.height=asset.height;
+      canvas.style.cssText=`left:${b.x}mm;top:${b.y}mm;width:${b.w}mm;height:${b.h}mm`;
+      const ctx=canvas.getContext("2d");
+      if($("color").value==="bw")ctx.filter="grayscale(100%)";
+      ctx.drawImage(asset,0,0);
+      doc.body.appendChild(canvas);
+      note.textContent="A4 · Scale 100% · Margins None. Choose copies and photo settings in the print dialog.";
+      win.addEventListener("afterprint",()=>setTimeout(cleanup,0),{once:true});
+      win.print();
+    }catch(e){cleanup();note.textContent="Could not open print dialog. Download the centred A4 PDF instead.";}
+  };
+  modal.addEventListener("close",()=>{printFrame?.remove();printFrame=null;});
+  $("download").onclick=async()=>{
+    const centred=centredLayout();
+    if(!centred)return;
+    const note=$("export-note"),width=w,height=h;
     $("download").disabled=true;
     try{
-      // Translate the whole selected sheet; preserve the document's local offsets.
-      const b=layout().box;
-      const centred={...b,x:(210-width)/2+b.x,y:(297-height)/2+b.y};
       const blob=await printPDF(asset,210,297,centred,$("color").value==="bw");
       const link=document.createElement("a");
       link.href=URL.createObjectURL(blob);link.download=`CyberPrint-A4-${width}x${height}mm.pdf`;
