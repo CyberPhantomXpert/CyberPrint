@@ -1438,6 +1438,10 @@ class PrintAgent:
         color = data.get("color_mode", "default")
         if color not in ("default", "bw", "color"):
             raise ValueError("Invalid colour mode")
+        media = data.get("media", "default")
+        quality = data.get("quality", "default")
+        if media not in ("default", "glossy") or quality not in ("default", "high"):
+            raise ValueError("Invalid paper type or print quality")
         w = number("width_mm", 1, 210)
         h = number("height_mm", 1, 297)
         with self.smart_print_lock:
@@ -1465,6 +1469,12 @@ class PrintAgent:
                     if color != "default":
                         dm.Color = win32con.DMCOLOR_COLOR if color == "color" else win32con.DMCOLOR_MONOCHROME
                         dm.Fields |= 0x800  # DM_COLOR
+                    if media == "glossy":
+                        dm.MediaType = 3  # DMMEDIA_GLOSSY
+                        dm.Fields |= 0x2000000  # DM_MEDIATYPE
+                    if quality == "high":
+                        dm.PrintQuality = -4  # DMRES_HIGH
+                        dm.Fields = (dm.Fields & ~0x2000) | 0x400  # Ignore default Y resolution
                     # Clear the default form name and ignore the paper ID for explicit dimensions.
                     dm.Fields |= 0x1 | 0x10 | 0x100
                     if paper_id in (0, 256):
@@ -1477,6 +1487,12 @@ class PrintAgent:
                         if win32print.DocumentProperties(0, hp, self.printer_name, dm, dm, 10) != 1:
                             continue
                     except Exception:
+                        continue
+                    if media == "glossy" and (not dm.Fields & 0x2000000 or dm.MediaType != 3):
+                        reason = "Glossy not confirmed. Set glossy in Printing Preferences and choose Printer default here."
+                        continue
+                    if quality == "high" and (not dm.Fields & 0x400 or dm.PrintQuality != -4):
+                        reason = "High quality not confirmed. Set High in Printing Preferences and choose Printer default here."
                         continue
                     if dm.Copies > 1:
                         raise ValueError("Driver did not accept single-copy mode")
@@ -1518,7 +1534,7 @@ class PrintAgent:
                            "right": max(0, w-(left+aw)*25.4/dx),
                            "bottom": max(0, h-(top+ah)*25.4/dy)}
                 if not printing:
-                    return {"ok": True, "margins": margins, "printer": self.printer_name}
+                    return {"ok": True, "margins": margins, "photo_settings": True, "printer": self.printer_name}
                 x = number("x_mm", 0, w)
                 y = number("y_mm", 0, h)
                 dw = number("doc_width_mm", .1, w)
