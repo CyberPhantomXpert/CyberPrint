@@ -1456,7 +1456,16 @@ class PrintAgent:
                 # Try the current Windows form too; accept only exact physical dimensions.
                 paper_ids = (0, 256, 9, None) if (w, h) == (210, 297) else (0, 256, None)
                 for paper_id in paper_ids:
-                    dm = win32print.GetPrinter(hp, 2).get("pDevMode")
+                    # Preserve the operator's driver-specific media and quality preferences.
+                    dm = None
+                    if media == "default" and quality == "default" and color == "color":
+                        try:
+                            prefs = win32print.GetPrinter(hp, 9)
+                            dm = prefs.get("pDevMode") if isinstance(prefs, dict) else prefs
+                        except (NotImplementedError, ValueError, OSError, win32print.error):
+                            pass
+                    if dm is None:
+                        dm = win32print.GetPrinter(hp, 2).get("pDevMode")
                     if dm is None:
                         raise ValueError("Printer driver does not provide custom paper settings")
                     dm.Orientation = 1
