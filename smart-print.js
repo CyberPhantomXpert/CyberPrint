@@ -16,9 +16,14 @@ function installSmartPaper(getSession){
   <label id="spp-page-label" hidden>PDF page<input id="spp-page" type="number" min="1" value="1" class="block w-20 bg-slate-800 rounded p-2"></label>
   </div>
   <p class="text-xs text-slate-400 my-2">Drag the dark corner to resize paper, or drag outside the white paper to draw a new size. Use a ruler for exact measurements. Flat rectangular paper only.</p>
-  <div class="grid grid-cols-2 gap-3 text-center text-xs">
+  <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-center text-xs">
   <div>A4 comparison<canvas id="spp-a4" width="420" height="594" style="width:100%;max-width:210px;touch-action:none;margin:auto;display:block"></canvas></div>
-  <div>Final print preview<canvas id="spp-preview" width="420" height="594" style="width:100%;max-width:300px;touch-action:none;margin:auto;display:block"></canvas><span id="spp-size"></span></div></div>
+  <div>Final print preview<canvas id="spp-preview" tabindex="0" aria-label="Document position" width="420" height="594" style="width:100%;max-width:300px;touch-action:none;margin:auto;display:block"></canvas><span id="spp-size"></span></div>
+  <div>A4 · PDF &amp; Print Dialog<canvas id="spp-output" tabindex="0" aria-label="A4 position" width="420" height="594" style="width:100%;max-width:210px;display:block;margin:auto"></canvas><span id="spp-coords"></span></div></div>
+  <div class="flex flex-wrap items-center gap-2 text-sm my-2">
+  <label>Move <select id="spp-target" class="bg-slate-800 rounded p-2"><option value="sheet">A4 layout (PDF / Dialog)</option><option value="doc">Document (all outputs)</option></select></label>
+  <div id="spp-grid" role="group" aria-label="Position" style="display:grid;grid-template-columns:repeat(3,34px);gap:3px"></div>
+  <span class="text-xs">Choose a position or click a preview.<br>Arrows 1 mm · Shift 5 mm · Alt 0.1 mm</span></div>
   <p class="text-xs text-slate-400 my-2">Drag the document in preview to move it. Drag its dark bottom-right handle to resize proportionally.</p>
   <div class="flex flex-wrap gap-2 text-sm items-end">
   <button id="spp-rotate" type="button" class="bg-slate-700 rounded p-2">Rotate 90°</button><button id="spp-fit" type="button" class="bg-slate-700 rounded p-2">Fit</button>
@@ -38,8 +43,8 @@ function installSmartPaper(getSession){
   <button id="spp-test" type="button" class="bg-slate-700 rounded p-2 disabled:opacity-40">Test Print (A4)</button>
   <button id="spp-print" type="button" disabled class="bg-blue-600 disabled:opacity-40 rounded p-2 font-bold">Print</button>
   <button id="spp-dialog" type="button" disabled class="bg-slate-700 rounded p-2 disabled:opacity-40">Print Dialog</button></div>
-  <button type="button" class="mt-2 bg-slate-700 rounded p-2 disabled:opacity-40" disabled id="spp-download">Download A4 PDF (Top Centre)</button>
-  <div id="spp-export-note" role="status" class="text-sm">A4 · Top centre · Keeps your Y offset · Print at 100%</div>
+  <button type="button" class="mt-2 bg-slate-700 rounded p-2 disabled:opacity-40" disabled id="spp-download">Download A4 PDF</button>
+  <div id="spp-export-note" role="status" class="text-sm">A4 · Uses A4 preview position · Print at 100%</div>
   <div id="spp-test-note" role="status" class="text-sm mt-2">A4 test · Four faint outside marks only · Centred where possible</div>
   <div class="mt-3 border border-slate-700 rounded p-3 space-y-2"><b class="text-sm">Saved templates</b><div class="flex flex-wrap gap-2 items-center text-sm"><select id="spp-template" aria-label="Saved templates" class="bg-slate-800 rounded p-2"><option value="">Select template</option></select><button id="spp-load" class="bg-slate-700 rounded p-2" type="button">Load</button><button id="spp-save" class="bg-slate-700 rounded p-2" type="button">Save as template</button><button id="spp-update" class="bg-slate-700 rounded p-2" type="button">Update</button><button id="spp-rename" class="bg-slate-700 rounded p-2" type="button">Rename</button><button id="spp-delete" class="bg-slate-700 rounded p-2" type="button">Delete</button></div><p class="text-xs text-slate-400">Settings only, stored in this browser. No customer document is saved.</p></div>
   <p id="spp-status" role="status" class="text-sm mt-3"></p><div id="spp-suggestions" class="flex flex-wrap gap-2 mt-2" hidden></div>`;
@@ -56,10 +61,64 @@ function installSmartPaper(getSession){
   const settings=()=>({media:$("media").value,quality:$("quality").value});
   const key=()=>JSON.stringify([w,h,$("color").value,settings()]);
   function layout(){return smartPaperGeometry(w,h,x,y,dw,dh,...offsets(),capKey===key()?m:null);}
+  const output=$("output"),target=$("target"),grid=$("grid");
+  let anchor=1,shiftX=0,shiftY=0;
+  function sheetPosition(){
+    return {x:clamp((210-w)*(anchor%3)/2+shiftX,0,210-w),
+            y:clamp((297-h)*Math.floor(anchor/3)/2+shiftY,0,297-h)};
+  }
+  function drawOutput(){
+    const pos=sheetPosition(),b=layout().box,c=output.getContext("2d");
+    c.fillStyle="#fff";c.fillRect(0,0,420,594);
+    paint(c,2,pos.x*2,pos.y*2,false);
+    c.strokeStyle="#737373";c.strokeRect(pos.x*2,pos.y*2,w*2,h*2);
+    $("coords").textContent=asset?"Left "+round(pos.x+b.x)+" · Top "+round(pos.y+b.y)+" mm":"";
+  }
+  function movePosition(index,dx=0,dy=0){
+    if(busy)return;
+    const preset=index!==null;
+    if(target.value==="sheet"){
+      if(preset){anchor=index;shiftX=shiftY=0;}
+      else{
+        const pos=sheetPosition(),ax=(210-w)*(anchor%3)/2,ay=(297-h)*Math.floor(anchor/3)/2;
+        shiftX=clamp(pos.x+dx,0,210-w)-ax;
+        shiftY=clamp(pos.y+dy,0,297-h)-ay;
+      }
+    }else{
+      if(!asset)return;
+      const margin=m&&capKey===key()?m:{left:0,right:0,top:0,bottom:0};
+      const freeX=w-margin.left-margin.right-dw,freeY=h-margin.top-margin.bottom-dh;
+      if(freeX<-.001||freeY<-.001){status("Use Fit before positioning the document.");return;}
+      const [ox,oy]=offsets(),b=layout().box;
+      x=(preset?margin.left+freeX*(index%3)/2:clamp(b.x+dx,margin.left,margin.left+freeX))-ox;
+      y=(preset?margin.top+freeY*Math.floor(index/3)/2:clamp(b.y+dy,margin.top,margin.top+freeY))-oy;
+    }
+    render();
+  }
+  const names=["Top left","Top centre","Top right","Middle left","Centre","Middle right","Bottom left","Bottom centre","Bottom right"];
+  names.forEach((name,i)=>{
+    const button=document.createElement("button");
+    button.type="button";button.title=name;button.setAttribute("aria-label",name);
+    button.textContent="↖↑↗←●→↙↓↘"[i];button.className="bg-slate-700 rounded";
+    button.style.height="30px";button.onclick=()=>{button.focus({preventScroll:true});movePosition(i);};
+    grid.appendChild(button);
+  });
+  for(const el of [output,p,grid]){
+    if(el!==grid)el.addEventListener("focus",()=>{target.value=el===p?"doc":"sheet";});
+    el.addEventListener("keydown",e=>{
+      const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+      if(!dir||e.ctrlKey||e.metaKey)return;
+      e.preventDefault();e.stopPropagation();
+      const step=e.altKey ? 0.1 : e.shiftKey?5:1;
+      movePosition(null,dir[0]*step,dir[1]*step);
+    });
+  }
+  target.onchange=()=>{(target.value==="doc"?p:output).focus({preventScroll:true});};
+  modal.addEventListener("close",()=>{anchor=1;shiftX=shiftY=0;target.value="sheet";});
   function paint(ctx,s,ox,oy,showHandle){
     ctx.save();ctx.translate(ox,oy);ctx.scale(s,s);
     ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);
-    if(m&&capKey===key()){
+    if(ctx.canvas!==output&&m&&capKey===key()){
       ctx.fillStyle="#fee2e2";ctx.fillRect(0,0,w,h);
       ctx.fillStyle="#fff";ctx.fillRect(m.left,m.top,w-m.left-m.right,h-m.top-m.bottom);
       ctx.strokeStyle="#16a34a";ctx.lineWidth=1/s;ctx.setLineDash([4/s,3/s]);
@@ -94,6 +153,7 @@ function installSmartPaper(getSession){
     $("dialog").disabled=!asset;
     $("download").disabled=!asset;
     $("test").disabled=busy;
+    drawOutput();
     ac.fillStyle="#a3a3a3";ac.fillRect(0,0,a.width,a.height);paint(ac,2,0,0,false);
     ac.strokeStyle="#444444";ac.lineWidth=2;ac.strokeRect(0,0,w*2,h*2);ac.fillStyle="#444444";ac.fillRect(w*2-10,h*2-10,10,10);
     pc.fillStyle="#737373";pc.fillRect(0,0,p.width,p.height);
@@ -148,6 +208,7 @@ function installSmartPaper(getSession){
   }
   function changePaper(nw,nh){
     if(!Number.isFinite(nw)||!Number.isFinite(nh))return;
+    shiftX=shiftY=0;
     w=round(clamp(nw,1,210));h=round(clamp(nh,1,297));$("w").value=w;$("h").value=h;
     ++revision;showSuggestions([]);m=null;capKey="";status("Paper changed — checking printer…");scheduleRender();clearTimeout(timer);
     if(drag?.type!=="paper")timer=setTimeout(check,180);
@@ -247,18 +308,19 @@ function installSmartPaper(getSession){
     add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
     return new Blob(parts,{type:"application/pdf"});
   }
-  function topAlignedA4Layout(){
+  function a4Layout(){
     if(!asset)return null;
     const g=smartPaperGeometry(w,h,x,y,dw,dh,...offsets(),{left:0,right:0,top:0,bottom:0});
     if(!g.inside){
       $("export-note").textContent="Document extends beyond the paper. Use Fit first.";
       return null;
     }
-    return {...g.box,x:(210-w)/2+g.box.x,y:g.box.y};
+    const pos=sheetPosition();
+    return {...g.box,x:pos.x+g.box.x,y:pos.y+g.box.y};
   }
   let printFrame=null;
   $("dialog").onclick=()=>{
-    const b=topAlignedA4Layout();
+    const b=a4Layout();
     if(!b)return;
     const note=$("export-note");
     printFrame?.remove();
@@ -282,11 +344,11 @@ function installSmartPaper(getSession){
       note.textContent="A4 · Scale 100% · Margins None. Choose copies and photo settings in the print dialog.";
       win.addEventListener("afterprint",()=>setTimeout(cleanup,0),{once:true});
       win.print();
-    }catch(e){cleanup();note.textContent="Could not open print dialog. Download the top-aligned A4 PDF instead.";}
+    }catch(e){cleanup();note.textContent="Could not open print dialog. Download the A4 PDF instead.";}
   };
   modal.addEventListener("close",()=>{printFrame?.remove();printFrame=null;});
   $("download").onclick=async()=>{
-    const placement=topAlignedA4Layout();
+    const placement=a4Layout();
     if(!placement)return;
     const note=$("export-note"),width=w,height=h;
     $("download").disabled=true;
@@ -295,7 +357,7 @@ function installSmartPaper(getSession){
       const link=document.createElement("a");
       link.href=URL.createObjectURL(blob);link.download=`CyberPrint-A4-${width}x${height}mm.pdf`;
       link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
-      note.textContent="Layout at top centre of A4. Print at Actual Size (100%). Set media and quality in the print dialog.";
+      note.textContent="A4 layout exported. Print at Actual Size (100%). Set media and quality in the print dialog.";
     }catch(e){note.textContent="PDF export failed: "+e.message;}
     finally{$("download").disabled=!asset;}
   };
