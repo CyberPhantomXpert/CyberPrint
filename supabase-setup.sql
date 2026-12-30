@@ -85,6 +85,10 @@ drop policy if exists "operator can update jobs" on public.jobs;
 create policy "operator can update jobs" on public.jobs
   for update to authenticated using (true) with check (true);
 
+drop policy if exists "operator can delete jobs" on public.jobs;
+create policy "operator can delete jobs" on public.jobs
+  for delete to authenticated using (true);
+
 -- the agent signs in as the operator, so it is 'authenticated' too
 drop policy if exists "operator can read agent status" on public.agent_status;
 create policy "operator can read agent status" on public.agent_status

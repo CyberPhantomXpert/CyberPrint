@@ -10,42 +10,27 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="CyberPrint Pay" />
 <link rel="apple-touch-icon" href="icon-192.png" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com"></script>
-<script>
-tailwind.config = {
-  theme: {
-    extend: {
-      fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'monospace']
-      },
-      colors: {
-        brand: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
-          900: '#1e3a8a',
-        }
-      }
-    }
-  }
-}
-</script>
 <script>
 (function(){
   try{
-    if(window.self!==window.top && new URLSearchParams(location.search).get('operator_tool')==='1'){
+    var isOp = window.self!==window.top && new URLSearchParams(location.search).get('operator_tool')==='1';
+    if(isOp){
       document.documentElement.setAttribute('data-operator-tool','1');
+    } else {
+      // Load fonts non-blocking only for customer view (operator iframe uses system font)
+      var l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap';
+      l.media = 'print';
+      l.onload = function(){ l.media = 'all'; };
+      document.head.appendChild(l);
     }
   }catch(e){}
 })();
 </script>
+<link rel="stylesheet" href="styles.css?v=1" />
 <style>
+  [hidden] { display: none !important; }
   /* Only the operator's modal uses the tool-only layout; the customer portal is unchanged. */
   html[data-operator-tool="1"] #appHeader,
   html[data-operator-tool="1"] #operatorWorkspaceNav,
@@ -241,8 +226,8 @@ tailwind.config = {
   <!-- App Body Container -->
   <main id="appMain" class="max-w-md mx-auto px-4 pt-3.5">
 
-    <!-- Interactive Sliding Mode Selector (Print, Send to PC, Receive from PC, Smart Tools) -->
-    <div id="operatorWorkspaceNav" class="relative bg-slate-200/90 p-1 rounded-2xl flex mb-4 shadow-inner select-none overflow-hidden">
+    <!-- Interactive Mode Selector (Hidden in Default Easy Mode; available via More Services / Deep Links) -->
+    <div id="operatorWorkspaceNav" style="display:none" class="relative bg-slate-200/90 p-1 rounded-2xl flex mb-4 shadow-inner select-none overflow-hidden">
       <!-- Animated Sliding Active Background Indicator Pill -->
       <div id="toolSliderPill" class="absolute top-1 bottom-1 left-1 w-[calc(25%-2px)] bg-white rounded-xl shadow-sm pointer-events-none transition-all duration-300" style="transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1); transform: translateX(0%);"></div>
       
@@ -267,331 +252,461 @@ tailwind.config = {
       </button>
     </div>
 
-    <!-- ================= TOOL 1: PRINT & PAY VIEW ================= -->
+    <!-- ================= TOOL 1: EASY MODE SELF-SERVICE FLOW ================= -->
     <div id="toolPrintView">
 
-    <!-- Compact 3-Step Visual Progress Pill (Synced with #s1, #s2, #s3) -->
-    <div id="printStepProgress" class="bg-white border border-slate-200/90 rounded-2xl p-1.5 mb-3.5 shadow-2xs flex items-center justify-between gap-1" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1">
-      <div id="stepPill1" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-brand-600 text-white border border-brand-600 shadow-xs text-[11px] font-black transition-all">
-        <span data-step-badge class="w-4 h-4 rounded-full bg-white text-brand-700 text-[10px] font-extrabold flex items-center justify-center shrink-0">1</span>
-        <span class="truncate">फाइल चुनें</span>
-      </div>
-      <span class="text-slate-300 shrink-0" data-cyber-icon="arrowRight" data-icon-cls="w-3 h-3"></span>
-      <div id="stepPill2" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-slate-400 border border-transparent text-[11px] font-bold transition-all">
-        <span data-step-badge class="w-4 h-4 rounded-full bg-slate-200 text-slate-500 text-[10px] font-extrabold flex items-center justify-center shrink-0">2</span>
-        <span class="truncate">सेटिंग</span>
-      </div>
-      <span class="text-slate-300 shrink-0" data-cyber-icon="arrowRight" data-icon-cls="w-3 h-3"></span>
-      <div id="stepPill3" class="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-slate-400 border border-transparent text-[11px] font-bold transition-all">
-        <span data-step-badge class="w-4 h-4 rounded-full bg-slate-200 text-slate-500 text-[10px] font-extrabold flex items-center justify-center shrink-0">3</span>
-        <span class="truncate">टोकन</span>
-      </div>
-    </div>
-
-    <!-- ================= STEP 1: UPLOAD (Minimal & Direct) ================= -->
+    <!-- ================= STEP 1: ACTION-FIRST LANDING ================= -->
     <section id="s1" class="space-y-3.5 step-enter">
-      <div id="drop" class="border-2 border-dashed border-slate-300 hover:border-brand-500 bg-white hover:bg-brand-50/30 rounded-2xl p-7 text-center cursor-pointer transition-all duration-200 shadow-xs flex flex-col items-center justify-center group tap-tactile">
-        <div class="w-14 h-14 rounded-2xl bg-brand-50 group-hover:bg-brand-100/80 text-brand-600 flex items-center justify-center mb-3 transition shadow-xs" data-cyber-icon="uploadCloud" data-icon-cls="w-7 h-7"></div>
-        <div class="text-base font-black text-slate-800">अपनी फाइलें चुनें (Photo या PDF)</div>
-        <p class="text-xs text-slate-500 mt-1">PDF, Photo या Admit Card — एक साथ कई फाइलें चुन सकते हैं</p>
-        <span class="mt-3.5 inline-flex items-center gap-1.5 bg-brand-600 group-hover:bg-brand-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition">
+      <!-- Primary Prominent CTA -->
+      <div id="drop" class="bg-gradient-to-br from-brand-600 to-blue-700 hover:from-brand-500 hover:to-blue-600 text-white rounded-3xl p-6 text-center cursor-pointer transition-all duration-200 shadow-lg shadow-brand-600/25 flex flex-col items-center justify-center group tap-tactile min-h-[168px]">
+        <div class="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-xs text-white flex items-center justify-center mb-3 transition group-hover:scale-105" data-cyber-icon="uploadCloud" data-icon-cls="w-8 h-8"></div>
+        <div class="text-lg font-black tracking-tight">फाइल चुनें (PDF / Photo)</div>
+        <p class="text-xs text-blue-100 mt-1 font-medium">अपने फोन से फोटो, PDF या डॉक्यूमेंट चुनें</p>
+        <span class="mt-3.5 inline-flex items-center gap-1.5 bg-white text-brand-700 text-xs font-black px-5 py-2.5 rounded-xl shadow-sm min-h-[40px]">
           <span data-cyber-icon="folderOpen" data-icon-cls="w-4 h-4"></span>
-          <span>फाइलें चुनें</span>
+          <span>गैलरी / फाइल खोलें</span>
         </span>
-        <span class="text-[11px] text-slate-400 mt-2 font-medium">बड़ी Photo या एक से अधिक PDF फाइलें सीधे भेज सकते हैं</span>
       </div>
+
+      <!-- Two Direct Camera Buttons -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" id="easyCameraBtn" class="min-h-[56px] bg-white hover:border-brand-400 border-2 border-slate-200 rounded-2xl p-3 text-left shadow-xs flex items-center gap-2.5 transition tap-tactile">
+          <span class="w-10 h-10 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center shrink-0" data-cyber-icon="camera" data-icon-cls="w-5 h-5"></span>
+          <span class="min-w-0">
+            <span class="block text-xs font-black text-slate-900 leading-tight">कैमरा से फोटो लें</span>
+            <span class="block text-[10px] text-slate-500 mt-0.5 leading-tight">तुरंत फोटो खींचें</span>
+          </span>
+        </button>
+        <button type="button" id="easyLiveScanBtn" class="min-h-[56px] bg-white hover:border-indigo-400 border-2 border-slate-200 rounded-2xl p-3 text-left shadow-xs flex items-center gap-2.5 transition tap-tactile">
+          <span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0" data-cyber-icon="docScan" data-icon-cls="w-5 h-5"></span>
+          <span class="min-w-0">
+            <span class="block text-xs font-black text-slate-900 leading-tight">लाइव स्कैन / कैमरा</span>
+            <span class="block text-[10px] text-slate-500 mt-0.5 leading-tight">ऑटो बॉर्डर स्कैन</span>
+          </span>
+        </button>
+      </div>
+
       <input id="file" type="file" accept="application/pdf,image/jpeg,image/png" multiple class="hidden" />
       <input id="addMoreFileInput" type="file" accept="application/pdf,image/jpeg,image/png" multiple class="hidden" />
+      <input id="easyCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
 
       <!-- Error Alert -->
-      <div id="s1err" class="bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 rounded-xl text-xs font-medium" hidden></div>
+      <div id="s1err" class="bg-rose-50 border-2 border-rose-300 text-rose-800 px-3.5 py-2.5 rounded-2xl text-xs font-bold" hidden></div>
+      <div id="s1UnlockBar" class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 flex items-center justify-between gap-2 shadow-xs" hidden>
+        <div class="text-xs font-bold text-amber-900 min-w-0 truncate">पासवर्ड वाली PDF मिली — पासवर्ड डालकर खोलें</div>
+        <button type="button" id="s1UnlockBtn" class="shrink-0 px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-black rounded-xl shadow-xs inline-flex items-center gap-1.5 tap-tactile">
+          <span data-cyber-icon="shieldLock" data-icon-cls="w-3.5 h-3.5"></span>
+          <span>पासवर्ड डालें</span>
+        </button>
+      </div>
 
-      <!-- Smart Customer Tools Quick Strip -->
-      <div class="bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-3 space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="inline-flex items-center gap-1.5 text-[11px] font-black text-indigo-950 tracking-wide">
-            <span class="w-5 h-5 rounded-md bg-indigo-100 text-indigo-600 inline-flex items-center justify-center" data-cyber-icon="toolsSpark" data-icon-cls="w-3.5 h-3.5"></span>
-            <span>स्मार्ट टूल्स</span>
+      <!-- Collapsed Secondary Tools & Receive Options (Below the fold) -->
+      <details id="easyMoreServices" class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs group">
+        <summary class="px-4 py-3 flex items-center justify-between cursor-pointer list-none hover:bg-slate-50 transition min-h-[48px]">
+          <span class="inline-flex items-center gap-2 text-xs font-extrabold text-slate-800">
+            <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 inline-flex items-center justify-center shrink-0" data-cyber-icon="toolsSpark" data-icon-cls="w-4 h-4"></span>
+            <span>स्मार्ट टूल्स व दुकान से फाइल लें</span>
           </span>
-          <span class="text-[10px] font-bold text-indigo-700 bg-indigo-100/80 px-2 py-0.5 rounded-full">मुफ़्त मोबाइल टूल</span>
-        </div>
-        <div class="grid grid-cols-3 gap-2">
-          <button type="button" id="quickOpenScannerBtn" class="bg-white hover:border-indigo-400 border border-indigo-200 rounded-xl p-2 text-center shadow-2xs transition tap-tactile">
-            <div class="w-9 h-9 mx-auto mb-1.5 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center" data-cyber-icon="docScan" data-icon-cls="w-5 h-5"></div>
-            <div class="text-[11px] font-black text-slate-800 leading-tight">Doc Scan</div>
-            <div class="text-[9px] text-slate-500 mt-0.5">साफ़ PDF बनाएं</div>
+          <span class="text-slate-400 group-open:rotate-180 transition-transform inline-flex items-center" data-cyber-icon="chevronDown" data-icon-cls="w-4 h-4"></span>
+        </summary>
+        <div class="p-3.5 pt-2 border-t border-slate-100 space-y-2.5 bg-slate-50/70">
+          <button type="button" id="easyOpenReceiveBtn" class="w-full min-h-[48px] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition tap-tactile">
+            <span class="inline-flex items-center gap-2.5 min-w-0">
+              <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0" data-cyber-icon="receivePc" data-icon-cls="w-4 h-4"></span>
+              <span class="min-w-0">
+                <span class="block text-xs font-black text-emerald-950">दुकान से अपने फोन में फाइल लें</span>
+                <span class="block text-[10px] text-emerald-700">QR स्कैन करें या 6 अंकों का नंबर डालें</span>
+              </span>
+            </span>
+            <span data-cyber-icon="arrowRight" data-icon-cls="w-4 h-4 text-emerald-700 shrink-0"></span>
           </button>
-          <button type="button" id="quickOpenIdBtn" class="bg-white hover:border-blue-400 border border-indigo-200 rounded-xl p-2 text-center shadow-2xs transition tap-tactile">
-            <div class="w-9 h-9 mx-auto mb-1.5 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center" data-cyber-icon="idCardPair" data-icon-cls="w-5 h-5"></div>
-            <div class="text-[11px] font-black text-slate-800 leading-tight">ID Card</div>
-            <div class="text-[9px] text-slate-500 mt-0.5">आगे-पीछे A4 पर</div>
-          </button>
-          <button type="button" id="quickOpenResizerBtn" class="bg-white hover:border-emerald-400 border border-indigo-200 rounded-xl p-2 text-center shadow-2xs transition tap-tactile">
-            <div class="w-9 h-9 mx-auto mb-1.5 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center" data-cyber-icon="resizer" data-icon-cls="w-5 h-5"></div>
-            <div class="text-[11px] font-black text-slate-800 leading-tight">KB Resizer</div>
-            <div class="text-[9px] text-slate-500 mt-0.5">SSC / UPSC साइज</div>
-          </button>
-        </div>
-      </div>
 
-      <!-- Quick Switch to File Drop Card -->
-      <div class="bg-purple-50/70 border border-purple-200/80 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center shrink-0" data-cyber-icon="sendPc" data-icon-cls="w-5 h-5"></div>
-          <div class="min-w-0">
-            <div class="text-xs font-black text-slate-800">बिना WhatsApp के Photo भेजें?</div>
-            <div class="text-[11px] text-slate-600">असली HD क्वालिटी में सीधे दुकान के PC पर भेजें</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" id="quickOpenScannerBtn" class="min-h-[48px] bg-white hover:border-indigo-400 border border-slate-200 rounded-xl p-2 text-center shadow-2xs transition tap-tactile">
+              <div class="w-8 h-8 mx-auto mb-1 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center" data-cyber-icon="docScan" data-icon-cls="w-4 h-4"></div>
+              <div class="text-[11px] font-black text-slate-800 leading-tight">डॉक स्कैन</div>
+            </button>
+            <button type="button" id="quickOpenIdBtn" class="min-h-[48px] bg-white hover:border-blue-400 border border-slate-200 rounded-xl p-2 text-center shadow-2xs transition tap-tactile">
+              <div class="w-8 h-8 mx-auto mb-1 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center" data-cyber-icon="idCardPair" data-icon-cls="w-4 h-4"></div>
+              <div class="text-[11px] font-black text-slate-800 leading-tight">ID कार्ड</div>
+            </button>
+            <button type="button" id="quickOpenResizerBtn" class="min-h-[48px] bg-white hover:border-emerald-400 border border-slate-200 rounded-xl p-2 text-center shadow-2xs transition tap-tactile">
+              <div class="w-8 h-8 mx-auto mb-1 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center" data-cyber-icon="resizer" data-icon-cls="w-4 h-4"></div>
+              <div class="text-[11px] font-black text-slate-800 leading-tight">KB साइज़</div>
+            </button>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button type="button" id="quickOpenPassportBtn" class="flex-1 py-2 px-2 bg-white border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 hover:border-blue-400 transition">पासपोर्ट फोटो</button>
+            <button type="button" id="quickOpenPdfBtn" class="flex-1 py-2 px-2 bg-white border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 hover:border-rose-400 transition">PDF जोड़ें/काटें</button>
+            <button type="button" id="easyShowAllTabsBtn" class="py-2 px-2.5 bg-slate-200/80 hover:bg-slate-200 rounded-xl text-[11px] font-bold text-slate-700 transition">सभी टैब</button>
           </div>
         </div>
-        <button type="button" id="cardSwitchToDropBtn" class="bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl shrink-0 transition active:scale-95 shadow-xs tap-tactile inline-flex items-center gap-1">
-          <span>भेजें</span>
-          <span data-cyber-icon="arrowRight" data-icon-cls="w-3.5 h-3.5"></span>
-        </button>
-      </div>
+      </details>
 
-      <!-- Quick Switch to Receive from PC Card -->
-      <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0" data-cyber-icon="receivePc" data-icon-cls="w-5 h-5"></div>
-          <div class="min-w-0">
-            <div class="text-xs font-black text-slate-800">दुकानदार से फाइल लेनी है?</div>
-            <div class="text-[11px] text-slate-600">Admit Card या स्कैन फाइल अपने फोन में डाउनलोड करें</div>
-          </div>
-        </div>
-        <button type="button" id="cardSwitchToReceiveBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl shrink-0 transition active:scale-95 shadow-xs tap-tactile inline-flex items-center gap-1">
-          <span>लें</span>
-          <span data-cyber-icon="arrowRight" data-icon-cls="w-3.5 h-3.5"></span>
-        </button>
-      </div>
-
-      <!-- Privacy Info -->
-      <div class="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 font-medium">
+      <!-- Privacy Reassurance -->
+      <div class="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 font-medium pt-0.5">
         <span data-cyber-icon="shieldLock" data-icon-cls="w-3.5 h-3.5 text-slate-400 shrink-0"></span>
-        <span>आपकी प्राइवेसी सुरक्षित है • प्रिंट होते ही फाइल अपने-आप हट जाती है</span>
+        <span>प्रिंट होते ही फाइल अपने-आप हट जाती है</span>
       </div>
     </section>
 
-    <!-- ================= STEP 2: SETTINGS (Clean & Easy) ================= -->
-    <section id="s2" class="space-y-3.5" hidden>
-      
-      <!-- Multi-Document Queue Tray -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2.5">
+    <!-- ================= STEP 2: POST-UPLOAD PREVIEW & INTENT SELECTION ================= -->
+    <section id="easyIntentStep" class="space-y-3 step-enter" hidden>
+      <!-- Persistent Mixed-Batch / Locked-PDF Rejection Warning -->
+      <div id="easyUploadWarn" class="bg-rose-50 border-2 border-rose-300 text-rose-900 px-3.5 py-2.5 rounded-2xl text-xs font-bold flex flex-col gap-2 shadow-xs" hidden>
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-start gap-2 min-w-0">
+            <span class="shrink-0 mt-0.5 text-rose-600" data-cyber-icon="ban" data-icon-cls="w-4 h-4"></span>
+            <div id="easyUploadWarnText" class="min-w-0 break-words leading-snug"></div>
+          </div>
+          <button type="button" id="easyUploadWarnClose" class="shrink-0 w-6 h-6 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 flex items-center justify-center" aria-label="चेतावनी बंद करें">
+            <span data-cyber-icon="close" data-icon-cls="w-3.5 h-3.5"></span>
+          </button>
+        </div>
+        <button type="button" id="easyUploadUnlockBtn" class="self-start px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black rounded-xl shadow-xs inline-flex items-center gap-1.5 tap-tactile" hidden>
+          <span data-cyber-icon="shieldLock" data-icon-cls="w-3.5 h-3.5"></span>
+          <span>पासवर्ड डालकर अनलॉक करें</span>
+        </button>
+      </div>
+
+      <!-- Compact Crisp File Preview Card (fits cleanly on 740px phone screens) -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-xs space-y-2">
         <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-black text-slate-800 inline-flex items-center gap-1.5 min-w-0">
+            <span class="w-5 h-5 rounded-md bg-brand-50 text-brand-600 inline-flex items-center justify-center shrink-0" data-cyber-icon="folderOpen" data-icon-cls="w-3.5 h-3.5"></span>
+            <span id="intentFileSummaryTitle" class="truncate">चुनी गई फ़ाइल (1)</span>
+          </span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="intentAddMoreBtn" class="text-[11px] font-extrabold text-brand-700 bg-brand-50 hover:bg-brand-100 px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1">
+              <span data-cyber-icon="plus" data-icon-cls="w-3.5 h-3.5"></span>
+              <span>और जोड़ें</span>
+            </button>
+            <button type="button" id="intentChangeFileBtn" class="text-[11px] font-bold text-slate-500 hover:text-rose-600 px-2 py-1 rounded-lg transition">बदलें</button>
+          </div>
+        </div>
+
+        <div id="intentFileChips" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 hidden"></div>
+
+        <div class="bg-slate-100 border border-slate-200 rounded-xl p-2 flex items-center gap-3">
+          <div id="intentThumbBox" class="w-20 h-24 rounded-lg bg-white border border-slate-300 shadow-2xs flex items-center justify-center overflow-hidden shrink-0 cursor-pointer relative">
+            <span id="intentThumbLoading" class="spin border-slate-300 border-t-brand-600"></span>
+            <img id="intentThumbImg" class="w-full h-full object-contain" style="display:none" alt="फ़ाइल प्रीव्यू" />
+            <canvas id="intentThumbCanvas" class="w-full h-full object-contain" style="display:none"></canvas>
+          </div>
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <div id="intentDocName" class="text-xs font-black text-slate-900 truncate">document.pdf</div>
+            <div id="intentDocMeta" class="text-[11px] font-semibold text-slate-600">1 पेज · 0.25 MB</div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" id="intentZoomBtn" class="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg text-[11px] font-bold text-slate-700 inline-flex items-center gap-1">
+                <span data-cyber-icon="search" data-icon-cls="w-3 h-3"></span>
+                <span>फ़ाइल देखें</span>
+              </button>
+              <div id="intentPdfPager" class="inline-flex items-center gap-1 hidden">
+                <button type="button" id="intentPrevPageBtn" class="w-7 h-7 rounded-lg bg-white border border-slate-300 text-slate-700 font-black text-xs flex items-center justify-center" aria-label="पिछला पेज">&lsaquo;</button>
+                <span id="intentPdfPageTxt" class="text-[11px] font-bold text-slate-700 px-1">1/1</span>
+                <button type="button" id="intentNextPageBtn" class="w-7 h-7 rounded-lg bg-white border border-slate-300 text-slate-700 font-black text-xs flex items-center justify-center" aria-label="अगला पेज">&rsaquo;</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Intent Prompt & 3 Large Tappable Cards -->
+      <div id="intentOptionsWrap" class="space-y-2.5">
+        <div class="text-sm font-black text-slate-900 px-1">आप इस फाइल के साथ क्या करना चाहते हैं?</div>
+
+        <button type="button" id="intentPrintBtn" class="w-full min-h-[58px] bg-brand-600 hover:bg-brand-500 text-white rounded-2xl p-3.5 shadow-md shadow-brand-600/20 flex items-center justify-between gap-3 text-left transition tap-tactile">
+          <span class="flex items-center gap-3 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0" data-cyber-icon="print" data-icon-cls="w-5 h-5"></span>
+            <span class="min-w-0">
+              <span class="block text-sm font-black leading-tight">1. प्रिंट करें</span>
+              <span class="block text-[11px] text-blue-100 mt-0.5 leading-tight">तुरंत कागज़ पर प्रिंट निकालने के लिए</span>
+            </span>
+          </span>
+          <span data-cyber-icon="arrowRight" data-icon-cls="w-5 h-5 shrink-0"></span>
+        </button>
+
+        <button type="button" id="intentDropBtn" class="w-full min-h-[56px] bg-white hover:border-purple-400 border-2 border-slate-200 rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-3 text-left transition tap-tactile">
+          <span class="flex items-center gap-3 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0" data-cyber-icon="sendPc" data-icon-cls="w-5 h-5"></span>
+            <span class="min-w-0">
+              <span class="block text-sm font-black text-slate-900 leading-tight">2. दुकानदार को भेजें</span>
+              <span class="block text-[11px] text-slate-500 mt-0.5 leading-tight">बिना WhatsApp के असली क्वालिटी में कंप्यूटर पर भेजें</span>
+            </span>
+          </span>
+          <span data-cyber-icon="arrowRight" data-icon-cls="w-5 h-5 text-purple-600 shrink-0"></span>
+        </button>
+
+        <button type="button" id="intentEditBtn" class="w-full min-h-[56px] bg-white hover:border-indigo-400 border-2 border-slate-200 rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-3 text-left transition tap-tactile">
+          <span class="flex items-center gap-3 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0" data-cyber-icon="crop" data-icon-cls="w-5 h-5"></span>
+            <span class="min-w-0">
+              <span class="block text-sm font-black text-slate-900 leading-tight">3. एडिट / सेट करें</span>
+              <span class="block text-[11px] text-slate-500 mt-0.5 leading-tight">बॉर्डर काटें, ID कार्ड बनाएं या KB साइज़ बदलें</span>
+            </span>
+          </span>
+          <span data-cyber-icon="arrowRight" data-icon-cls="w-5 h-5 text-indigo-600 shrink-0"></span>
+        </button>
+      </div>
+
+      <!-- Inline Quick Editor Picker (shown when customer taps 3. एडिट / सेट करें) -->
+      <div id="easyEditPicker" hidden class="bg-white border-2 border-indigo-200 rounded-2xl p-3.5 shadow-sm space-y-2.5 step-enter">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black text-indigo-950">कैसे एडिट करना चाहते हैं?</span>
+          <button type="button" id="easyEditPickerBackBtn" class="text-xs font-bold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1">
+            <span data-cyber-icon="arrowLeft" data-icon-cls="w-3.5 h-3.5"></span>
+            <span>वापस</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="easyEditCropBtn" class="min-h-[52px] p-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-left flex items-center gap-2 transition tap-tactile">
+            <span class="w-8 h-8 rounded-lg bg-white text-indigo-600 flex items-center justify-center shrink-0" data-cyber-icon="crop" data-icon-cls="w-4 h-4"></span>
+            <span><span class="block text-xs font-black text-slate-900">काटें और साफ़ करें</span><span class="block text-[10px] text-slate-500">बॉर्डर सीधा करें</span></span>
+          </button>
+          <button type="button" id="easyEditIdBtn" class="min-h-[52px] p-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-left flex items-center gap-2 transition tap-tactile">
+            <span class="w-8 h-8 rounded-lg bg-white text-blue-600 flex items-center justify-center shrink-0" data-cyber-icon="idCardPair" data-icon-cls="w-4 h-4"></span>
+            <span><span class="block text-xs font-black text-slate-900">ID कार्ड बनाएं</span><span class="block text-[10px] text-slate-500">आगे-पीछे A4 पर</span></span>
+          </button>
+          <button type="button" id="easyEditResizeBtn" class="min-h-[52px] p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-left flex items-center gap-2 transition tap-tactile">
+            <span class="w-8 h-8 rounded-lg bg-white text-emerald-600 flex items-center justify-center shrink-0" data-cyber-icon="resizer" data-icon-cls="w-4 h-4"></span>
+            <span><span class="block text-xs font-black text-slate-900">KB साइज़ बदलें</span><span class="block text-[10px] text-slate-500">फ़ॉर्म के लिए</span></span>
+          </button>
+          <button type="button" id="easyEditPdfBtn" class="min-h-[52px] p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-left flex items-center gap-2 transition tap-tactile">
+            <span class="w-8 h-8 rounded-lg bg-white text-rose-600 flex items-center justify-center shrink-0" data-cyber-icon="mergePdf" data-icon-cls="w-4 h-4"></span>
+            <span><span class="block text-xs font-black text-slate-900">PDF पेज सेट करें</span><span class="block text-[10px] text-slate-500">जोड़ें या घुमाएं</span></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 font-medium">
+        <span data-cyber-icon="shieldLock" data-icon-cls="w-3.5 h-3.5 text-slate-400 shrink-0"></span>
+        <span>प्रिंट होते ही फाइल अपने-आप हट जाती है</span>
+      </div>
+    </section>
+
+    <!-- ================= STEP 3A & 3B: PRINT CONFIRM & OPTIONAL SETTINGS ================= -->
+    <section id="s2" class="space-y-3" hidden>
+      <!-- Mixed-Batch Rejection Warning on Step 3 too -->
+      <div id="s2Notice" class="bg-rose-50 border-2 border-rose-300 text-rose-900 px-3.5 py-2.5 rounded-2xl text-xs font-bold" hidden></div>
+      <div id="s2UnlockBar" class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 flex items-center justify-between gap-2 shadow-xs" hidden>
+        <span class="text-xs font-bold text-amber-900 truncate">पासवर्ड वाली PDF जोड़ने के लिए अनलॉक करें</span>
+        <button type="button" id="s2UnlockBtn" class="shrink-0 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black rounded-xl shadow-xs inline-flex items-center gap-1.5 tap-tactile">
+          <span data-cyber-icon="shieldLock" data-icon-cls="w-3.5 h-3.5"></span>
+          <span>पासवर्ड डालें</span>
+        </button>
+      </div>
+
+      <!-- Step A: Pre-Upload Status + Ready Summary + Primary Submit CTA -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+        <div id="printPreUploadBar" class="bg-blue-50 border border-blue-200 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="text-xs font-black text-slate-800 tracking-wide flex items-center gap-1.5">
+            <span id="printPreUploadSpin" class="spin border-blue-300 border-t-brand-600 shrink-0"></span>
+            <span id="printPreUploadOkIcon" class="hidden text-emerald-600 shrink-0" data-cyber-icon="checkCircle" data-icon-cls="w-4 h-4"></span>
+            <span id="printPreUploadMsg" class="text-xs font-bold text-brand-900 truncate">फाइल तैयार की जा रही है...</span>
+          </div>
+          <span id="printPreUploadPct" class="font-mono text-xs font-black text-brand-700 shrink-0">0%</span>
+        </div>
+
+        <!-- Live Bill Summary -->
+        <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="text-[10px] tracking-wide text-slate-400 font-bold block">कुल प्रिंट खर्च</span>
+            <div id="billFormula" class="text-xs text-slate-200 font-semibold mt-0.5 truncate">1 पेज × 1 कॉपी × ₹5 (काला-सफ़ेद)</div>
+          </div>
+          <div class="text-right shrink-0">
+            <span id="total" class="font-mono text-2xl font-black text-emerald-400">₹5</span>
+          </div>
+        </div>
+
+        <!-- Error Alert -->
+        <div id="s2err" class="bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 rounded-xl text-xs font-bold" hidden></div>
+
+        <!-- Primary Action Button (Above the fold!) -->
+        <button id="submit" type="button" class="w-full min-h-[56px] py-3.5 px-4 bg-brand-600 hover:bg-brand-500 active:scale-[0.99] text-white font-black text-sm rounded-2xl shadow-md shadow-brand-600/30 transition flex items-center justify-center gap-2 tap-tactile">
+          <span data-cyber-icon="print" data-icon-cls="w-5 h-5"></span>
+          <span>प्रिंट भेजें (टोकन नंबर पाएं)</span>
+          <span data-cyber-icon="arrowRight" data-icon-cls="w-4 h-4"></span>
+        </button>
+
+        <!-- Step B Optional Settings Trigger -->
+        <button type="button" id="easyTogglePrintSettingsBtn" aria-expanded="false" class="w-full min-h-[48px] py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold rounded-xl transition flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-2">
+            <span data-cyber-icon="sliders" data-icon-cls="w-4 h-4 text-slate-600"></span>
+            <span>रंग, कॉपी या पेज बदलें (वैकल्पिक)</span>
+          </span>
+          <span id="easyPrintSettingsChevron" class="inline-flex items-center text-slate-500 transition-transform" data-cyber-icon="chevronDown" data-icon-cls="w-4 h-4"></span>
+        </button>
+      </div>
+
+      <!-- Step B Optional Print Settings Drawer (Collapsed by default) -->
+      <div id="easyPrintSettingsPanel" hidden class="space-y-3 step-enter">
+        <!-- Multi-Document Queue Tray -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-black text-slate-800 flex items-center gap-1.5">
               <span class="w-6 h-6 rounded-lg bg-brand-50 text-brand-600 inline-flex items-center justify-center shrink-0" data-cyber-icon="folderOpen" data-icon-cls="w-3.5 h-3.5"></span>
               <span>चुनी गई फाइलें (<span id="queueCount">1</span>)</span>
             </span>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="addMoreFileBtn" class="text-xs text-brand-600 hover:text-brand-700 font-extrabold px-2.5 py-1 bg-brand-50 hover:bg-brand-100 rounded-lg transition active:scale-95 inline-flex items-center gap-1">
+            <button type="button" id="addMoreFileBtn" class="text-xs text-brand-600 hover:text-brand-700 font-extrabold px-2.5 py-1 bg-brand-50 hover:bg-brand-100 rounded-lg transition inline-flex items-center gap-1">
               <span data-cyber-icon="plus" data-icon-cls="w-3.5 h-3.5"></span>
               <span>और फाइल जोड़ें</span>
             </button>
-            <button type="button" id="resetQueueBtn" class="text-xs text-slate-400 hover:text-slate-600 font-bold px-2 py-1 rounded-lg">
-              रीसेट
-            </button>
+          </div>
+          <div id="fileQueueList" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+          <div id="batchSettingsBanner" class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2" style="display:none">
+            <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700 select-none">
+              <input type="checkbox" id="batchApplyAllCheckbox" checked class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300" />
+              <span>सभी फाइलों पर एक जैसी सेटिंग लगाएं</span>
+            </label>
           </div>
         </div>
 
-        <!-- Scrollable Document Cards List -->
-        <div id="fileQueueList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+        <!-- 1. Color Choice -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs">
+          <label class="block text-xs font-black text-slate-800 mb-2">1. प्रिंट का रंग चुनें</label>
+          <div class="grid grid-cols-2 gap-2.5" id="modeGroup">
+            <label class="mode-card relative flex flex-col p-3 border-2 border-brand-500 bg-brand-50/50 rounded-xl cursor-pointer transition min-h-[56px]">
+              <input type="radio" name="mode" value="bw" checked class="hidden" />
+              <div class="flex items-center justify-between">
+                <div class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center" data-cyber-icon="monochrome" data-icon-cls="w-4 h-4"></div>
+                <span class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full">₹5 / पेज</span>
+              </div>
+              <span class="text-xs font-black text-slate-900 mt-1.5">काला-सफ़ेद</span>
+              <span class="text-[10px] text-slate-500">सामान्य कागज़ के लिए</span>
+            </label>
 
-        <!-- Global vs Individual Settings Toggle (Visible when >1 file) -->
-        <div id="batchSettingsBanner" class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2" style="display:none">
-          <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700 select-none">
-            <input type="checkbox" id="batchApplyAllCheckbox" checked class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300" />
-            <span>सभी फाइलों पर एक जैसी सेटिंग लगाएं</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- Document Live Preview Card (Auto Visible Above Print Type) -->
-      <div id="previewCard" class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs" >
-        <div class="flex items-center justify-between mb-2.5 gap-2">
-          <span class="text-xs font-bold text-slate-800 tracking-wide flex items-center gap-1.5 min-w-0">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-            <span class="shrink-0">लाइव प्रीव्यू:</span>
-            <span id="previewDocName" class="text-brand-600 font-black truncate max-w-[150px] inline-block">document.pdf</span>
-          </span>
-          <span id="previewPageIndicator" class="text-[10px] font-bold text-brand-600 bg-brand-50 border border-brand-200 px-2.5 py-0.5 rounded-full shrink-0">
-            पेज 1 / 1
-          </span>
-        </div>
-
-        <!-- Preview Viewport / Desk Simulation -->
-        <div id="previewViewport" class="bg-slate-200/80 rounded-2xl p-3 flex flex-col items-center justify-center min-h-[220px] max-h-80 overflow-hidden border border-slate-300/70 relative shadow-inner">
-          <div id="previewLoading" class="text-xs text-slate-500 font-medium flex items-center gap-2">
-            <span class="spin border-slate-400 border-t-brand-600"></span> प्रीव्यू तैयार हो रहा है...
-          </div>
-          
-          <!-- Realistic Simulated Paper Sheet -->
-          <div id="paperSheet" class="relative bg-white rounded-md shadow-lg border border-slate-300 flex items-center justify-center overflow-hidden transition-all duration-300 max-h-72 max-w-full" style="aspect-ratio: 210/297; display:none">
-            <!-- Image Element (JPG / PNG) -->
-            <img id="imgPreviewEl" class="max-h-full max-w-full object-contain transition-all duration-200" alt="Live Preview" />
-            <!-- PDF Canvas Element (PDF) -->
-            <canvas id="pdfCanvasEl" class="max-h-full max-w-full object-contain transition-all duration-200"></canvas>
-
-            <!-- Sheet Bottom Info Pill -->
-            <div id="sheetStatusBadge" class="absolute bottom-1.5 right-1.5 bg-slate-900/85 backdrop-blur-xs text-white text-[9px] font-mono font-bold px-2 py-0.5 rounded shadow pointer-events-none">
-              A4 · B&amp;W · सीधा
-            </div>
-
-            <!-- Warning if excluded from page range -->
-            <div id="excludedWarning" class="absolute inset-0 bg-slate-900/75 backdrop-blur-xs flex flex-col items-center justify-center text-white p-3 text-center" >
-              <div class="w-10 h-10 rounded-full bg-rose-500/20 text-rose-300 flex items-center justify-center mb-1.5" data-cyber-icon="ban" data-icon-cls="w-5 h-5"></div>
-              <span class="text-xs font-black">यह पेज प्रिंट नहीं होगा</span>
-              <span class="text-[10px] text-slate-300 mt-0.5">चुनी गई रेंज से बाहर है</span>
-            </div>
+            <label class="mode-card relative flex flex-col p-3 border border-slate-200 bg-white hover:border-slate-300 rounded-xl cursor-pointer transition min-h-[56px]">
+              <input type="radio" name="mode" value="color" class="hidden" />
+              <div class="flex items-center justify-between">
+                <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center" data-cyber-icon="colorPalette" data-icon-cls="w-4 h-4"></div>
+                <span class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full">₹10 / पेज</span>
+              </div>
+              <span class="text-xs font-black text-slate-900 mt-1.5">रंगीन प्रिंट</span>
+              <span class="text-[10px] text-slate-500">फोटो या रंगीन पेज के लिए</span>
+            </label>
           </div>
         </div>
 
-        <!-- Multi-page PDF Page Selector Strip -->
-        <div id="pdfPagesStrip" class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center gap-2 overflow-x-auto pb-1" >
-          <span class="text-[11px] font-bold text-slate-500 shrink-0">पेज:</span>
-          <div id="pdfPagePills" class="flex items-center gap-1.5"></div>
-        </div>
-      </div>
-
-      <!-- Print Mode: B&W vs Color (Large Friendly Buttons) -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-        <label class="block text-xs font-bold text-slate-700 tracking-wide mb-2.5">
-          1. प्रिंट का प्रकार चुनें
-        </label>
-        <div class="grid grid-cols-2 gap-2.5" id="modeGroup">
-          <label class="mode-card relative flex flex-col p-3 border-2 border-brand-500 bg-brand-50/50 rounded-xl cursor-pointer transition">
-            <input type="radio" name="mode" value="bw" checked class="hidden" />
-            <div class="flex items-center justify-between">
-              <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center" data-cyber-icon="monochrome" data-icon-cls="w-4 h-4"></div>
-              <span class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-xs">₹5 / पेज</span>
-            </div>
-            <span class="text-xs font-bold text-slate-900 mt-2">B&amp;W प्रिंट</span>
-            <span class="text-[10px] text-slate-500">सामान्य डॉक्यूमेंट के लिए</span>
-          </label>
-
-          <label class="mode-card relative flex flex-col p-3 border border-slate-200 bg-white hover:border-slate-300 rounded-xl cursor-pointer transition">
-            <input type="radio" name="mode" value="color" class="hidden" />
-            <div class="flex items-center justify-between">
-              <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center" data-cyber-icon="colorPalette" data-icon-cls="w-4 h-4"></div>
-              <span class="text-xs font-extrabold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-xs">₹10 / पेज</span>
-            </div>
-            <span class="text-xs font-bold text-slate-900 mt-2">Colour प्रिंट</span>
-            <span class="text-[10px] text-slate-500">Photo या रंगीन पेज के लिए</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- Copies Counter -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex items-center justify-between">
-        <div>
-          <div class="text-xs font-bold text-slate-800">2. कितनी Copy चाहिए?</div>
-          <div class="text-[11px] text-slate-500">कुल कॉपी / सेट की संख्या</div>
-        </div>
-        <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
-          <button type="button" id="copyMinus" class="w-8 h-8 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-bold text-base flex items-center justify-center shadow-xs active:scale-95 transition">
-            &minus;
-          </button>
-          <input id="copies" type="number" min="1" max="50" value="1" class="w-10 text-center font-mono font-bold text-sm bg-transparent border-0 focus:outline-none" readonly />
-          <button type="button" id="copyPlus" class="w-8 h-8 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-bold text-base flex items-center justify-center shadow-xs active:scale-95 transition">
-            +
-          </button>
-        </div>
-      </div>
-
-      <!-- Pages Selection: All vs Range -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-        <div class="flex items-center justify-between mb-2.5">
-          <div class="text-xs font-bold text-slate-800">3. कौन-से पेज प्रिंट करने हैं?</div>
-          <span id="ptot" class="text-[11px] font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full"></span>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" id="allpages" class="py-2.5 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-bold text-xs transition">
-            सभी पेज (All)
-          </button>
-          <button type="button" id="rangeLbl" class="py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:border-slate-300 transition">
-            पेज चुनें (Range)
-          </button>
-        </div>
-
-        <!-- Range Inputs (Hidden until Range clicked) -->
-        <div id="rangeInputsBox" class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between gap-2" hidden>
-          <span class="text-xs text-slate-600 font-medium">पेज नंबर:</span>
-          <div class="flex items-center gap-1.5">
-            <input id="from" type="number" min="1" value="1" class="w-14 py-1 px-2 border border-slate-200 rounded-lg text-center font-mono text-xs font-bold" />
-            <span class="text-xs text-slate-400 font-medium">से</span>
-            <input id="to" type="number" min="1" value="1" class="w-14 py-1 px-2 border border-slate-200 rounded-lg text-center font-mono text-xs font-bold" />
-            <span class="text-xs text-slate-400 font-medium">तक</span>
+        <!-- 2. Single / Double-Sided -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2">
+          <div class="text-xs font-black text-slate-800">2. कागज़ के एक या दोनों तरफ़</div>
+          <div id="printSidesGroup" class="grid grid-cols-2 gap-2">
+            <button type="button" data-sides="single" class="min-h-[48px] py-2.5 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-black text-xs transition">एक तरफ़ (Single)</button>
+            <button type="button" data-sides="double" class="min-h-[48px] py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold text-xs hover:border-slate-300 transition">दोनों तरफ़ (Double)</button>
           </div>
         </div>
-      </div>
 
-      <!-- Quick Optional Settings (Collapsible or Simple) -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs">
-        <details class="group">
-          <summary class="flex items-center justify-between text-xs font-bold text-slate-700 cursor-pointer list-none">
-            <span class="flex items-center gap-1.5">
-              <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 inline-flex items-center justify-center" data-cyber-icon="sliders" data-icon-cls="w-3.5 h-3.5"></span>
-              <span>अन्य सेटिंग (पेपर साइज / दिशा)</span>
-            </span>
-            <span class="text-slate-400 group-open:rotate-180 transition-transform">&darr;</span>
-          </summary>
-          <div class="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-100">
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-500 mb-1">पेपर साइज</label>
-              <select id="paper" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs font-medium">
-                <option value="A4" selected>A4 (सामान्य)</option>
-                <option value="A3">A3 (बड़ा)</option>
-                <option value="Legal">Legal (लंबा)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-500 mb-1">पेज की दिशा</label>
-              <select id="orient" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs font-medium">
-                <option value="portrait" selected>सीधा (Portrait)</option>
-                <option value="landscape">आड़ा (Landscape)</option>
-              </select>
-            </div>
-          </div>
-        </details>
-      </div>
-
-      <!-- Bill & Total Summary Card -->
-      <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-4 shadow-md">
-        <div class="flex items-center justify-between">
+        <!-- 3. Copies Counter -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs flex items-center justify-between">
           <div>
-            <span class="text-[11px] tracking-wide text-slate-400 font-bold block">कुल राशि</span>
-            <div id="billFormula" class="text-xs text-slate-300 font-medium mt-0.5">1 पेज × 1 Copy × ₹5 (B&amp;W)</div>
+            <div class="text-xs font-black text-slate-800">3. कितनी कॉपी चाहिए?</div>
+            <div class="text-[11px] text-slate-500">एक ही फाइल की कुल कॉपी</div>
           </div>
-          <div class="text-right">
-            <span id="total" class="font-mono text-3xl font-black text-emerald-400">₹5</span>
+          <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button type="button" id="copyMinus" class="w-9 h-9 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-bold text-base flex items-center justify-center shadow-xs active:scale-95 transition">&minus;</button>
+            <input id="copies" type="number" min="1" max="50" value="1" class="w-10 text-center font-mono font-bold text-sm bg-transparent border-0 focus:outline-none" readonly />
+            <button type="button" id="copyPlus" class="w-9 h-9 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-bold text-base flex items-center justify-center shadow-xs active:scale-95 transition">+</button>
           </div>
         </div>
-      </div><!-- Error Alert -->
-      <div id="s2err" class="bg-rose-50 border border-rose-200 text-rose-700 px-3.5 py-2.5 rounded-xl text-xs font-medium" hidden></div>
 
-      <!-- Submit Button -->
-      <button id="submit" type="button" class="w-full py-3.5 px-4 bg-brand-600 hover:bg-brand-500 active:scale-[0.99] text-white font-extrabold text-sm rounded-2xl shadow-md shadow-brand-600/30 transition flex items-center justify-center gap-2">
-        <span data-cyber-icon="print" data-icon-cls="w-4 h-4"></span>
-        <span>प्रिंट के लिए भेजें</span>
-        <span data-cyber-icon="arrowRight" data-icon-cls="w-4 h-4"></span>
-      </button>
+        <!-- 4. Paper Size, Page Range & Compact Sheet Preview -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-3">
+          <details class="group">
+            <summary class="flex items-center justify-between text-xs font-bold text-slate-700 cursor-pointer list-none min-h-[36px]">
+              <span class="flex items-center gap-1.5">
+                <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 inline-flex items-center justify-center" data-cyber-icon="sliders" data-icon-cls="w-3.5 h-3.5"></span>
+                <span>पेपर साइज़, कुछ खास पेज और फ़ाइल प्रीव्यू</span>
+              </span>
+              <span class="text-slate-400 group-open:rotate-180 transition-transform">&darr;</span>
+            </summary>
+            <div class="space-y-3 mt-3 pt-3 border-t border-slate-100">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">पेपर साइज़</label>
+                  <select id="paper" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs font-bold">
+                    <option value="A4" selected>A4 (सामान्य)</option>
+                    <option value="A3">A3 (बड़ा)</option>
+                    <option value="Legal">Legal (लंबा)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">पेज की दिशा</label>
+                  <select id="orient" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs font-bold">
+                    <option value="portrait" selected>सीधा</option>
+                    <option value="landscape">आड़ा</option>
+                  </select>
+                </div>
+              </div>
 
-      <div class="text-center">
-        <button type="button" id="cancelToStep1Btn" class="text-xs text-slate-500 hover:text-slate-800 font-medium inline-flex items-center justify-center gap-1">
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[11px] font-bold text-slate-700">कौन-से पेज प्रिंट करने हैं?</span>
+                  <span id="ptot" class="text-[11px] font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full"></span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" id="allpages" class="py-2 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-bold text-xs transition">सभी पेज</button>
+                  <button type="button" id="rangeLbl" class="py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:border-slate-300 transition">कुछ खास पेज</button>
+                </div>
+                <div id="rangeInputsBox" class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2" hidden>
+                  <span class="text-xs text-slate-600 font-medium">पेज नंबर:</span>
+                  <div class="flex items-center gap-1.5">
+                    <input id="from" type="number" min="1" value="1" class="w-14 py-1 px-2 border border-slate-200 rounded-lg text-center font-mono text-xs font-bold" />
+                    <span class="text-xs text-slate-400 font-medium">से</span>
+                    <input id="to" type="number" min="1" value="1" class="w-14 py-1 px-2 border border-slate-200 rounded-lg text-center font-mono text-xs font-bold" />
+                    <span class="text-xs text-slate-400 font-medium">तक</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Optional Sheet Preview inside collapsible panel -->
+              <div id="previewCard" class="border border-slate-200 rounded-xl p-2.5 bg-slate-50">
+                <div class="flex items-center justify-between mb-2 gap-2">
+                  <span id="previewDocName" class="text-[11px] font-black text-slate-700 truncate">document.pdf</span>
+                  <span id="previewPageIndicator" class="text-[10px] font-bold text-brand-600 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-full shrink-0">पेज 1 / 1</span>
+                </div>
+                <div id="previewViewport" class="bg-slate-200/80 rounded-xl p-2 flex flex-col items-center justify-center min-h-[150px] max-h-56 overflow-hidden relative">
+                  <div id="previewLoading" class="text-xs text-slate-500 font-medium flex items-center gap-2"><span class="spin border-slate-400 border-t-brand-600"></span> पेज दिख रहा है...</div>
+                  <div id="paperSheet" class="relative bg-white rounded shadow-md border border-slate-300 flex items-center justify-center overflow-hidden max-h-52 max-w-full" style="aspect-ratio: 210/297; display:none">
+                    <img id="imgPreviewEl" class="max-h-full max-w-full object-contain" alt="फ़ाइल प्रीव्यू" />
+                    <canvas id="pdfCanvasEl" class="max-h-full max-w-full object-contain"></canvas>
+                    <div id="sheetStatusBadge" class="absolute bottom-1 right-1 bg-slate-900/85 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded pointer-events-none">A4 · काला-सफ़ेद</div>
+                    <div id="excludedWarning" class="absolute inset-0 bg-slate-900/75 flex flex-col items-center justify-center text-white p-2 text-center" style="display:none">
+                      <span class="text-xs font-black">यह पेज प्रिंट नहीं होगा</span>
+                    </div>
+                  </div>
+                </div>
+                <div id="pdfPagesStrip" class="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5" style="display:none">
+                  <span class="text-[10px] font-bold text-slate-500 shrink-0">पेज:</span>
+                  <div id="pdfPagePills" class="flex items-center gap-1"></div>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="text-center pt-1">
+        <button type="button" id="cancelToStep1Btn" class="text-xs text-slate-600 hover:text-slate-900 font-bold inline-flex items-center justify-center gap-1 py-1.5 px-3">
           <span data-cyber-icon="arrowLeft" data-icon-cls="w-3.5 h-3.5"></span>
-          <span>रद्द करें और दूसरी फाइल चुनें</span>
+          <span>वापस विकल्प पर जाएं</span>
         </button>
       </div>
     </section>
 
-    <!-- ================= STEP 3: TOKEN & PAYMENT ================= -->
+    <!-- ================= STEP 4: NUMERIC TOKEN & STATUS ================= -->
     <section id="s3" class="space-y-4" hidden>
-      
-      <!-- Big Token Banner -->
+      <!-- Big Numeric Token Banner -->
       <div class="token-banner bg-gradient-to-br from-brand-50 via-white to-blue-50 border-2 border-brand-300 rounded-3xl p-5 text-center shadow-sm">
-        <div class="text-xs font-bold text-brand-700 tracking-wide">आपका प्रिंट टोकन नंबर</div>
+        <div id="tokenHeading" class="text-xs font-bold text-brand-700 tracking-wide">आपका टोकन नंबर</div>
         <div id="jobno" class="font-mono text-5xl font-black text-brand-900 tracking-wider my-1">#------</div>
-        <p class="text-xs text-brand-600 font-medium">यह टोकन नंबर काउंटर पर दुकानदार को बताएं</p>
+        <p id="tokenSubtext" class="text-xs text-brand-700 font-semibold">यह नंबर काउंटर पर दुकानदार को बताएं</p>
+      </div>
+
+      <!-- Drop-Only Success Banner (used when customer picked "2. दुकानदार को भेजें") -->
+      <div id="easyDropSuccessBanner" hidden class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 text-center space-y-1.5 shadow-xs">
+        <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto" data-cyber-icon="checkCircle" data-icon-cls="w-6 h-6"></div>
+        <div class="text-sm font-black text-emerald-900">फाइल दुकान के कंप्यूटर में पहुंच गई!</div>
+        <p class="text-xs text-emerald-700 font-medium">काउंटर पर अपना टोकन नंबर बताकर फाइल चेक करवाएं।</p>
       </div>
 
       <!-- Live Order Tracker + Printer Animation -->
@@ -603,8 +718,6 @@ tailwind.config = {
             <span id="trackerMsg">काउंटर से मंजूरी का इंतज़ार है...</span>
           </div>
         </div>
-
-        <!-- Printer animation: segment 1 loops while waiting, segment 2 while printing -->
         <div id="printAnimWrap" class="mt-1" hidden>
           <div id="printAnim" class="w-[200px] h-[200px] mx-auto scale-110"></div>
           <div id="printProgress" class="mx-8 mt-0.5" hidden>
@@ -617,49 +730,109 @@ tailwind.config = {
         </div>
       </div>
 
-      <!-- Batch Documents Progress List (Visible when multiple files) -->
-      <div id="batchProgressCard" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs" style="display:none">
+      <!-- Batch Documents Progress List -->
+      <div id="batchProgressCard" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs" hidden>
         <div class="flex items-center justify-between mb-2.5">
           <span class="text-xs font-bold text-slate-800 tracking-wide flex items-center gap-1.5">
             <span class="w-6 h-6 rounded-lg bg-brand-50 text-brand-600 inline-flex items-center justify-center shrink-0" data-cyber-icon="folderOpen" data-icon-cls="w-3.5 h-3.5"></span>
             <span>प्रिंट होने वाली फाइलें (<span id="batchTotalCountTxt">0</span>)</span>
           </span>
-          <span id="batchCompletedBadge" class="text-[10px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
-            0 तैयार
-          </span>
+          <span id="batchCompletedBadge" class="text-[10px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">0 तैयार</span>
         </div>
         <div id="batchProgressItems" class="space-y-2"></div>
       </div>
 
-      <!-- Payment Info: show amount only -->
-      <div class="bg-white border border-slate-200 rounded-3xl p-5 text-center shadow-xs">
-        <div class="text-xs font-extrabold text-slate-800 mb-1">प्रिंट का कुल खर्च</div>
-        <div class="text-[11px] text-slate-500 mb-3">काउंटर पर दुकानदार को भुगतान करें — नकद या ऑनलाइन</div>
-
+      <!-- Payment Info Card -->
+      <div id="easyPaymentCard" class="bg-white border border-slate-200 rounded-3xl p-4 text-center shadow-xs">
+        <div class="text-xs font-extrabold text-slate-800 mb-0.5">प्रिंट का कुल खर्च</div>
+        <div class="text-[11px] text-slate-500 mb-2">काउंटर पर दुकानदार को भुगतान करें — नकद या ऑनलाइन</div>
         <div class="flex items-center justify-center gap-2">
           <span class="text-xs text-slate-500 font-medium">कुल राशि:</span>
-          <span id="payamt" class="font-mono text-xl font-black text-slate-900">₹0</span>
+          <span id="payamt" class="font-mono text-2xl font-black text-slate-900">₹0</span>
         </div>
       </div>
 
-      <!-- Cash / Counter Fallback Card -->
-      <div class="bg-slate-100/80 border border-slate-200 rounded-2xl p-3.5 flex items-start gap-3">
-        <div class="w-10 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 shadow-2xs" data-cyber-icon="storeCounter" data-icon-cls="w-5 h-5"></div>
-        <div class="text-xs text-slate-600">
-          <b class="text-slate-900 block mb-0.5">काउंटर पर टोकन दिखाएं</b>
-          टोकन <b id="tokenRef" class="text-brand-600">#------</b> काउंटर पर दुकानदार को दिखाएं।
-        </div>
+      <!-- Counter Fallback Reference -->
+      <div class="bg-slate-100/80 border border-slate-200 rounded-2xl p-3 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0 shadow-2xs" data-cyber-icon="storeCounter" data-icon-cls="w-5 h-5"></div>
+        <div class="text-xs text-slate-600">टोकन नंबर <b id="tokenRef" class="text-brand-600 font-mono">#------</b> काउंटर पर दिखाएं।</div>
       </div>
 
-      <!-- Finish / Print Again Button -->
-      <button id="again" type="button" class="w-full py-3 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5">
+      <button id="again" type="button" class="w-full min-h-[48px] py-3 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-extrabold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 tap-tactile">
         <span data-cyber-icon="plus" data-icon-cls="w-4 h-4"></span>
-        <span>एक और फाइल प्रिंट करें</span>
+        <span>एक और फाइल भेजें</span>
       </button>
 
+      <div class="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 font-medium">
+        <span data-cyber-icon="shieldLock" data-icon-cls="w-3.5 h-3.5 text-slate-400 shrink-0"></span>
+        <span>प्रिंट होते ही फाइल अपने-आप हट जाती है</span>
+      </div>
     </section>
 
     </div><!-- End toolPrintView -->
+
+    <!-- Zoom Preview Lightbox Modal (for Step 2 tap-to-view) -->
+    <div id="easyZoomModal" class="fixed inset-0 z-50 bg-slate-950/95 flex flex-col justify-between p-4 backdrop-blur-md" style="display:none" role="dialog" aria-modal="true">
+      <div class="w-full max-w-lg mx-auto flex items-center justify-between text-white">
+        <span id="easyZoomTitle" class="text-sm font-black truncate">फ़ाइल प्रीव्यू</span>
+        <button type="button" id="easyZoomCloseBtn" class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center" aria-label="बंद करें">
+          <span data-cyber-icon="close" data-icon-cls="w-4 h-4"></span>
+        </button>
+      </div>
+      <div class="w-full max-w-lg mx-auto flex-1 min-h-0 my-3 flex items-center justify-center overflow-hidden rounded-2xl bg-slate-900 p-2">
+        <img id="easyZoomImg" style="display:none" class="max-h-full max-w-full object-contain rounded" alt="फ़ाइल बड़ा प्रीव्यू" />
+        <canvas id="easyZoomCanvas" style="display:none" class="max-h-full max-w-full object-contain rounded"></canvas>
+      </div>
+      <div class="w-full max-w-lg mx-auto">
+        <button type="button" id="easyZoomDoneBtn" class="w-full min-h-[48px] py-3 bg-white text-slate-900 font-black text-sm rounded-xl">बंद करें</button>
+      </div>
+    </div>
+
+    <!-- PDF Password Unlock Popup Modal -->
+    <div id="pdfPasswordModal" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4" style="display:none" role="dialog" aria-modal="true" aria-labelledby="pdfPwdModalTitle">
+      <div class="w-full max-w-sm bg-white border border-slate-200 rounded-3xl p-5 shadow-2xl space-y-3.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0" data-cyber-icon="shieldLock" data-icon-cls="w-5 h-5"></div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h3 id="pdfPwdModalTitle" class="text-sm font-black text-slate-900">PDF पासवर्ड लॉक है</h3>
+                <span id="pdfPwdCountBadge" class="hidden text-[10px] font-black bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full"></span>
+              </div>
+              <p id="pdfPwdFileName" class="text-[11px] font-bold text-slate-500 truncate mt-0.5"></p>
+            </div>
+          </div>
+          <button type="button" id="pdfPwdCloseBtn" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0" aria-label="बंद करें">
+            <span data-cyber-icon="close" data-icon-cls="w-4 h-4"></span>
+          </button>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3 py-2 text-[11px] font-bold leading-snug">
+          चेतावनी: यह PDF बिना पासवर्ड के प्रिंट नहीं होगी। नीचे पासवर्ड डालकर इसे अभी अनलॉक करें।
+        </div>
+
+        <form id="pdfPwdForm" class="space-y-3">
+          <div class="relative">
+            <input id="pdfPwdInput" type="password" autocomplete="off" placeholder="PDF का पासवर्ड यहाँ लिखें..." class="w-full min-h-[48px] bg-slate-50 border-2 border-slate-200 focus:border-amber-500 focus:bg-white rounded-xl pl-3.5 pr-16 text-sm font-bold text-slate-900 focus:outline-none transition" />
+            <button type="button" id="pdfPwdToggleBtn" class="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-200/80 hover:bg-slate-200 text-[10px] font-extrabold text-slate-700">देखें</button>
+          </div>
+
+          <div id="pdfPwdError" class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3 py-2 text-[11px] font-bold" hidden></div>
+
+          <div id="pdfPwdProgress" class="bg-blue-50 border border-blue-200 text-brand-900 rounded-xl px-3 py-2 text-[11px] font-bold flex items-center gap-2" hidden>
+            <span class="spin border-blue-300 border-t-brand-600 shrink-0"></span>
+            <span id="pdfPwdProgressTxt">अनलॉक हो रहा है...</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <button type="button" id="pdfPwdSkipBtn" class="min-h-[46px] py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold rounded-xl transition">बाद में / छोड़ें</button>
+            <button type="submit" id="pdfPwdSubmitBtn" class="min-h-[46px] py-2.5 px-3 bg-amber-600 hover:bg-amber-700 text-white text-xs font-black rounded-xl shadow-sm transition flex items-center justify-center gap-1.5 tap-tactile">
+              <span>अनलॉक करें</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <!-- ================= TOOL 2: MOBILE TO PC DROP VIEW ================= -->
     <div id="toolDropView" style="display:none" class="space-y-3.5">
@@ -1001,24 +1174,105 @@ tailwind.config = {
     </div>
   </div>
 
-<!-- External Scripts -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="config.js?v=4"></script>
-<script src="icons.js?v=8"></script>
-<script src="doc-engine.js?v=12"></script>
-<script src="doc-tools-ui.js?v=9"></script>
+<!-- Local Scripts (Supabase & PDF.js lazy-loaded on demand; unused qrcode-generator removed) -->
+<script src="config.js?v=5"></script>
+<script src="icons.js?v=9"></script>
+<script src="doc-engine.js?v=16"></script>
+<script src="doc-tools-ui.js?v=14"></script>
 <script>
 (function(){
   var C = window.CYBERPRINT_CONFIG || {};
   var shopEl = document.getElementById('shop');
   if(shopEl) shopEl.textContent = C.SHOP_NAME || 'CyberPrint Pay';
 
-  var sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-  });
-  if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  var operatorToolMode = document.documentElement.hasAttribute('data-operator-tool');
+  var sb = (window.supabase && typeof window.supabase.createClient === 'function' && C.SUPABASE_URL && C.SUPABASE_ANON_KEY)
+    ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+      })
+    : null;
+  var sbLoadPromise = null;
+  var pdfLibPromise = null;
+  var qrLibPromise = null;
+  var scanAudioCtx = null;
+  var zoomTempImgUrl = null;
+  var toolsUiInitialized = false;
+
+  function loadExternalScript(src){
+    return new Promise(function(resolve, reject){
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = function(){
+        if(s.parentNode) s.parentNode.removeChild(s);
+        reject(new Error('Failed to load ' + src));
+      };
+      document.head.appendChild(s);
+    });
+  }
+
+  function ensureSupabase(){
+    if(sb) return Promise.resolve(sb);
+    if(!C.SUPABASE_URL || !C.SUPABASE_ANON_KEY) return Promise.resolve(null);
+    if(window.supabase && typeof window.supabase.createClient === 'function'){
+      sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+      });
+      return Promise.resolve(sb);
+    }
+    if(sbLoadPromise) return sbLoadPromise;
+    sbLoadPromise = loadExternalScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2')
+      .then(function(){
+        if(window.supabase && typeof window.supabase.createClient === 'function'){
+          sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+          });
+        }
+        return sb;
+      })
+      .catch(function(err){
+        sbLoadPromise = null;
+        console.warn('Supabase load failed:', err);
+        return null;
+      });
+    return sbLoadPromise;
+  }
+
+  function ensurePdfLib(){
+    if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if(pdfLibPromise) return pdfLibPromise;
+    pdfLibPromise = loadExternalScript('vendor/pdf.min.js')
+      .then(function(){
+        if(!window.pdfjsLib) throw new Error('vendor pdfjsLib missing');
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+        return window.pdfjsLib;
+      })
+      .catch(function(){
+        return loadExternalScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js').then(function(){
+          if(!window.pdfjsLib) throw new Error('CDN pdfjsLib missing');
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+          return window.pdfjsLib;
+        });
+      })
+      .catch(function(err){
+        pdfLibPromise = null;
+        console.warn('PDF.js load failed:', err);
+        return null;
+      });
+    return pdfLibPromise;
+  }
+  window.ensurePdfLib = ensurePdfLib;
+
+  function destroyPdfDoc(doc){
+    try { if(doc && typeof doc.destroy === 'function') doc.destroy(); } catch(_){}
+  }
+
+  function ensureToolsUIInitialized(initialTool){
+    if(toolsUiInitialized || !window.CyberDocToolsUI || typeof window.CyberDocToolsUI.init !== 'function') return;
+    toolsUiInitialized = true;
+    window.CyberDocToolsUI.init(initialTool ? { initialTool: initialTool } : undefined);
+  }
 
   var cachedAgentHost = null;
   async function resolveAgentHost(){
@@ -1079,16 +1333,49 @@ tailwind.config = {
     return 'फ़ाइल नहीं भेजी जा सकी। कृपया दोबारा प्रयास करें या काउंटर पर बताएं।';
   }
 
+  function genNumericCode6(){
+    if(window.crypto && window.crypto.getRandomValues){
+      var arr = new Uint32Array(1);
+      window.crypto.getRandomValues(arr);
+      return String(100000 + (arr[0] % 900000));
+    }
+    return String(100000 + Math.floor(Math.random() * 900000));
+  }
+
+  function genUUID(prefix6){
+    var raw = '';
+    if(window.crypto && window.crypto.randomUUID){
+      raw = window.crypto.randomUUID();
+    } else {
+      raw = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c){
+        var r = Math.random()*16|0, v = c === 'x' ? r : (r&0x3|0x8);
+        return v.toString(16);
+      });
+    }
+    if(prefix6 && /^\d{6}$/.test(String(prefix6))){
+      return String(prefix6) + raw.slice(6);
+    }
+    return raw;
+  }
+
   window.CyberPrintUtils = {
     resolveUploadMime: resolveUploadMime,
     safeUploadFileName: safeUploadFileName,
-    formatUploadError: formatUploadError
+    formatUploadError: formatUploadError,
+    genNumericCode6: genNumericCode6,
+    genUUID: genUUID
   };
 
-  var selectedFiles = []; // Array of { id, file, name, size, type, pages, copies, mode, paper, orient, from, to, pageRange, effPages }
+  var selectedFiles = []; // Array of { id, file, name, size, type, pages, copies, mode, paper, orient, duplex, from, to, pageRange, effPages, preUploadedPath, preUploadedLocal, preUploadPromise }
+  var lockedPdfQueue = []; // Array of { file, name, buf } awaiting password unlock
+  var otherRejectedErrors = [];
+  var activeLockedPdf = null;
   var activeFileIndex = 0;
   var currentJobId = null, currentBatchId = null, pollTimer = null;
   var currentBatchJobs = [];
+  var intentPdfPage = 1;
+  var intentImgUrl = null;
+  var easyUploadInFlight = false;
   var $ = function(id){ return document.getElementById(id); };
   var money = function(n){ return '\u20b9' + (n || 0); };
   function esc(s){
@@ -1110,51 +1397,41 @@ tailwind.config = {
     return '<span class="' + esc(cls || 'w-9 h-9 rounded-lg') + ' inline-flex items-center justify-center bg-slate-100 text-slate-600 border border-slate-200 shrink-0">' + iconSvg('fileGeneric', 'w-4 h-4') + '</span>';
   }
   function hydrateStaticIcons(){
-    document.querySelectorAll('[data-cyber-icon]').forEach(function(el){
-      var key = el.getAttribute('data-cyber-icon');
-      var cls = el.getAttribute('data-icon-cls') || 'w-4 h-4';
-      if(key) el.innerHTML = iconSvg(key, cls);
+    var scopeSelectors = null;
+    if(operatorToolMode){
+      var sp = new URLSearchParams(window.location.search);
+      var t = (sp.get('tool') || '').toLowerCase();
+      if(t === 'drop') scopeSelectors = ['#toolDropView'];
+      else if(t === 'receive' || sp.get('receive') || sp.get('code')) scopeSelectors = ['#toolReceiveView', '#qrScannerModal'];
+      else if(t && t !== 'print') scopeSelectors = ['#toolToolsView', '#docCropModal', '#liveScannerModal'];
+      else scopeSelectors = ['#toolPrintView', '#easyZoomModal', '#pdfPasswordModal', '#docCropModal', '#liveScannerModal'];
+    }
+    var roots = scopeSelectors
+      ? scopeSelectors.map(function(sel){ return document.querySelector(sel); }).filter(Boolean)
+      : [document];
+    roots.forEach(function(root){
+      root.querySelectorAll('[data-cyber-icon]').forEach(function(el){
+        var key = el.getAttribute('data-cyber-icon');
+        var cls = el.getAttribute('data-icon-cls') || 'w-4 h-4';
+        if(key) el.innerHTML = iconSvg(key, cls);
+      });
     });
     var rIcon = $('receiveFileIcon');
-    if(rIcon) rIcon.innerHTML = fileBadgeHtml('document.pdf', 'w-12 h-12 rounded-xl shadow-xs');
-  }
-  function syncPrintStepProgress(){
-    var wrap = $('printStepProgress');
-    if(!wrap) return;
-    var step = ($('s3') && !$('s3').hidden) ? 3 : (($('s2') && !$('s2').hidden) ? 2 : 1);
-    wrap.setAttribute('aria-valuenow', String(step));
-    for(var n = 1; n <= 3; n++){
-      var pill = $('stepPill' + n);
-      if(!pill) continue;
-      var badge = pill.querySelector('[data-step-badge]');
-      if(n < step){
-        pill.className = 'flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-bold transition-all';
-        if(badge){
-          badge.className = 'w-4 h-4 flex items-center justify-center shrink-0 text-emerald-600';
-          badge.innerHTML = iconSvg('checkCircle', 'w-4 h-4');
-        }
-      } else if(n === step){
-        var isDoneStep = (step === 3);
-        pill.className = isDoneStep
-          ? 'flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-emerald-600 text-white border border-emerald-600 shadow-xs text-[11px] font-black transition-all'
-          : 'flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-brand-600 text-white border border-brand-600 shadow-xs text-[11px] font-black transition-all';
-        if(badge){
-          badge.className = isDoneStep
-            ? 'w-4 h-4 rounded-full bg-white text-emerald-700 text-[10px] font-extrabold flex items-center justify-center shrink-0'
-            : 'w-4 h-4 rounded-full bg-white text-brand-700 text-[10px] font-extrabold flex items-center justify-center shrink-0';
-          badge.textContent = String(n);
-        }
-      } else {
-        pill.className = 'flex-1 min-w-0 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-slate-400 border border-transparent text-[11px] font-bold transition-all';
-        if(badge){
-          badge.className = 'w-4 h-4 rounded-full bg-slate-200 text-slate-500 text-[10px] font-extrabold flex items-center justify-center shrink-0';
-          badge.textContent = String(n);
-        }
-      }
+    if(rIcon && (!operatorToolMode || (scopeSelectors && scopeSelectors.indexOf('#toolReceiveView') >= 0))){
+      rIcon.innerHTML = fileBadgeHtml('document.pdf', 'w-12 h-12 rounded-xl shadow-xs');
     }
   }
+  var SUBMIT_BTN_HTML = iconSvg('print', 'w-5 h-5') + '<span>प्रिंट भेजें (टोकन नंबर पाएं)</span>' + iconSvg('arrowRight', 'w-4 h-4');
+  function showPrintStepView(targetId){
+    ['s1', 'easyIntentStep', 's2', 's3'].forEach(function(id){
+      var el = $(id);
+      if(el) el.hidden = (id !== targetId);
+    });
+    var targetEl = $(targetId);
+    if(targetEl) reveal(targetEl, 'step-enter');
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch(_){}
+  }
   hydrateStaticIcons();
-  syncPrintStepProgress();
   function reveal(el, cls){
     if(!el) return;
     cls = cls || 'token-reveal';
@@ -1164,29 +1441,30 @@ tailwind.config = {
   }
   function ensureQrLib(){
     if(window.Html5Qrcode) return Promise.resolve();
-    return new Promise(function(resolve, reject){
-      var s = document.createElement('script');
-      s.src = 'html5-qrcode.min.js';
-      s.onload = resolve;
-      s.onerror = function(){
-        var s2 = document.createElement('script');
-        s2.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
-        s2.onload = resolve;
-        s2.onerror = reject;
-        document.head.appendChild(s2);
-      };
-      document.head.appendChild(s);
-    });
+    if(qrLibPromise) return qrLibPromise;
+    qrLibPromise = loadExternalScript('html5-qrcode.min.js')
+      .catch(function(){
+        return loadExternalScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js');
+      })
+      .catch(function(err){
+        qrLibPromise = null;
+        throw err;
+      });
+    return qrLibPromise;
   }
 
   // ================= INTERACTIVE 4-TOOL SWITCHER =================
   var currentTool = 'print';
   var isToolAnimating = false;
 
-  function switchTool(tool, instant){
+  function switchTool(tool, instant, subToolHint){
     if(tool === currentTool && !instant) return;
-    if(tool === 'drop') detectDropNetworkMode();
+    if(tool === 'drop'){ detectDropNetworkMode(); ensureSupabase(); }
+    if(tool === 'receive' || tool === 'print') ensureSupabase();
+    if(tool === 'tools' && subToolHint !== false) ensureToolsUIInitialized(subToolHint || 'hub');
     if(isToolAnimating && !instant) return;
+
+    var animClasses = ['slide-out-left', 'slide-out-right', 'slide-in-left', 'slide-in-right'];
 
     var pill = $('toolSliderPill');
     var btnPrint = $('tabPrintBtn');
@@ -1231,16 +1509,20 @@ tailwind.config = {
     var isMovingRight = order.indexOf(tool) > order.indexOf(currentTool);
 
     if(current.el){
-      current.el.className = isMovingRight ? 'slide-out-left' : 'slide-out-right';
+      current.el.classList.remove.apply(current.el.classList, animClasses);
+      current.el.classList.add(isMovingRight ? 'slide-out-left' : 'slide-out-right');
     }
 
     setTimeout(function(){
       [viewPrint, viewDrop, viewReceive, viewTools].forEach(function(v){
-        if(v){ v.style.display = 'none'; v.className = ''; }
+        if(v){
+          v.style.display = 'none';
+          v.classList.remove.apply(v.classList, animClasses);
+        }
       });
       if(target.el){
         target.el.style.display = 'block';
-        target.el.className = isMovingRight ? 'slide-in-right' : 'slide-in-left';
+        target.el.classList.add(isMovingRight ? 'slide-in-right' : 'slide-in-left');
       }
       currentTool = tool;
       isToolAnimating = false;
@@ -1257,45 +1539,95 @@ tailwind.config = {
   $('tabDropBtn').onclick = function(){ switchTool('drop'); };
   $('tabReceiveBtn').onclick = function(){ switchTool('receive'); };
   if($('tabToolsBtn')) $('tabToolsBtn').onclick = function(){ switchTool('tools'); };
+  if($('easyShowAllTabsBtn')) $('easyShowAllTabsBtn').onclick = function(){
+    var nav = $('operatorWorkspaceNav');
+    if(nav) nav.style.display = 'flex';
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch(_){}
+  };
+  if($('easyOpenReceiveBtn')) $('easyOpenReceiveBtn').onclick = function(){
+    switchTool('receive', true);
+  };
   if($('quickOpenScannerBtn')) $('quickOpenScannerBtn').onclick = function(){
+    if($('operatorWorkspaceNav')) $('operatorWorkspaceNav').style.display = 'flex';
+    ensureToolsUIInitialized('scanner');
     switchTool('tools', true);
     if(window.CyberDocToolsUI) window.CyberDocToolsUI.openSubTool('scanner');
   };
   if($('quickOpenIdBtn')) $('quickOpenIdBtn').onclick = function(){
+    if($('operatorWorkspaceNav')) $('operatorWorkspaceNav').style.display = 'flex';
+    ensureToolsUIInitialized('id-joiner');
     switchTool('tools', true);
     if(window.CyberDocToolsUI) window.CyberDocToolsUI.openSubTool('id-joiner');
   };
   if($('quickOpenResizerBtn')) $('quickOpenResizerBtn').onclick = function(){
+    if($('operatorWorkspaceNav')) $('operatorWorkspaceNav').style.display = 'flex';
+    ensureToolsUIInitialized('resizer');
     switchTool('tools', true);
     if(window.CyberDocToolsUI) window.CyberDocToolsUI.openSubTool('resizer');
   };
-  if($('cardSwitchToDropBtn')) $('cardSwitchToDropBtn').onclick = function(){ switchTool('drop'); };
-  if($('cardSwitchToReceiveBtn')) $('cardSwitchToReceiveBtn').onclick = function(){ switchTool('receive'); };
+  if($('quickOpenPassportBtn')) $('quickOpenPassportBtn').onclick = function(){
+    if($('operatorWorkspaceNav')) $('operatorWorkspaceNav').style.display = 'flex';
+    ensureToolsUIInitialized('passport');
+    switchTool('tools', true);
+    if(window.CyberDocToolsUI) window.CyberDocToolsUI.openSubTool('passport');
+  };
+  if($('quickOpenPdfBtn')) $('quickOpenPdfBtn').onclick = async function(){
+    if($('operatorWorkspaceNav')) $('operatorWorkspaceNav').style.display = 'flex';
+    await ensurePdfLib();
+    ensureToolsUIInitialized('pdf-tools');
+    switchTool('tools', true);
+    if(window.CyberDocToolsUI) window.CyberDocToolsUI.openSubTool('pdf-tools');
+  };
   if($('dropSwitchToPrintBtn')) $('dropSwitchToPrintBtn').onclick = function(){ switchTool('print'); };
-  if($('dropFooterPrintLink')) $('dropFooterPrintLink').onclick = function(){ switchTool('print'); };
-  if($('receiveFooterPrintLink')) $('receiveFooterPrintLink').onclick = function(){ switchTool('print'); };
 
-  if(window.CyberDocToolsUI) window.CyberDocToolsUI.init();
+  function resetEasyFlowToLanding(){
+    if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
+    if(typeof stopTicker === 'function') stopTicker();
+    if(intentImgUrl){ try { URL.revokeObjectURL(intentImgUrl); } catch(_){} intentImgUrl = null; }
+    if(currentImgUrl){ try { URL.revokeObjectURL(currentImgUrl); } catch(_){} currentImgUrl = null; }
+    if(zoomTempImgUrl){ try { URL.revokeObjectURL(zoomTempImgUrl); } catch(_){} zoomTempImgUrl = null; }
+    selectedFiles.forEach(function(it){ destroyPdfDoc(it && it.pdfDoc); });
+    destroyPdfDoc(currentPdfDoc);
+    currentPdfDoc = null;
+    selectedFiles = [];
+    lockedPdfQueue = [];
+    otherRejectedErrors = [];
+    activeLockedPdf = null;
+    activeFileIndex = 0;
+    currentBatchId = null;
+    currentJobId = null;
+    currentBatchJobs = [];
+    if($('file')) $('file').value = '';
+    if($('addMoreFileInput')) $('addMoreFileInput').value = '';
+    if($('easyCameraInput')) $('easyCameraInput').value = '';
+    if($('s1err')){ $('s1err').hidden = true; $('s1err').textContent = ''; }
+    if($('s1UnlockBar')) $('s1UnlockBar').hidden = true;
+    if($('easyUploadWarn')){ $('easyUploadWarn').hidden = true; }
+    if($('easyUploadUnlockBtn')) $('easyUploadUnlockBtn').hidden = true;
+    if($('s2Notice')){ $('s2Notice').hidden = true; $('s2Notice').textContent = ''; }
+    if($('s2UnlockBar')) $('s2UnlockBar').hidden = true;
+    if($('s2err')){ $('s2err').hidden = true; $('s2err').textContent = ''; }
+    closePdfPasswordModal();
+    if($('easyEditPicker')) $('easyEditPicker').hidden = true;
+    if($('intentOptionsWrap')) $('intentOptionsWrap').hidden = false;
+    if($('easyPrintSettingsPanel')) $('easyPrintSettingsPanel').hidden = true;
+    if($('easyPrintSettingsChevron')) $('easyPrintSettingsChevron').style.transform = '';
+    if($('submit')){
+      $('submit').disabled = false;
+      $('submit').innerHTML = SUBMIT_BTN_HTML;
+    }
+    showPrintStepView('s1');
+  }
 
   window.cyberprintQueueFile = async function(file, opts){
     if(!file) return;
     opts = opts || {};
     if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
     if($('s3') && !$('s3').hidden){
-      $('s3').hidden = true;
-      if($('s1')) $('s1').hidden = false;
-      selectedFiles = [];
-      currentBatchId = null;
-      currentJobId = null;
-      currentBatchJobs = [];
-      if($('submit')){
-        $('submit').disabled = false;
-        $('submit').innerHTML = iconSvg('print', 'w-4 h-4') + '<span>प्रिंट के लिए भेजें</span>' + iconSvg('arrowRight', 'w-4 h-4');
-      }
-      syncPrintStepProgress();
+      resetEasyFlowToLanding();
     }
     switchTool('print', true);
-    await addFiles([file]);
+    await addFiles([file], { goToStep: 's2' });
     var idx = selectedFiles.length - 1;
     if(idx >= 0){
       if(opts.colorMode) selectedFiles[idx].mode = opts.colorMode;
@@ -1317,17 +1649,21 @@ tailwind.config = {
 
   function playScanBeep(){
     try {
-      var ctx = new (window.AudioContext || window.webkitAudioContext)();
-      var osc = ctx.createOscillator();
-      var gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.16);
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if(AudioCtx){
+        if(!scanAudioCtx) scanAudioCtx = new AudioCtx();
+        if(scanAudioCtx.state === 'suspended' && scanAudioCtx.resume) scanAudioCtx.resume().catch(function(){});
+        var osc = scanAudioCtx.createOscillator();
+        var gain = scanAudioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, scanAudioCtx.currentTime);
+        gain.gain.setValueAtTime(0.2, scanAudioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, scanAudioCtx.currentTime + 0.15);
+        osc.connect(gain);
+        gain.connect(scanAudioCtx.destination);
+        osc.start();
+        osc.stop(scanAudioCtx.currentTime + 0.16);
+      }
     } catch(e){}
     if (navigator.vibrate) {
       try { navigator.vibrate(60); } catch(e){}
@@ -1506,8 +1842,9 @@ tailwind.config = {
       } catch(e){}
 
       // 2. Try Supabase cloud search (Works on 4G/5G mobile data)
-      if(!agentFound && sb){
-        var query = await sb.from('jobs')
+      var client = await ensureSupabase();
+      if(!agentFound && client){
+        var query = await client.from('jobs')
           .select('*')
           .ilike('note', 'PC_SHARE#' + code + '%')
           .order('created_at', { ascending: false })
@@ -1536,7 +1873,7 @@ tailwind.config = {
 
           if(!cloudDlUrl){
             try {
-              var signRes = await sb.storage.from(C.BUCKET || 'jobs').createSignedUrl(j.file_path, 86400 * 7, { download: j.file_name });
+              var signRes = await client.storage.from(C.BUCKET || 'jobs').createSignedUrl(j.file_path, 86400 * 7, { download: j.file_name });
               if(signRes && signRes.data) cloudDlUrl = signRes.data.signedUrl;
             } catch(e){}
           }
@@ -1575,7 +1912,9 @@ tailwind.config = {
   function pingShareDownload(){
     if(!currentReceiveCode) return;
     try {
-      var agentHost = cachedAgentHost || (window.location.port === '8085' ? window.location.host : '127.0.0.1:8085');
+      var sp = new URLSearchParams(window.location.search);
+      var agentHost = cachedAgentHost || sp.get('agent') || (window.location.port === '8085' ? window.location.host : '');
+      if(!agentHost) return;
       fetch('http://' + agentHost + '/api/pc-share-download-ping?code=' + encodeURIComponent(currentReceiveCode), { mode: 'no-cors' }).catch(function(){});
     } catch(e){}
   }
@@ -1691,10 +2030,6 @@ tailwind.config = {
     var sizes = ['Bytes', 'KB', 'MB', 'GB'];
     var i = Math.floor(Math.log(bytes) / Math.log(k));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
-  }
-
-  function getDropFileIcon(name){
-    return fileBadgeHtml(name, 'w-9 h-9 rounded-lg');
   }
 
   async function detectDropNetworkMode(){
@@ -1867,7 +2202,8 @@ tailwind.config = {
 
   async function uploadDropViaCloud(){
     var maxMb = Number(C.MAX_FILE_MB || 50);
-    if(!sb){
+    var client = await ensureSupabase();
+    if(!client){
       alert('कनेक्शन उपलब्ध नहीं है। कृपया थोड़ी देर बाद दोबारा कोशिश करें या काउंटर पर बताएं।');
       dropUploadBtn.disabled = false;
       return;
@@ -1902,13 +2238,13 @@ tailwind.config = {
         var path = 'drops/' + id + '/' + safe;
 
         dropProgressTxt.textContent = 'भेजा जा रहा है (' + (i + 1) + '/' + total + '): ' + f.name;
-        var up = await sb.storage.from(C.BUCKET || 'jobs').upload(path, f, {
+        var up = await client.storage.from(C.BUCKET || 'jobs').upload(path, f, {
           contentType: contentType,
           upsert: false
         });
         if(up.error) throw up.error;
 
-        var ins = await sb.from('jobs').insert({
+        var ins = await client.from('jobs').insert({
           id: id,
           file_name: f.name,
           file_path: path,
@@ -1971,7 +2307,6 @@ tailwind.config = {
   var localParam = initUrlParams.get('local');
   var sizeParam = parseInt(initUrlParams.get('size') || '0', 10);
 
-  var operatorToolMode = document.documentElement.hasAttribute('data-operator-tool');
   var initToolParam = (initUrlParams.get('tool') || '').toLowerCase();
 
   var subToolAliasMap = {
@@ -1982,6 +2317,8 @@ tailwind.config = {
     'passport': 'passport', 'photo': 'passport',
     'self-attested': 'self-attested', 'attest': 'self-attested', 'self-attest': 'self-attested',
     'pdf-tools': 'pdf-tools', 'merge': 'pdf-tools', 'pdf': 'pdf-tools',
+    'unlock': 'unlock', 'pdf-unlock': 'unlock', 'decrypt': 'unlock',
+    'pdf-to-img': 'pdf-to-img', 'pdf2img': 'pdf-to-img', 'pdf-to-jpg': 'pdf-to-img', 'pdf-to-png': 'pdf-to-img',
     'live-scanner': 'live-scanner', 'live-scan': 'live-scanner',
     'live-id': 'live-id', 'live-single': 'live-single'
   };
@@ -1995,9 +2332,17 @@ tailwind.config = {
   } else if(initToolParam === 'drop'){
     switchTool('drop', true);
   } else if(Object.prototype.hasOwnProperty.call(subToolAliasMap, initToolParam)){
-    switchTool('tools', true);
-    if(window.CyberDocToolsUI){
-      window.CyberDocToolsUI.openSubTool(subToolAliasMap[initToolParam] || 'hub');
+    var initSub = subToolAliasMap[initToolParam] || 'hub';
+    if(initSub === 'pdf-tools' || initSub === 'unlock' || initSub === 'pdf-to-img'){
+      switchTool('tools', true, false);
+      ensurePdfLib().then(function(){
+        ensureToolsUIInitialized(initSub);
+        if(window.CyberDocToolsUI) window.CyberDocToolsUI.openSubTool(initSub);
+      });
+    } else {
+      ensureToolsUIInitialized(initSub);
+      switchTool('tools', true, initSub);
+      if(window.CyberDocToolsUI) window.CyberDocToolsUI.openSubTool(initSub);
     }
   } else {
     switchTool('print', true);
@@ -2155,8 +2500,10 @@ tailwind.config = {
         if(activeItem && activeItem.pdfDoc){
           currentPdfDoc = activeItem.pdfDoc;
         } else {
+          var lib = await ensurePdfLib();
+          if(!lib) throw new Error('PDF library unavailable');
           var buf = await f.arrayBuffer();
-          currentPdfDoc = await pdfjsLib.getDocument({data: buf}).promise;
+          currentPdfDoc = await lib.getDocument({data: buf}).promise;
           if(activeItem) activeItem.pdfDoc = currentPdfDoc;
         }
         var total = currentPdfDoc.numPages || 1;
@@ -2197,8 +2544,9 @@ tailwind.config = {
     var html = '';
     selectedFiles.forEach(function(item, idx){
       var isActive = (idx === activeFileIndex);
-      var modeBadge = item.mode === 'color' ? '<span class="text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded text-[10px] font-bold">Colour</span>' : '<span class="text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-[10px] font-bold">B&W</span>';
-      var copyBadge = item.copies > 1 ? '<span class="text-brand-600 bg-brand-50 border border-brand-200 px-1.5 py-0.5 rounded text-[10px] font-bold">' + item.copies + ' Copy</span>' : '';
+      var modeBadge = item.mode === 'color' ? '<span class="text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded text-[10px] font-bold">रंगीन</span>' : '<span class="text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-[10px] font-bold">काला-सफ़ेद</span>';
+      var copyBadge = item.copies > 1 ? '<span class="text-brand-600 bg-brand-50 border border-brand-200 px-1.5 py-0.5 rounded text-[10px] font-bold">' + item.copies + ' कॉपी</span>' : '';
+      var sideBadge = item.duplex ? '<span class="text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded text-[10px] font-bold">दोनों तरफ़</span>' : '';
       var rangeBadge = item.pageRange ? '<span class="text-purple-600 bg-purple-50 border border-purple-200 px-1.5 py-0.5 rounded text-[10px] font-bold">पेज ' + item.pageRange + '</span>' : '';
 
       html += '<div class="file-item-card flex items-center justify-between p-2.5 rounded-xl border transition cursor-pointer ' +
@@ -2210,9 +2558,10 @@ tailwind.config = {
             '<div class="text-[11px] text-slate-500 font-medium flex items-center gap-1.5 mt-0.5 flex-wrap">' +
               '<span>' + item.effPages + ' पेज</span>' +
               '<span>&bull;</span>' +
-              '<span>' + (item.size / 1024 / 1024).toFixed(2) + ' MB</span>' +
+              '<span>' + formatBytes(item.size) + '</span>' +
               modeBadge +
               copyBadge +
+              sideBadge +
               rangeBadge +
             '</div>' +
           '</div>' +
@@ -2242,6 +2591,16 @@ tailwind.config = {
     });
   }
 
+  function syncSidesButtons(isDuplex){
+    document.querySelectorAll('#printSidesGroup [data-sides]').forEach(function(btn){
+      var isDoubleBtn = (btn.dataset.sides === 'double');
+      var active = isDuplex ? isDoubleBtn : !isDoubleBtn;
+      btn.className = active
+        ? 'min-h-[48px] py-2.5 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-black text-xs transition'
+        : 'min-h-[48px] py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold text-xs hover:border-slate-300 transition';
+    });
+  }
+
   function switchActiveFile(idx){
     if(idx < 0 || idx >= selectedFiles.length) return;
     activeFileIndex = idx;
@@ -2257,24 +2616,25 @@ tailwind.config = {
       var card = r.closest('.mode-card');
       if(card){
         card.className = (r.value === item.mode)
-          ? 'mode-card relative flex flex-col p-3 border-2 border-brand-500 bg-brand-50/50 rounded-xl cursor-pointer transition'
-          : 'mode-card relative flex flex-col p-3 border border-slate-200 bg-white hover:border-slate-300 rounded-xl cursor-pointer transition';
+          ? 'mode-card relative flex flex-col p-3 border-2 border-brand-500 bg-brand-50/50 rounded-xl cursor-pointer transition min-h-[56px]'
+          : 'mode-card relative flex flex-col p-3 border border-slate-200 bg-white hover:border-slate-300 rounded-xl cursor-pointer transition min-h-[56px]';
       }
     });
+    syncSidesButtons(!!item.duplex);
 
     if($('paper')) $('paper').value = item.paper || 'A4';
     if($('orient')) $('orient').value = item.orient || 'portrait';
 
     if(item.pageRange){
       $('rangeInputsBox').hidden = false;
-      $('allpages').className = 'py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:border-slate-300 transition';
-      $('rangeLbl').className = 'py-2.5 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-bold text-xs transition';
+      $('allpages').className = 'py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:border-slate-300 transition';
+      $('rangeLbl').className = 'py-2 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-bold text-xs transition';
       $('from').value = item.from || 1;
       $('to').value = item.to || item.pages;
     } else {
       $('rangeInputsBox').hidden = true;
-      $('allpages').className = 'py-2.5 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-bold text-xs transition';
-      $('rangeLbl').className = 'py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:border-slate-300 transition';
+      $('allpages').className = 'py-2 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-bold text-xs transition';
+      $('rangeLbl').className = 'py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:border-slate-300 transition';
     }
 
     $('from').max = item.pages;
@@ -2282,42 +2642,631 @@ tailwind.config = {
     $('ptot').textContent = '(' + item.pages + ' पेज)';
 
     renderFileQueue();
-    showPreview(item.file);
+    if($('s2') && !$('s2').hidden) showPreview(item.file);
     recalc();
   }
 
   function removeFile(idx){
     if(selectedFiles.length <= 1) return;
-    selectedFiles.splice(idx, 1);
+    var removed = selectedFiles.splice(idx, 1)[0];
+    if(removed && removed.pdfDoc){
+      if(currentPdfDoc === removed.pdfDoc) currentPdfDoc = null;
+      destroyPdfDoc(removed.pdfDoc);
+      removed.pdfDoc = null;
+    }
     if(activeFileIndex >= selectedFiles.length){
       activeFileIndex = selectedFiles.length - 1;
     }
-    switchActiveFile(activeFileIndex);
+    if($('easyIntentStep') && !$('easyIntentStep').hidden){
+      renderIntentStep();
+    } else {
+      switchActiveFile(activeFileIndex);
+    }
   }
 
-  async function addFiles(fileList){
-    var filesArray = Array.from(fileList);
-    var addedCount = 0;
+  async function renderIntentThumbPdf(pdfDoc, pageNum, canvasEl, targetWidth){
+    if(!pdfDoc || !canvasEl) return;
+    try {
+      var page = await pdfDoc.getPage(pageNum);
+      var vp0 = page.getViewport({ scale: 1 });
+      var scale = Math.max(0.5, (targetWidth || 220) / vp0.width);
+      var vp = page.getViewport({ scale: scale });
+      canvasEl.width = vp.width;
+      canvasEl.height = vp.height;
+      var ctx = canvasEl.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    } catch(e){}
+  }
+
+  async function renderIntentStep(){
+    if(!selectedFiles.length) return;
+    if(activeFileIndex < 0 || activeFileIndex >= selectedFiles.length){
+      activeFileIndex = selectedFiles.length - 1;
+    }
+    var item = selectedFiles[activeFileIndex];
+    if($('intentFileSummaryTitle')){
+      $('intentFileSummaryTitle').textContent = selectedFiles.length > 1
+        ? (selectedFiles.length + ' फाइलें चुनी गईं')
+        : '1 फाइल चुनी गई';
+    }
+
+    var chipsEl = $('intentFileChips');
+    if(chipsEl){
+      if(selectedFiles.length > 1){
+        var chipsHtml = '';
+        selectedFiles.forEach(function(it, idx){
+          var active = (idx === activeFileIndex);
+          chipsHtml += '<div class="inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition ' +
+            (active ? 'bg-brand-50 border-brand-500 text-brand-700' : 'bg-slate-50 border-slate-200 text-slate-700') + '">' +
+            '<button type="button" class="intent-chip-select truncate max-w-[140px]" data-idx="' + idx + '">' + esc(it.name) + '</button>' +
+            '<button type="button" class="intent-chip-del text-slate-400 hover:text-rose-600 ml-1" data-del="' + idx + '" aria-label="हटाएं">&times;</button>' +
+          '</div>';
+        });
+        chipsEl.innerHTML = chipsHtml;
+        chipsEl.classList.remove('hidden');
+        chipsEl.querySelectorAll('.intent-chip-select').forEach(function(b){
+          b.onclick = function(){
+            activeFileIndex = parseInt(b.dataset.idx, 10);
+            intentPdfPage = 1;
+            renderIntentStep();
+          };
+        });
+        chipsEl.querySelectorAll('.intent-chip-del').forEach(function(b){
+          b.onclick = function(){
+            removeFile(parseInt(b.dataset.del, 10));
+          };
+        });
+      } else {
+        chipsEl.innerHTML = '';
+        chipsEl.classList.add('hidden');
+      }
+    }
+
+    if($('intentDocName')) $('intentDocName').textContent = item.name;
+    if($('intentDocMeta')){
+      var kindLbl = (item.type === 'application/pdf') ? (item.pages + ' पेज · PDF') : 'Photo / इमेज';
+      $('intentDocMeta').textContent = kindLbl + ' · ' + formatBytes(item.size);
+    }
+
+    var loadingEl = $('intentThumbLoading');
+    var imgEl = $('intentThumbImg');
+    var canvasEl = $('intentThumbCanvas');
+    var pagerEl = $('intentPdfPager');
+
+    if(intentImgUrl){ try { URL.revokeObjectURL(intentImgUrl); } catch(_){} intentImgUrl = null; }
+    if(loadingEl) loadingEl.style.display = 'flex';
+    if(imgEl) imgEl.style.display = 'none';
+    if(canvasEl) canvasEl.style.display = 'none';
+    if(pagerEl) pagerEl.classList.add('hidden');
+
+    if((item.type || '').startsWith('image/')){
+      intentImgUrl = URL.createObjectURL(item.file);
+      if(imgEl){
+        imgEl.onload = function(){
+          if(loadingEl) loadingEl.style.display = 'none';
+          imgEl.style.display = 'block';
+        };
+        imgEl.src = intentImgUrl;
+      }
+    } else if(item.type === 'application/pdf'){
+      if(intentPdfPage < 1 || intentPdfPage > item.pages) intentPdfPage = 1;
+      try {
+        if(!item.pdfDoc){
+          var lib = await ensurePdfLib();
+          if(!lib) throw new Error('PDF library unavailable');
+          var buf = await item.file.arrayBuffer();
+          item.pdfDoc = await lib.getDocument({data: buf}).promise;
+        }
+        await renderIntentThumbPdf(item.pdfDoc, intentPdfPage, canvasEl, 220);
+        if(loadingEl) loadingEl.style.display = 'none';
+        if(canvasEl) canvasEl.style.display = 'block';
+        if(pagerEl && item.pages > 1){
+          pagerEl.classList.remove('hidden');
+          if($('intentPdfPageTxt')) $('intentPdfPageTxt').textContent = intentPdfPage + ' / ' + item.pages;
+          if($('intentPrevPageBtn')) $('intentPrevPageBtn').disabled = (intentPdfPage <= 1);
+          if($('intentNextPageBtn')) $('intentNextPageBtn').disabled = (intentPdfPage >= item.pages);
+        }
+      } catch(e){
+        if(loadingEl) loadingEl.textContent = 'PDF';
+      }
+    } else if(loadingEl){
+      loadingEl.textContent = 'फ़ाइल';
+    }
+  }
+
+  async function openIntentZoomModal(){
+    var item = selectedFiles[activeFileIndex];
+    if(!item || !$('easyZoomModal')) return;
+    $('easyZoomModal').style.display = 'flex';
+    if($('easyZoomTitle')) $('easyZoomTitle').textContent = item.name;
+    var zImg = $('easyZoomImg');
+    var zCanvas = $('easyZoomCanvas');
+    if(zImg) zImg.style.display = 'none';
+    if(zCanvas) zCanvas.style.display = 'none';
+    if((item.type || '').startsWith('image/')){
+      if(zImg){
+        if(zoomTempImgUrl){ try { URL.revokeObjectURL(zoomTempImgUrl); } catch(_){} zoomTempImgUrl = null; }
+        if(intentImgUrl){
+          zImg.src = intentImgUrl;
+        } else {
+          zoomTempImgUrl = URL.createObjectURL(item.file);
+          zImg.src = zoomTempImgUrl;
+        }
+        zImg.style.display = 'block';
+      }
+    } else if(item.type === 'application/pdf' && item.pdfDoc){
+      await renderIntentThumbPdf(item.pdfDoc, intentPdfPage, zCanvas, 680);
+      if(zCanvas) zCanvas.style.display = 'block';
+    }
+  }
+  function closeIntentZoomModal(){
+    if($('easyZoomModal')) $('easyZoomModal').style.display = 'none';
+    if(zoomTempImgUrl){ try { URL.revokeObjectURL(zoomTempImgUrl); } catch(_){} zoomTempImgUrl = null; }
+  }
+
+  function setPreUploadUi(state, msg, pct){
+    var spin = $('printPreUploadSpin');
+    var okIcon = $('printPreUploadOkIcon');
+    var msgEl = $('printPreUploadMsg');
+    var pctEl = $('printPreUploadPct');
+    if(spin) spin.style.display = (state === 'uploading') ? 'inline-block' : 'none';
+    if(okIcon){
+      if(state === 'ready') okIcon.classList.remove('hidden');
+      else okIcon.classList.add('hidden');
+    }
+    if(msgEl && msg) msgEl.textContent = msg;
+    if(pctEl && pct != null) pctEl.textContent = pct;
+  }
+
+  async function preUploadSinglePrintItem(item){
+    if(item.preUploadedPath) return item.preUploadedPath;
+    if(item.preUploadPromise) return item.preUploadPromise;
+
+    item.preUploadPromise = (async function(){
+      var params = new URLSearchParams(window.location.search);
+      var isLocalStorage = params.get('storage') === 'local';
+      var agentHost = await resolveAgentHost();
+      var storageId = genUUID();
+      var safe = safeUploadFileName(item.name, 'print');
+      var mime = item.type || resolveUploadMime(item.file);
+      var path = '';
+      var storedLocally = false;
+
+      if(isLocalStorage){
+        try {
+          var fd = new FormData();
+          fd.append('file', item.file, safe);
+          var upUrl = (window.location.port === '8085')
+            ? ('/local-print-upload?id=' + storageId)
+            : ('http://' + agentHost + '/local-print-upload?id=' + storageId);
+          var upRes = await fetch(upUrl, { method: 'POST', body: fd });
+          if(!upRes.ok) throw new Error('Local print upload failed: HTTP ' + upRes.status);
+          var upJson = await upRes.json();
+          path = upJson.file_path || ('local://' + storageId + '_' + safe);
+          storedLocally = true;
+        } catch(localErr){
+          console.warn('Local pre-upload fallback to Cloud:', localErr);
+        }
+      }
+
+      if(!storedLocally){
+        var client = await ensureSupabase();
+        if(!client) throw new Error('Cloud connection unavailable');
+        path = storageId + '/' + safe;
+        var up = await client.storage.from(C.BUCKET || 'jobs').upload(path, item.file, { contentType: mime, upsert: false });
+        if(up.error) throw up.error;
+      }
+
+      item.preUploadedPath = path;
+      item.preUploadedLocal = storedLocally;
+      return path;
+    })();
+
+    return item.preUploadPromise;
+  }
+
+  async function preUploadPrintFiles(){
+    if(!selectedFiles.length) return;
+    var readyCount = selectedFiles.filter(function(it){ return !!it.preUploadedPath; }).length;
+    if(readyCount === selectedFiles.length){
+      setPreUploadUi('ready', 'फाइलें तैयार हैं — नीचे से प्रिंट भेजें या सेटिंग बदलें', '100%');
+      return;
+    }
+    setPreUploadUi('uploading', 'दुकान के PC के लिए फ़ाइल तैयार हो रही है…', '10%');
+    try {
+      for(var i = 0; i < selectedFiles.length; i++){
+        await preUploadSinglePrintItem(selectedFiles[i]);
+        var pct = Math.round(((i + 1) / selectedFiles.length) * 100);
+        setPreUploadUi('uploading', 'फ़ाइल ' + (i + 1) + '/' + selectedFiles.length + ' तैयार…', pct + '%');
+      }
+      setPreUploadUi('ready', 'फ़ाइलें तैयार हैं — प्रिंट भेजें या नीचे से सेटिंग बदलें', '100%');
+    } catch(e){
+      console.warn('Step A pre-upload deferred error:', e);
+      selectedFiles.forEach(function(it){ if(!it.preUploadedPath) it.preUploadPromise = null; });
+      setPreUploadUi('idle', 'प्रिंट भेजने पर फ़ाइल अपने-आप अपलोड होगी', '');
+    }
+  }
+
+  function enterEasyPrintStepA(){
+    if(!selectedFiles.length) return;
+    if($('easyUploadWarn') && !$('easyUploadWarn').hidden && $('s2Notice')){
+      $('s2Notice').hidden = false;
+      $('s2Notice').textContent = $('easyUploadWarnText').textContent;
+    } else if($('s2Notice')){
+      $('s2Notice').hidden = true;
+    }
+    if($('easyPrintSettingsPanel')) $('easyPrintSettingsPanel').hidden = true;
+    if($('easyPrintSettingsChevron')) $('easyPrintSettingsChevron').style.transform = '';
+    showPrintStepView('s2');
+    renderFileQueue();
+    switchActiveFile(activeFileIndex);
+    preUploadPrintFiles();
+  }
+
+  async function runEasySendOnly(){
+    if(!selectedFiles.length || easyUploadInFlight) return;
+    easyUploadInFlight = true;
+    var dropBtn = $('intentDropBtn');
+    var origHtml = dropBtn ? dropBtn.innerHTML : '';
+    if(dropBtn){
+      dropBtn.disabled = true;
+      dropBtn.innerHTML = '<div class="flex items-center gap-3 w-full"><span class="spin border-slate-400 border-t-purple-600"></span><div><div class="text-sm font-black text-slate-900">दुकान के कंप्यूटर पर भेजी जा रही है…</div><div class="text-[11px] text-slate-500">कृपया प्रतीक्षा करें</div></div></div>';
+    }
+
+    try {
+      await detectDropNetworkMode();
+      var token6 = genNumericCode6();
+      var sentViaWifi = false;
+
+      if(dropUploadMode === 'wifi'){
+        try {
+          var fd = new FormData();
+          selectedFiles.forEach(function(item){
+            fd.append('file', item.file, safeUploadFileName(item.name, 'drop'));
+          });
+          var agentHost = await resolveAgentHost();
+          var uploadUrl = (window.location.port === '8085') ? '/upload' : ('http://' + agentHost + '/upload');
+          var res = await fetch(uploadUrl, { method: 'POST', body: fd });
+          if(res.ok) sentViaWifi = true;
+        } catch(wifiErr){
+          console.warn('Easy Wi-Fi drop fallback to cloud:', wifiErr);
+        }
+      }
+
+      if(!sentViaWifi){
+        var client = await ensureSupabase();
+        if(!client) throw new Error('Cloud connection unavailable');
+        var maxMb = Number(C.MAX_FILE_MB || 50);
+        for(var c = 0; c < selectedFiles.length; c++){
+          if(selectedFiles[c].size > maxMb * 1024 * 1024){
+            throw new Error('File exceeds maximum allowed size (' + maxMb + ' MB)');
+          }
+        }
+        var batchId = genUUID(token6);
+        for(var i = 0; i < selectedFiles.length; i++){
+          var item = selectedFiles[i];
+          var rowId = genUUID(token6);
+          var safe = safeUploadFileName(item.name, 'drop');
+          var contentType = resolveUploadMime(item.file);
+          var path = 'drops/' + rowId + '/' + safe;
+
+          var up = await client.storage.from(C.BUCKET || 'jobs').upload(path, item.file, { contentType: contentType, upsert: false });
+          if(up.error) throw up.error;
+
+          var ins = await client.from('jobs').insert({
+            id: rowId,
+            batch_id: batchId,
+            batch_index: i + 1,
+            batch_total_files: selectedFiles.length,
+            file_name: item.name,
+            file_path: path,
+            file_type: contentType,
+            page_count: 1,
+            copies: 1,
+            color_mode: 'bw',
+            status: 'pending',
+            note: 'FILE_DROP'
+          });
+          if(ins.error) throw ins.error;
+        }
+      }
+
+      if($('tokenHeading')) $('tokenHeading').textContent = 'फ़ाइल सुरक्षित भेज दी गई ✓';
+      if($('tokenSubtext')) $('tokenSubtext').textContent = 'काउंटर पर यह नंबर बताएं';
+      if($('jobno')) $('jobno').textContent = '#' + token6;
+      if($('tokenRef')) $('tokenRef').textContent = '#' + token6;
+      if($('easyDropSuccessBanner')) $('easyDropSuccessBanner').hidden = false;
+      if($('easyPaymentCard')) $('easyPaymentCard').hidden = true;
+      if($('statusTracker')) $('statusTracker').hidden = true;
+      if($('batchProgressCard')) $('batchProgressCard').hidden = true;
+      if($('printAnimWrap')) $('printAnimWrap').hidden = true;
+
+      showPrintStepView('s3');
+    } catch(err){
+      console.warn('Easy Send-Only error:', err);
+      if($('easyUploadWarn')){
+        $('easyUploadWarn').hidden = false;
+        $('easyUploadWarnText').textContent = formatUploadError(err);
+      }
+    } finally {
+      easyUploadInFlight = false;
+      if(dropBtn){
+        dropBtn.disabled = false;
+        dropBtn.innerHTML = origHtml;
+      }
+    }
+  }
+
+  async function applyEditedFileAndReturn(editedFile, subToolUsed){
+    switchTool('print', true);
+    if(editedFile){
+      var idx = Math.max(0, Math.min(selectedFiles.length - 1, activeFileIndex));
+      var oldItem = selectedFiles[idx] || {};
+      var mimeType = resolveUploadMime(editedFile);
+      var pageCount = 1;
+      var loadedPdfDoc = null;
+      if(mimeType === 'application/pdf'){
+        try {
+          var lib = await ensurePdfLib();
+          if(!lib) throw new Error('PDF library unavailable');
+          var buf = await editedFile.arrayBuffer();
+          loadedPdfDoc = await lib.getDocument({data: buf}).promise;
+          pageCount = loadedPdfDoc.numPages || 1;
+        } catch(e){ pageCount = 1; }
+      }
+      var replacedItem = {
+        id: genUUID(),
+        file: editedFile,
+        pdfDoc: loadedPdfDoc,
+        name: editedFile.name || oldItem.name || 'edited_doc.jpg',
+        size: editedFile.size,
+        type: mimeType,
+        pages: Math.min(500, Math.max(1, pageCount)),
+        copies: oldItem.copies || 1,
+        mode: oldItem.mode || 'bw',
+        paper: oldItem.paper || 'A4',
+        orient: oldItem.orient || 'portrait',
+        duplex: !!oldItem.duplex,
+        from: 1,
+        to: pageCount,
+        pageRange: null,
+        effPages: pageCount,
+        preUploadedPath: null,
+        preUploadedLocal: false,
+        preUploadPromise: null
+      };
+      if((subToolUsed === 'id-joiner' || subToolUsed === 'pdf-tools') && selectedFiles.length > 1){
+        selectedFiles.forEach(function(it){
+          if(it && it.pdfDoc){
+            if(currentPdfDoc === it.pdfDoc) currentPdfDoc = null;
+            destroyPdfDoc(it.pdfDoc);
+          }
+        });
+        selectedFiles = [replacedItem];
+        activeFileIndex = 0;
+      } else {
+        if(oldItem && oldItem.pdfDoc){
+          if(currentPdfDoc === oldItem.pdfDoc) currentPdfDoc = null;
+          destroyPdfDoc(oldItem.pdfDoc);
+        }
+        selectedFiles[idx] = replacedItem;
+        activeFileIndex = idx;
+      }
+      intentPdfPage = 1;
+    }
+    if($('easyEditPicker')) $('easyEditPicker').hidden = true;
+    if($('intentOptionsWrap')) $('intentOptionsWrap').hidden = false;
+    showPrintStepView('easyIntentStep');
+    renderIntentStep();
+  }
+
+  function refreshUploadWarnings(){
+    var msgs = otherRejectedErrors.slice();
+    lockedPdfQueue.forEach(function(item){
+      msgs.push(item.name + ': यह PDF पासवर्ड से लॉक है। पासवर्ड डालकर अनलॉक करें।');
+    });
+    var hasLocked = lockedPdfQueue.length > 0;
+    var joined = msgs.join(' | ');
+
+    if(selectedFiles.length === 0){
+      if($('s1err')){
+        $('s1err').hidden = msgs.length === 0;
+        $('s1err').textContent = joined;
+      }
+      if($('s1UnlockBar')) $('s1UnlockBar').hidden = !hasLocked;
+      if($('easyUploadWarn')) $('easyUploadWarn').hidden = true;
+      if($('easyUploadUnlockBtn')) $('easyUploadUnlockBtn').hidden = true;
+      if($('s2Notice')) $('s2Notice').hidden = true;
+      if($('s2UnlockBar')) $('s2UnlockBar').hidden = true;
+    } else {
+      if($('s1err')) $('s1err').hidden = true;
+      if($('s1UnlockBar')) $('s1UnlockBar').hidden = true;
+      if($('easyUploadWarn')) $('easyUploadWarn').hidden = msgs.length === 0;
+      if($('easyUploadWarnText')) $('easyUploadWarnText').textContent = joined;
+      if($('easyUploadUnlockBtn')) $('easyUploadUnlockBtn').hidden = !hasLocked;
+      if($('s2Notice')){
+        $('s2Notice').hidden = msgs.length === 0;
+        $('s2Notice').textContent = joined;
+      }
+      if($('s2UnlockBar')) $('s2UnlockBar').hidden = !hasLocked;
+    }
+  }
+
+  function openPdfPasswordModal(){
+    var modal = $('pdfPasswordModal');
+    if(!modal || lockedPdfQueue.length === 0) return;
+    activeLockedPdf = lockedPdfQueue[0];
+    if($('pdfPwdFileName')) $('pdfPwdFileName').textContent = activeLockedPdf.name;
+    var countBadge = $('pdfPwdCountBadge');
+    if(countBadge){
+      if(lockedPdfQueue.length > 1){
+        countBadge.textContent = '1 / ' + lockedPdfQueue.length;
+        countBadge.classList.remove('hidden');
+      } else {
+        countBadge.classList.add('hidden');
+      }
+    }
+    if($('pdfPwdInput')){
+      $('pdfPwdInput').value = '';
+      $('pdfPwdInput').type = 'password';
+    }
+    if($('pdfPwdToggleBtn')) $('pdfPwdToggleBtn').textContent = 'देखें';
+    if($('pdfPwdError')){ $('pdfPwdError').hidden = true; $('pdfPwdError').textContent = ''; }
+    if($('pdfPwdProgress')) $('pdfPwdProgress').hidden = true;
+    if($('pdfPwdSubmitBtn')) $('pdfPwdSubmitBtn').disabled = false;
+    if($('pdfPwdSkipBtn')) $('pdfPwdSkipBtn').disabled = false;
+    modal.style.display = 'flex';
+    setTimeout(function(){ try { if($('pdfPwdInput')) $('pdfPwdInput').focus(); } catch(_){} }, 50);
+  }
+
+  function closePdfPasswordModal(){
+    var modal = $('pdfPasswordModal');
+    if(modal) modal.style.display = 'none';
+    activeLockedPdf = null;
+  }
+
+  async function submitPdfPasswordUnlock(e){
+    if(e && typeof e.preventDefault === 'function') e.preventDefault();
+    if(!activeLockedPdf) return;
+    var pwd = $('pdfPwdInput') ? $('pdfPwdInput').value : '';
+    var errEl = $('pdfPwdError');
+    var progEl = $('pdfPwdProgress');
+    var progTxt = $('pdfPwdProgressTxt');
+    var submitBtn = $('pdfPwdSubmitBtn');
+    var skipBtn = $('pdfPwdSkipBtn');
+
+    if(!pwd){
+      if(errEl){
+        errEl.hidden = false;
+        errEl.textContent = 'कृपया पहले PDF का पासवर्ड लिखें।';
+      }
+      return;
+    }
+
+    if(errEl) errEl.hidden = true;
+    if(progEl) progEl.hidden = false;
+    if(progTxt) progTxt.textContent = 'पासवर्ड जांचा जा रहा है...';
+    if(submitBtn) submitBtn.disabled = true;
+    if(skipBtn) skipBtn.disabled = true;
+
+    try {
+      var lib = await ensurePdfLib();
+      if(!lib) throw new Error('PDF library unavailable');
+      var bufCopy = activeLockedPdf.buf.slice(0);
+      var unlockedDoc = await lib.getDocument({ data: bufCopy, password: pwd }).promise;
+      var rebuilt;
+      if(window.CyberDocEngine && typeof window.CyberDocEngine.rebuildUnlockedPdfFromDoc === 'function'){
+        rebuilt = await window.CyberDocEngine.rebuildUnlockedPdfFromDoc(unlockedDoc, activeLockedPdf.name, {
+          onProgress: function(p, total){
+            if(progTxt) progTxt.textContent = 'पेज अनलॉक हो रहा है (' + p + '/' + total + ')...';
+          }
+        });
+      } else {
+        destroyPdfDoc(unlockedDoc);
+        throw new Error('Unlock engine unavailable');
+      }
+
+      var newItemPdf = null;
+      try {
+        var newBuf = await rebuilt.file.arrayBuffer();
+        newItemPdf = await lib.getDocument({ data: newBuf }).promise;
+      } catch(_){}
+      if(newItemPdf && newItemPdf !== unlockedDoc){
+        destroyPdfDoc(unlockedDoc);
+      }
+
+      var first = selectedFiles[0];
+      selectedFiles.push({
+        id: genUUID(),
+        file: rebuilt.file,
+        pdfDoc: newItemPdf || unlockedDoc,
+        name: rebuilt.name,
+        size: rebuilt.size,
+        type: 'application/pdf',
+        pages: Math.min(500, Math.max(1, rebuilt.pageCount)),
+        copies: first ? first.copies : 1,
+        mode: first ? first.mode : 'bw',
+        paper: first ? first.paper : 'A4',
+        orient: first ? first.orient : 'portrait',
+        duplex: first ? !!first.duplex : false,
+        from: 1,
+        to: rebuilt.pageCount,
+        pageRange: null,
+        effPages: rebuilt.pageCount,
+        preUploadedPath: null,
+        preUploadedLocal: false,
+        preUploadPromise: null
+      });
+
+      lockedPdfQueue.shift();
+      refreshUploadWarnings();
+
+      activeFileIndex = selectedFiles.length - 1;
+      intentPdfPage = 1;
+
+      if(lockedPdfQueue.length > 0){
+        openPdfPasswordModal();
+      } else {
+        closePdfPasswordModal();
+      }
+
+      if($('s2') && !$('s2').hidden){
+        renderFileQueue();
+        switchActiveFile(activeFileIndex);
+        preUploadPrintFiles();
+      } else {
+        showPrintStepView('easyIntentStep');
+        await renderIntentStep();
+      }
+    } catch(err){
+      console.warn('PDF unlock error:', err);
+      if(progEl) progEl.hidden = true;
+      if(submitBtn) submitBtn.disabled = false;
+      if(skipBtn) skipBtn.disabled = false;
+      if(errEl){
+        errEl.hidden = false;
+        if(err && err.name === 'PasswordException'){
+          errEl.textContent = 'गलत पासवर्ड! कृपया सही पासवर्ड डालकर दोबारा कोशिश करें।';
+        } else {
+          errEl.textContent = 'PDF अनलॉक नहीं हो सकी। कृपया दोबारा प्रयास करें।';
+        }
+      }
+    }
+  }
+
+  async function addFiles(fileList, opts){
+    opts = opts || {};
+    var filesArray = Array.from(fileList || []);
+    var rejectedErrors = [];
+    var newlyLocked = [];
+    otherRejectedErrors = [];
+    if($('s1err')){ $('s1err').hidden = true; $('s1err').textContent = ''; }
+
     for(var i = 0; i < filesArray.length; i++){
       var f = filesArray[i];
       var err = allowed(f);
       if(err){
-        $('s1err').hidden = false;
-        $('s1err').textContent = f.name + ': ' + err;
+        var msg = f.name + ': ' + err;
+        rejectedErrors.push(msg);
+        otherRejectedErrors.push(msg);
         continue;
       }
       var mimeType = resolveUploadMime(f);
       var pageCount = 1;
       var loadedPdfDoc = null;
       if(mimeType === 'application/pdf'){
+        var buf = null;
         try {
-          var buf = await f.arrayBuffer();
-          loadedPdfDoc = await pdfjsLib.getDocument({data: buf}).promise;
+          var lib = await ensurePdfLib();
+          if(!lib) throw new Error('PDF library unavailable');
+          buf = await f.arrayBuffer();
+          loadedPdfDoc = await lib.getDocument({data: buf.slice ? buf.slice(0) : buf}).promise;
           pageCount = loadedPdfDoc.numPages || 1;
         } catch(e){
           if(e && e.name === 'PasswordException'){
-            $('s1err').hidden = false;
-            $('s1err').textContent = f.name + ': यह PDF पासवर्ड से लॉक है। पहले पासवर्ड हटाकर अपलोड करें।';
+            var lockMsg = f.name + ': यह PDF पासवर्ड से लॉक है। पासवर्ड डालकर अनलॉक करें।';
+            rejectedErrors.push(lockMsg);
+            newlyLocked.push({ file: f, name: f.name, buf: buf });
             continue;
           }
           pageCount = 1;
@@ -2336,30 +3285,60 @@ tailwind.config = {
         mode: first ? first.mode : 'bw',
         paper: first ? first.paper : 'A4',
         orient: first ? first.orient : 'portrait',
+        duplex: first ? !!first.duplex : false,
         from: 1,
         to: pageCount,
         pageRange: null,
-        effPages: pageCount
+        effPages: pageCount,
+        preUploadedPath: null,
+        preUploadedLocal: false,
+        preUploadPromise: null
       });
-      addedCount++;
     }
-    if(selectedFiles.length === 0) return;
-    $('s1err').hidden = true;
-    $('s1').hidden = true;
-    var s2 = $('s2');
-    s2.hidden = false;
-    reveal(s2, 'step-enter');
-    syncPrintStepProgress();
-    renderFileQueue();
-    switchActiveFile(selectedFiles.length - 1);
-  }
 
-  function genUUID(){
-    if(window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c){
-      var r = Math.random()*16|0, v = c === 'x' ? r : (r&0x3|0x8);
-      return v.toString(16);
-    });
+    if(newlyLocked.length > 0){
+      lockedPdfQueue = lockedPdfQueue.concat(newlyLocked);
+    }
+
+    if(typeof refreshUploadWarnings === 'function'){
+      refreshUploadWarnings();
+    } else if(selectedFiles.length === 0){
+      if($('s1err')){
+        $('s1err').hidden = false;
+        $('s1err').textContent = rejectedErrors.join(' | ') || 'कृपया सही PDF या Photo फ़ाइल चुनें।';
+      }
+      return;
+    } else if(rejectedErrors.length > 0){
+      if($('easyUploadWarn')) $('easyUploadWarn').hidden = false;
+      if($('easyUploadWarnText')) $('easyUploadWarnText').textContent = rejectedErrors.join(' | ');
+      if($('s2Notice')){
+        $('s2Notice').hidden = false;
+        $('s2Notice').textContent = rejectedErrors.join(' | ');
+      }
+    }
+
+    if(selectedFiles.length === 0){
+      if(newlyLocked.length > 0 && typeof openPdfPasswordModal === 'function'){
+        openPdfPasswordModal();
+      }
+      return;
+    }
+
+    activeFileIndex = selectedFiles.length - 1;
+    intentPdfPage = 1;
+    if($('easyEditPicker')) $('easyEditPicker').hidden = true;
+    if($('intentOptionsWrap')) $('intentOptionsWrap').hidden = false;
+
+    if(opts.goToStep === 's2'){
+      enterEasyPrintStepA();
+    } else {
+      showPrintStepView('easyIntentStep');
+      await renderIntentStep();
+    }
+
+    if(newlyLocked.length > 0 && typeof openPdfPasswordModal === 'function'){
+      openPdfPasswordModal();
+    }
   }
 
   function recalc(){
@@ -2417,7 +3396,7 @@ tailwind.config = {
       $('billFormula').textContent = selectedFiles.length + ' फाइलें · कुल ' + totalSheets + ' पेज प्रिंट होंगे';
     } else if(curr){
       var sRate = curr.mode === 'color' ? (C.PRICE_COLOR || 10) : (C.PRICE_BW || 5);
-      $('billFormula').textContent = curr.effPages + ' पेज \u00d7 ' + curr.copies + ' Copy \u00d7 \u20b9' + sRate + (curr.mode === 'color' ? ' (Colour)' : ' (B&W)');
+      $('billFormula').textContent = curr.effPages + ' पेज \u00d7 ' + curr.copies + ' कॉपी \u00d7 \u20b9' + sRate + (curr.mode === 'color' ? ' (रंगीन)' : ' (काला-सफ़ेद)') + (curr.duplex ? ' · दोनों तरफ़' : '');
     }
 
     updateLivePreviewAdjustment();
@@ -2425,14 +3404,144 @@ tailwind.config = {
   }
 
   $('drop').onclick = function(){ $('file').click(); };
-  $('file').onchange = function(e){ if(e.target.files.length) addFiles(e.target.files); };
+  $('file').onchange = function(e){
+    if(e.target.files.length) addFiles(e.target.files);
+    e.target.value = '';
+  };
+  if($('easyCameraBtn')) $('easyCameraBtn').onclick = function(){
+    if($('easyCameraInput')) $('easyCameraInput').click();
+  };
+  if($('easyCameraInput')) $('easyCameraInput').onchange = function(e){
+    if(e.target.files.length) addFiles(e.target.files);
+    e.target.value = '';
+  };
+  if($('easyLiveScanBtn')) $('easyLiveScanBtn').onclick = function(){
+    ensureToolsUIInitialized('scanner');
+    if(window.CyberDocToolsUI && typeof window.CyberDocToolsUI.openLiveScanner === 'function'){
+      window.CyberDocToolsUI.openLiveScanner({
+        mode: 'doc_a4',
+        sourceTool: 'print',
+        onCaptureToEasyFlow: async function(capturedFiles){
+          if(capturedFiles && capturedFiles.length){
+            await addFiles(capturedFiles);
+          }
+        }
+      });
+    } else if($('easyCameraInput')){
+      $('easyCameraInput').click();
+    }
+  };
   ['dragover','dragenter'].forEach(function(ev){ $('drop').addEventListener(ev, function(e){ e.preventDefault(); $('drop').classList.add('drop-dragover'); }); });
   ['dragleave','drop'].forEach(function(ev){ $('drop').addEventListener(ev, function(e){ e.preventDefault(); $('drop').classList.remove('drop-dragover'); }); });
   $('drop').addEventListener('drop', function(e){ if(e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
 
+  if($('easyUploadWarnClose')) $('easyUploadWarnClose').onclick = function(){
+    if($('easyUploadWarn')) $('easyUploadWarn').hidden = true;
+  };
+  if($('s1UnlockBtn')) $('s1UnlockBtn').onclick = openPdfPasswordModal;
+  if($('easyUploadUnlockBtn')) $('easyUploadUnlockBtn').onclick = openPdfPasswordModal;
+  if($('s2UnlockBtn')) $('s2UnlockBtn').onclick = openPdfPasswordModal;
+  if($('pdfPwdCloseBtn')) $('pdfPwdCloseBtn').onclick = closePdfPasswordModal;
+  if($('pdfPwdSkipBtn')) $('pdfPwdSkipBtn').onclick = closePdfPasswordModal;
+  if($('pdfPwdForm')) $('pdfPwdForm').onsubmit = submitPdfPasswordUnlock;
+  if($('pdfPwdToggleBtn')) $('pdfPwdToggleBtn').onclick = function(){
+    var inp = $('pdfPwdInput');
+    if(!inp) return;
+    var showing = (inp.type === 'text');
+    inp.type = showing ? 'password' : 'text';
+    $('pdfPwdToggleBtn').textContent = showing ? 'देखें' : 'छुपाएं';
+  };
+  if($('intentAddMoreBtn')) $('intentAddMoreBtn').onclick = function(){ if($('addMoreFileInput')) $('addMoreFileInput').click(); };
+  if($('intentChangeFileBtn')) $('intentChangeFileBtn').onclick = function(){ resetEasyFlowToLanding(); };
+  if($('intentPrevPageBtn')) $('intentPrevPageBtn').onclick = function(){
+    if(intentPdfPage > 1){ intentPdfPage--; renderIntentStep(); }
+  };
+  if($('intentNextPageBtn')) $('intentNextPageBtn').onclick = function(){
+    var item = selectedFiles[activeFileIndex];
+    if(item && intentPdfPage < item.pages){ intentPdfPage++; renderIntentStep(); }
+  };
+  if($('intentZoomBtn')) $('intentZoomBtn').onclick = openIntentZoomModal;
+  if($('intentThumbBox')) $('intentThumbBox').onclick = function(e){
+    if(e.target.closest('button')) return;
+    openIntentZoomModal();
+  };
+  if($('easyZoomCloseBtn')) $('easyZoomCloseBtn').onclick = closeIntentZoomModal;
+  if($('easyZoomDoneBtn')) $('easyZoomDoneBtn').onclick = closeIntentZoomModal;
+
+  if($('intentPrintBtn')) $('intentPrintBtn').onclick = enterEasyPrintStepA;
+  if($('intentDropBtn')) $('intentDropBtn').onclick = runEasySendOnly;
+  if($('intentEditBtn')) $('intentEditBtn').onclick = function(){
+    if($('intentOptionsWrap')) $('intentOptionsWrap').hidden = true;
+    if($('easyEditPicker')) $('easyEditPicker').hidden = false;
+  };
+  if($('easyEditPickerBackBtn')) $('easyEditPickerBackBtn').onclick = function(){
+    if($('easyEditPicker')) $('easyEditPicker').hidden = true;
+    if($('intentOptionsWrap')) $('intentOptionsWrap').hidden = false;
+  };
+  if($('easyEditCropBtn')) $('easyEditCropBtn').onclick = function(){
+    var item = selectedFiles[activeFileIndex];
+    ensureToolsUIInitialized('scanner');
+    if(!item || !window.CyberDocToolsUI) return;
+    window.CyberDocToolsUI.openEasyCropForFile(item.file, function(edited){ applyEditedFileAndReturn(edited, 'crop'); });
+  };
+  if($('easyEditIdBtn')) $('easyEditIdBtn').onclick = function(){
+    ensureToolsUIInitialized('id-joiner');
+    if(!selectedFiles.length || !window.CyberDocToolsUI) return;
+    switchTool('tools', true);
+    window.CyberDocToolsUI.openEasyEditSubTool('id-joiner', selectedFiles.map(function(it){ return it.file; }), function(edited){
+      applyEditedFileAndReturn(edited, 'id-joiner');
+    });
+  };
+  if($('easyEditResizeBtn')) $('easyEditResizeBtn').onclick = function(){
+    var item = selectedFiles[activeFileIndex];
+    ensureToolsUIInitialized('resizer');
+    if(!item || !window.CyberDocToolsUI) return;
+    switchTool('tools', true);
+    window.CyberDocToolsUI.openEasyEditSubTool('resizer', [item.file], function(edited){
+      applyEditedFileAndReturn(edited, 'resizer');
+    });
+  };
+  if($('easyEditPdfBtn')) $('easyEditPdfBtn').onclick = async function(){
+    if(!selectedFiles.length) return;
+    await ensurePdfLib();
+    ensureToolsUIInitialized('pdf-tools');
+    if(!window.CyberDocToolsUI) return;
+    switchTool('tools', true);
+    window.CyberDocToolsUI.openEasyEditSubTool('pdf-tools', selectedFiles.map(function(it){ return it.file; }), function(edited){
+      applyEditedFileAndReturn(edited, 'pdf-tools');
+    });
+  };
+
+  if($('easyTogglePrintSettingsBtn')) $('easyTogglePrintSettingsBtn').onclick = function(){
+    var panel = $('easyPrintSettingsPanel');
+    if(!panel) return;
+    panel.hidden = !panel.hidden;
+    if($('easyPrintSettingsChevron')){
+      $('easyPrintSettingsChevron').style.transform = panel.hidden ? '' : 'rotate(180deg)';
+    }
+    if(!panel.hidden && selectedFiles[activeFileIndex]){
+      showPreview(selectedFiles[activeFileIndex].file);
+    }
+  };
+
+  document.querySelectorAll('#printSidesGroup [data-sides]').forEach(function(btn){
+    btn.onclick = function(){
+      var isDuplex = (btn.dataset.sides === 'double');
+      var curr = selectedFiles[activeFileIndex];
+      var applyAll = $('batchApplyAllCheckbox') ? $('batchApplyAllCheckbox').checked : true;
+      if(curr) curr.duplex = isDuplex;
+      if(applyAll){
+        selectedFiles.forEach(function(it){ it.duplex = isDuplex; });
+      }
+      syncSidesButtons(isDuplex);
+      recalc();
+      renderFileQueue();
+    };
+  });
+
   if($('addMoreFileBtn')) $('addMoreFileBtn').onclick = function(){ $('addMoreFileInput').click(); };
   if($('addMoreFileInput')) $('addMoreFileInput').onchange = function(e){
-    if(e.target.files.length) addFiles(e.target.files);
+    if(e.target.files.length) addFiles(e.target.files, { goToStep: ($('s2') && !$('s2').hidden) ? 's2' : 'easyIntentStep' });
     e.target.value = '';
   };
   if($('batchApplyAllCheckbox')) $('batchApplyAllCheckbox').onchange = function(){ recalc(); renderFileQueue(); };
@@ -2450,11 +3559,11 @@ tailwind.config = {
   document.querySelectorAll('input[name=mode]').forEach(function(r){
     r.onchange = function(){
       document.querySelectorAll('#modeGroup .mode-card').forEach(function(l){
-        l.className = 'mode-card relative flex flex-col p-3 border border-slate-200 bg-white hover:border-slate-300 rounded-xl cursor-pointer transition';
+        l.className = 'mode-card relative flex flex-col p-3 border border-slate-200 bg-white hover:border-slate-300 rounded-xl cursor-pointer transition min-h-[56px]';
       });
       var card = r.closest('.mode-card');
       if(card){
-        card.className = 'mode-card relative flex flex-col p-3 border-2 border-brand-500 bg-brand-50/50 rounded-xl cursor-pointer transition';
+        card.className = 'mode-card relative flex flex-col p-3 border-2 border-brand-500 bg-brand-50/50 rounded-xl cursor-pointer transition min-h-[56px]';
       }
       recalc();
       renderFileQueue();
@@ -2462,23 +3571,21 @@ tailwind.config = {
   });
 
   $('allpages').onclick = function(){
-    $('allpages').className = 'py-2.5 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-bold text-xs transition';
-    $('rangeLbl').className = 'py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:border-slate-300 transition';
+    $('allpages').className = 'py-2 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-bold text-xs transition';
+    $('rangeLbl').className = 'py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:border-slate-300 transition';
     $('rangeInputsBox').hidden = true;
     recalc();
     renderFileQueue();
   };
   $('rangeLbl').onclick = function(){
-    $('rangeLbl').className = 'py-2.5 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-bold text-xs transition';
-    $('allpages').className = 'py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:border-slate-300 transition';
+    $('rangeLbl').className = 'py-2 px-3 rounded-xl border-2 border-brand-500 bg-brand-50/50 text-brand-700 font-bold text-xs transition';
+    $('allpages').className = 'py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:border-slate-300 transition';
     $('rangeInputsBox').hidden = false;
     recalc();
     renderFileQueue();
   };
   $('from').oninput = recalc; $('to').oninput = recalc;
   $('paper').onchange = recalc; $('orient').onchange = recalc;
-
-  function upiLink(amount, note, forIntent){ return ''; }  // UPI removed
 
   // ---- Printer animation: two segments driven by job status ----
   var printAnim = null, printAnimLoading = false;
@@ -2697,8 +3804,10 @@ tailwind.config = {
   async function pollStatus(){
     if(!currentBatchId && !currentJobId) return;
     try {
+      var client = await ensureSupabase();
+      if(!client) return;
       if(currentBatchId){
-        var res = await sb.from('jobs')
+        var res = await client.from('jobs')
           .select('id, file_name, status, print_error, page_count, copies')
           .eq('batch_id', currentBatchId)
           .order('batch_index', { ascending: true });
@@ -2723,7 +3832,7 @@ tailwind.config = {
           }
         }
       } else {
-        var res = await sb.from('jobs').select('status, print_error, page_count, copies').eq('id', currentJobId).single();
+        var res = await client.from('jobs').select('status, print_error, page_count, copies').eq('id', currentJobId).single();
         if(res && res.data) setJobState(res.data.status, res.data);
       }
     } catch(e){}
@@ -2737,11 +3846,11 @@ tailwind.config = {
     if(!card || !itemsBox) return;
 
     if(!currentBatchJobs || currentBatchJobs.length <= 1){
-      card.style.display = 'none';
+      card.hidden = true;
       return;
     }
 
-    card.style.display = 'block';
+    card.hidden = false;
     if(countTxt) countTxt.textContent = currentBatchJobs.length;
 
     var doneCount = currentBatchJobs.filter(function(j){ return j.status === 'printed'; }).length;
@@ -2795,56 +3904,26 @@ tailwind.config = {
     btn.disabled = true;
     $('s2err').hidden = true;
 
+    var uploadedPaths = [];
     try {
-      var params = new URLSearchParams(window.location.search);
-      var isLocalStorage = params.get('storage') === 'local';
-      var agentHost = await resolveAgentHost();
-
-      var batchId = genUUID();
-      var code = batchId.replace(/-/g, '').slice(0, 6).toUpperCase();
+      var client = await ensureSupabase();
+      if(!client) throw new Error('Cloud connection unavailable');
+      var token6 = genNumericCode6();
+      var batchId = genUUID(token6);
       var uploadedList = [];
-      var uploadedPaths = [];
       var dbTotalAmount = 0;
 
       for(var i = 0; i < selectedFiles.length; i++){
         var item = selectedFiles[i];
-        btn.innerHTML = '<span class="spin mr-2"></span><span>फाइल ' + (i + 1) + '/' + selectedFiles.length + ' भेजी जा रही है\u2026</span>';
-        var fileId = genUUID();
-        var safe = safeUploadFileName(item.name, 'print');
+        btn.innerHTML = '<span class="spin mr-2"></span><span>फ़ाइल ' + (i + 1) + '/' + selectedFiles.length + ' भेजी जा रही है\u2026</span>';
+        var path = await preUploadSinglePrintItem(item);
+        if(!item.preUploadedLocal) uploadedPaths.push(path);
+
+        var fileId = genUUID(token6);
         var mime = item.type || resolveUploadMime(item.file);
-        var path = '';
-        var storedLocally = false;
-
-        if(isLocalStorage){
-          try {
-            var fd = new FormData();
-            fd.append('file', item.file, safe);
-            var upUrl = (window.location.port === '8085')
-              ? ('/local-print-upload?id=' + fileId)
-              : ('http://' + agentHost + '/local-print-upload?id=' + fileId);
-            var upRes = await fetch(upUrl, {
-              method: 'POST',
-              body: fd
-            });
-            if(!upRes.ok) throw new Error('Local print upload failed: HTTP ' + upRes.status);
-            var upJson = await upRes.json();
-            path = upJson.file_path || ('local://' + fileId + '_' + safe);
-            storedLocally = true;
-          } catch(localErr){
-            console.warn('Local upload blocked/unreachable, falling back to Cloud:', localErr);
-          }
-        }
-
-        if(!storedLocally){
-          path = fileId + '/' + safe;
-          var up = await sb.storage.from(C.BUCKET || 'jobs').upload(path, item.file, { contentType: mime, upsert: false });
-          if(up.error) throw up.error;
-          uploadedPaths.push(path);
-        }
-
         var effPagesSafe = Math.min(500, Math.max(1, parseInt(item.effPages || 1, 10)));
         var copiesSafe = Math.min(50, Math.max(1, parseInt(item.copies || 1, 10)));
-        var ins = await sb.from('jobs').insert({
+        var ins = await client.from('jobs').insert({
           id: fileId,
           batch_id: batchId,
           batch_index: i + 1,
@@ -2858,6 +3937,7 @@ tailwind.config = {
           paper_size: item.paper,
           orientation: item.orient,
           page_range: item.pageRange,
+          note: item.duplex ? 'DUPLEX' : null,
           status: 'pending'
         }).select('total_price').single();
         if(ins.error) throw ins.error;
@@ -2877,21 +3957,22 @@ tailwind.config = {
       currentBatchJobs = uploadedList;
 
       var finalAmount = dbTotalAmount > 0 ? dbTotalAmount : s.amount;
-      $('jobno').textContent = '#' + code;
-      $('tokenRef').textContent = '#' + code;
+      if($('tokenHeading')) $('tokenHeading').textContent = 'आपका प्रिंट टोकन';
+      if($('tokenSubtext')) $('tokenSubtext').textContent = 'काउंटर पर यह टोकन नंबर दिखाएं';
+      if($('easyDropSuccessBanner')) $('easyDropSuccessBanner').hidden = true;
+      if($('easyPaymentCard')) $('easyPaymentCard').hidden = false;
+      if($('statusTracker')) $('statusTracker').hidden = false;
+
+      $('jobno').textContent = '#' + token6;
+      $('tokenRef').textContent = '#' + token6;
       $('payamt').textContent = money(finalAmount);
 
       renderBatchProgress();
+      showPrintStepView('s3');
 
-      $('s2').hidden = true;
       var s3 = $('s3');
-      s3.hidden = false;
-      reveal(s3, 'step-enter');
-      syncPrintStepProgress();
-
-      var tokenBanner = s3.querySelector('.token-banner');
+      var tokenBanner = s3 ? s3.querySelector('.token-banner') : null;
       if(tokenBanner) reveal(tokenBanner, 'token-reveal');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
 
       // Start live polling status + load the printer animation
       loadPrintAnim();
@@ -2900,26 +3981,34 @@ tailwind.config = {
 
     } catch(e){
       console.warn('Print submit error:', e);
-      for(var k = 0; k < uploadedPaths.length; k++){
-        try { await sb.storage.from(C.BUCKET || 'jobs').remove([uploadedPaths[k]]); } catch(_){}
+      if(uploadedPaths.length){
+        var cleanupClient = await ensureSupabase();
+        if(cleanupClient){
+          for(var k = 0; k < uploadedPaths.length; k++){
+            try { await cleanupClient.storage.from(C.BUCKET || 'jobs').remove([uploadedPaths[k]]); } catch(_){}
+            selectedFiles.forEach(function(it){
+              if(it.preUploadedPath === uploadedPaths[k]){
+                it.preUploadedPath = null;
+                it.preUploadPromise = null;
+              }
+            });
+          }
+        }
       }
       $('s2err').hidden = false;
       $('s2err').textContent = formatUploadError(e);
       btn.disabled = false;
-      btn.innerHTML = iconSvg('print', 'w-4 h-4') + '<span>प्रिंट के लिए भेजें</span>' + iconSvg('arrowRight', 'w-4 h-4');
+      btn.innerHTML = SUBMIT_BTN_HTML;
     }
   };
 
-  // UPI handlers removed — payment collection via QR/ID no longer used.
+  if($('again')) $('again').onclick = resetEasyFlowToLanding;
+  if($('cancelToStep1Btn')) $('cancelToStep1Btn').onclick = resetEasyFlowToLanding;
 
-  if($('again')) $('again').onclick = function(){ location.reload(); };
-  if($('resetQueueBtn')) $('resetQueueBtn').onclick = function(){ location.reload(); };
-  if($('cancelToStep1Btn')) $('cancelToStep1Btn').onclick = function(){ location.reload(); };
-
-  // PWA Service Worker
-  if('serviceWorker' in navigator){
+  // PWA Service Worker (skip inside operator tool iframe)
+  if('serviceWorker' in navigator && !operatorToolMode){
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('sw.js?v=12').catch(function(){});
+      navigator.serviceWorker.register('sw.js?v=29').catch(function(){});
     });
   }
   // Demo mode: ?demo=connect|printing|printed&pages=5, no real job needed
@@ -2928,11 +4017,9 @@ tailwind.config = {
   if(demoState){
     var demoPages = Math.max(1, parseInt(demoParams.get('pages') || '1', 10));
     var demoCopies = Math.max(1, parseInt(demoParams.get('copies') || '1', 10));
-    if($('s1')) $('s1').hidden = true;
-    if($('s2')) $('s2').hidden = true;
-    if($('s3')) $('s3').hidden = false;
-    syncPrintStepProgress();
-    if($('jobno')) $('jobno').textContent = '#DEMO';
+    showPrintStepView('s3');
+    if($('jobno')) $('jobno').textContent = '#482910';
+    if($('tokenRef')) $('tokenRef').textContent = '#482910';
     loadPrintAnim(function(){
       if(demoState === 'printed') setJobState('printed', { page_count: demoPages, copies: demoCopies });
       else if(demoState === 'connect') setJobState('pending', { page_count: demoPages, copies: demoCopies });

@@ -26,6 +26,8 @@ import base64
 import hashlib
 import tkinter as tk
 import ctypes
+import gzip
+import email.utils
 from pathlib import Path
 
 # Enable High-DPI awareness on Windows so screen coordinates and popup layout are 100% accurate
@@ -61,6 +63,8 @@ except ImportError:
     winsound = None
 
 LOG_FILE = Path(__file__).parent / "agent.log"
+LOG_MAX_BYTES = 2 * 1024 * 1024
+_LOG_LOCK = threading.Lock()
 PID_FILE = Path(__file__).parent / "agent.pid"
 
 
@@ -89,8 +93,15 @@ def log(msg):
         except Exception:
             pass
     try:
-        with open(LOG_FILE, "a", encoding="utf-8") as f:
-            f.write(line + "\n")
+        with _LOG_LOCK:
+            try:
+                if LOG_FILE.exists() and LOG_FILE.stat().st_size > LOG_MAX_BYTES:
+                    backup = LOG_FILE.with_name(LOG_FILE.name + ".1")
+                    os.replace(LOG_FILE, backup)
+            except Exception:
+                pass
+            with open(LOG_FILE, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
     except Exception:
         pass
 
@@ -130,7 +141,7 @@ def parse_multipart(data_bytes, content_type_header):
             continue
         hdr_sep = part.find(b'\r\n\r\n')
         if hdr_sep != -1:
-            hdr_raw = part[:hdr_sep]
+            hdr_raw = bytes(part[:hdr_sep])
             body = part[hdr_sep + 4:]
             if body.endswith(b'\r\n'):
                 body = body[:-2]
@@ -138,100 +149,201 @@ def parse_multipart(data_bytes, content_type_header):
             fn_match = re.search(r'filename=["\']?([^"\'\r\n;]+)["\']?', hdr_str)
             if fn_match:
                 filename = fn_match.group(1).strip()
-                files.append({'filename': filename, 'data': body})
+                files.append({'filename': filename, 'data': bytes(body)})
     return files
 
 
-_META_CACHE = {"mtime": None, "data": {}}
-PC_SHARES_DIR = Path(__file__).parent / "pc_shares"
+_META_LOCK = threading.RLock()
+_META_CACHE = {"mtime": None, "data": None}
+_TEMPLATES_LOCK = threading.Lock()
+_STATIC_CACHE_LOCK = threading.Lock()
+_STATIC_CACHE = {}
+_STATIC_CACHE_MAX_ENTRIES = 64
+_COMPRESSIBLE_TYPES = (
+    "text/html",
+    "text/css",
+    "text/plain",
+    "application/javascript",
+    "application/json",
+    "image/svg+xml",
+)
+_ROOT_DIR = Path(__file__).resolve().parent.parent
+TEMPLATES_FILE = _ROOT_DIR / "receipt-templates.json"
+PC_SHARES_DIR = Path(__file__).resolve().parent / "pc_shares"
 PC_SHARES_META_FILE = PC_SHARES_DIR / "shares_meta.json"
 
 
-def get_pc_shares_meta():
-    PC_SHARES_DIR.mkdir(parents=True, exist_ok=True)
-    mtime = PC_SHARES_META_FILE.stat().st_mtime if PC_SHARES_META_FILE.exists() else None
-    if _META_CACHE["mtime"] == mtime and _META_CACHE["data"]:
-        return dict(_META_CACHE["data"])
+def _atomic_write_json(path, payload):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp_path, path)
 
-    meta = {}
-    if PC_SHARES_META_FILE.exists():
+
+def read_templates():
+    with _TEMPLATES_LOCK:
+        if not TEMPLATES_FILE.exists():
+            return {"templates": [], "defaultId": None}
         try:
-            meta = json.loads(PC_SHARES_META_FILE.read_text(encoding="utf-8"))
+            data = json.loads(TEMPLATES_FILE.read_text(encoding="utf-8"))
         except Exception:
-            meta = {}
-    changed = False
-    # Remove files that no longer exist on disk
-    for code, item in list(meta.items()):
-        dp = item.get("disk_path")
-        if not dp or not Path(dp).exists():
-            meta.pop(code, None)
-            changed = True
-    # Auto-index any existing files on disk
-    if PC_SHARES_DIR.exists():
-        for p in PC_SHARES_DIR.iterdir():
-            if p.is_file() and p.name != "shares_meta.json":
-                if "_" in p.name:
-                    parts = p.name.split("_", 1)
-                    code = parts[0].upper()
-                    raw_name = parts[1]
-                else:
-                    code = str(random.randint(100000, 999999))
-                    raw_name = p.name
-                    safe_name = re.sub(r'[^\w.\-]+', '_', raw_name)
-                    new_path = PC_SHARES_DIR / f"{code}_{safe_name}"
-                    try:
-                        p.rename(new_path)
-                        p = new_path
-                        raw_name = safe_name
-                        send_windows_toast("📤 PC to Phone Share Ready", f"{raw_name} -> #{code} (Local Wi-Fi)")
-                    except Exception:
-                        pass
-                if code not in meta:
-                    try:
-                        mtime_str = datetime.datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
-                    except Exception:
-                        mtime_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    meta[code] = {
-                        "code": code,
-                        "name": raw_name,
-                        "size": p.stat().st_size,
-                        "created_at": mtime_str,
-                        "downloads": 0,
-                        "disk_path": str(p.resolve()),
-                        "cloud_url": "",
-                        "local_url": "",
-                        "storage": "local",
-                        "storage_path": f"pc_shares/{code}/{raw_name}"
-                    }
-                    changed = True
-    if changed:
-        save_pc_shares_meta(meta)
-    else:
-        _META_CACHE["mtime"] = mtime
-        _META_CACHE["data"] = meta
-    return meta
+            return {"templates": [], "defaultId": None}
+        if not isinstance(data, dict) or not isinstance(data.get("templates"), list):
+            return {"templates": [], "defaultId": None}
+        default_id = data.get("defaultId")
+        if default_id is not None and not isinstance(default_id, str):
+            default_id = None
+        return {"templates": data["templates"], "defaultId": default_id}
+
+
+def write_templates(payload):
+    if not isinstance(payload, dict) or not isinstance(payload.get("templates"), list):
+        raise ValueError("Invalid templates payload")
+    templates = payload["templates"]
+    if len(templates) > 200:
+        raise ValueError("Too many templates")
+    default_id = payload.get("defaultId")
+    if default_id is not None and not isinstance(default_id, str):
+        default_id = None
+    clean = {"templates": templates, "defaultId": default_id}
+    with _TEMPLATES_LOCK:
+        _atomic_write_json(TEMPLATES_FILE, clean)
+        with _STATIC_CACHE_LOCK:
+            _STATIC_CACHE.pop(str(TEMPLATES_FILE.resolve()), None)
+    return clean
+
+
+def _get_static_entry(target):
+    st = target.stat()
+    key = str(target)
+    stamp = (st.st_mtime_ns, st.st_size)
+    with _STATIC_CACHE_LOCK:
+        cached = _STATIC_CACHE.get(key)
+        if cached and cached["stamp"] == stamp:
+            return cached
+    raw = target.read_bytes()
+    etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+    last_mod = email.utils.formatdate(st.st_mtime, usegmt=True)
+    entry = {
+        "stamp": stamp,
+        "raw": raw,
+        "gz": None,
+        "etag": etag,
+        "last_mod": last_mod,
+        "mtime_sec": int(st.st_mtime),
+    }
+    if st.st_size <= 4 * 1024 * 1024:
+        with _STATIC_CACHE_LOCK:
+            if len(_STATIC_CACHE) >= _STATIC_CACHE_MAX_ENTRIES:
+                _STATIC_CACHE.clear()
+            _STATIC_CACHE[key] = entry
+    return entry
+
+
+def _get_gzipped(entry):
+    if entry["gz"] is not None:
+        return entry["gz"]
+    gz = gzip.compress(entry["raw"], compresslevel=6)
+    entry["gz"] = gz
+    return gz
+
+
+def _content_disposition_header(filename):
+    clean = re.sub(r'[\r\n]+', ' ', str(filename or "file")).strip() or "file"
+    ascii_fallback = re.sub(r'["\\]', '_', clean).encode("ascii", errors="replace").decode("ascii")
+    utf8_quoted = urllib.parse.quote(clean, safe="")
+    return f'attachment; filename="{ascii_fallback}"; filename*=UTF-8\'\'{utf8_quoted}'
+
+
+def get_pc_shares_meta():
+    with _META_LOCK:
+        PC_SHARES_DIR.mkdir(parents=True, exist_ok=True)
+        mtime = PC_SHARES_META_FILE.stat().st_mtime_ns if PC_SHARES_META_FILE.exists() else None
+        if _META_CACHE["mtime"] == mtime and _META_CACHE["data"] is not None:
+            return {k: dict(v) for k, v in _META_CACHE["data"].items()}
+
+        meta = {}
+        if PC_SHARES_META_FILE.exists():
+            try:
+                loaded = json.loads(PC_SHARES_META_FILE.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    meta = loaded
+            except Exception:
+                meta = {}
+        changed = False
+        # Remove files that no longer exist on disk
+        for code, item in list(meta.items()):
+            dp = item.get("disk_path")
+            if not dp or not Path(dp).exists():
+                meta.pop(code, None)
+                changed = True
+        # Auto-index any existing files on disk
+        if PC_SHARES_DIR.exists():
+            for p in PC_SHARES_DIR.iterdir():
+                if p.is_file() and p.name != "shares_meta.json" and not p.name.startswith(".shares_meta.json."):
+                    if "_" in p.name:
+                        parts = p.name.split("_", 1)
+                        code = parts[0].upper()
+                        raw_name = parts[1]
+                    else:
+                        code = str(random.randint(100000, 999999))
+                        raw_name = p.name
+                        safe_name = re.sub(r'[^\w.\-]+', '_', raw_name)
+                        new_path = PC_SHARES_DIR / f"{code}_{safe_name}"
+                        try:
+                            p.rename(new_path)
+                            p = new_path
+                            raw_name = safe_name
+                            send_windows_toast("📤 PC to Phone Share Ready", f"{raw_name} -> #{code} (Local Wi-Fi)")
+                        except Exception:
+                            pass
+                    if code not in meta:
+                        try:
+                            mtime_str = datetime.datetime.fromtimestamp(p.stat().st_mtime).strftime("%Y-%m-%d %H:%M:%S")
+                        except Exception:
+                            mtime_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                        meta[code] = {
+                            "code": code,
+                            "name": raw_name,
+                            "size": p.stat().st_size,
+                            "created_at": mtime_str,
+                            "downloads": 0,
+                            "disk_path": str(p.resolve()),
+                            "cloud_url": "",
+                            "local_url": "",
+                            "storage": "local",
+                            "storage_path": f"pc_shares/{code}/{raw_name}"
+                        }
+                        changed = True
+        if changed:
+            save_pc_shares_meta(meta)
+        else:
+            _META_CACHE["mtime"] = mtime
+            _META_CACHE["data"] = {k: dict(v) for k, v in meta.items()}
+        return {k: dict(v) for k, v in meta.items()}
 
 
 def save_pc_shares_meta(meta):
-    try:
-        PC_SHARES_DIR.mkdir(parents=True, exist_ok=True)
-        PC_SHARES_META_FILE.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
-        _META_CACHE["mtime"] = PC_SHARES_META_FILE.stat().st_mtime
-        _META_CACHE["data"] = meta
-    except Exception as e:
-        log(f"Warning: Failed to save shares_meta.json: {e}")
+    with _META_LOCK:
+        try:
+            _atomic_write_json(PC_SHARES_META_FILE, meta)
+            _META_CACHE["mtime"] = PC_SHARES_META_FILE.stat().st_mtime_ns
+            _META_CACHE["data"] = {k: dict(v) for k, v in meta.items()}
+        except Exception as e:
+            log(f"Warning: Failed to save shares_meta.json: {e}")
 
 
 def record_share_download(code):
     code = (code or "").strip().upper()
     if not code:
         return 0
-    meta = get_pc_shares_meta()
-    if code in meta:
-        meta[code]["downloads"] = meta[code].get("downloads", 0) + 1
-        save_pc_shares_meta(meta)
-        log(f"📥 Download recorded for PC Share #{code} (Total downloads: {meta[code]['downloads']})")
-        return meta[code]["downloads"]
+    with _META_LOCK:
+        meta = get_pc_shares_meta()
+        if code in meta:
+            meta[code]["downloads"] = meta[code].get("downloads", 0) + 1
+            save_pc_shares_meta(meta)
+            log(f"📥 Download recorded for PC Share #{code} (Total downloads: {meta[code]['downloads']})")
+            return meta[code]["downloads"]
     return 0
 
 
@@ -239,20 +351,25 @@ def delete_pc_share(code, agent_ref=None):
     code = (code or "").strip().upper()
     if not code or not re.match(r'^[A-Z0-9]{4,12}$', code):
         return False
-    meta = get_pc_shares_meta()
-    share = meta.get(code)
+    with _META_LOCK:
+        meta = get_pc_shares_meta()
+        share = meta.get(code)
 
-    # 1. Delete from local disk
-    if share and share.get("disk_path") and Path(share["disk_path"]).exists():
-        try:
-            Path(share["disk_path"]).unlink(missing_ok=True)
-        except Exception as e:
-            log(f"Warning: could not delete file {share['disk_path']}: {e}")
-    for p in PC_SHARES_DIR.glob(f"{code}_*"):
-        try:
-            p.unlink(missing_ok=True)
-        except Exception:
-            pass
+        # 1. Delete from local disk
+        if share and share.get("disk_path") and Path(share["disk_path"]).exists():
+            try:
+                Path(share["disk_path"]).unlink(missing_ok=True)
+            except Exception as e:
+                log(f"Warning: could not delete file {share['disk_path']}: {e}")
+        for p in PC_SHARES_DIR.glob(f"{code}_*"):
+            try:
+                p.unlink(missing_ok=True)
+            except Exception:
+                pass
+
+        # 3. Clean from memory & meta before network cleanup so lock stays brief? Remove now:
+        meta.pop(code, None)
+        save_pc_shares_meta(meta)
 
     # 2. Delete from Supabase Storage & Job record if agent_ref is online
     if agent_ref and getattr(agent_ref, "sb_url", None):
@@ -278,7 +395,6 @@ def delete_pc_share(code, agent_ref=None):
                         pass
                 except Exception:
                     pass
-            # Mark Supabase job as cancelled & file_deleted (percent-encode '#' and '%' so '#' is not a URL fragment)
             like_pat = urllib.parse.quote(f"PC_SHARE#{code}%", safe="")
             agent_ref.api_request(
                 "PATCH",
@@ -288,16 +404,13 @@ def delete_pc_share(code, agent_ref=None):
         except Exception as e:
             log(f"Warning: Cloud cleanup for #{code} failed: {e}")
 
-    # 3. Clean from memory & meta
-    meta.pop(code, None)
-    save_pc_shares_meta(meta)
     log(f"🗑️ PC Share #{code} deleted")
     return True
 
 
 def delete_all_pc_shares(agent_ref=None):
-    meta = get_pc_shares_meta()
-    codes = list(meta.keys())
+    with _META_LOCK:
+        codes = list(get_pc_shares_meta().keys())
     for code in codes:
         delete_pc_share(code, agent_ref=agent_ref)
     save_pc_shares_meta({})
@@ -305,36 +418,157 @@ def delete_all_pc_shares(agent_ref=None):
     return True
 
 
+class CyberPrintHTTPServer(http.server.ThreadingHTTPServer):
+    request_queue_size = 64
+    allow_reuse_address = True
+    daemon_threads = True
+
+
 class DropHttpHandler(http.server.BaseHTTPRequestHandler):
     agent_ref = None
+    protocol_version = "HTTP/1.1"
+
+    def setup(self):
+        super().setup()
+        try:
+            self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except Exception:
+            pass
 
     def log_message(self, format, *args):
         pass  # Quiet HTTP handler logs
 
-    def send_cors_headers(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+    def _allowed_origins(self):
+        port = self.agent_ref.http_port if (self.agent_ref and self.agent_ref.http_port) else 8085
+        lan_ip = self.agent_ref.lan_ip if (self.agent_ref and self.agent_ref.lan_ip) else get_lan_ip()
+        return {
+            "https://cyberphantomxpert.github.io",
+            f"http://127.0.0.1:{port}",
+            f"http://localhost:{port}",
+            f"http://{lan_ip}:{port}",
+        }
+
+    def _is_loopback(self):
+        return self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+    def _require_operator_guard(self):
+        origin = self.headers.get("Origin", "")
+        allowed = self._allowed_origins()
+        if origin and origin not in allowed:
+            if self.command in ("POST", "PUT", "DELETE"):
+                self.close_connection = True
+            self._json({"ok": False, "error": "Origin not allowed"}, 403)
+            return False
+        if not origin and not self._is_loopback():
+            if self.command in ("POST", "PUT", "DELETE"):
+                self.close_connection = True
+            self._json({"ok": False, "error": "Local PC or allowed origin required"}, 403)
+            return False
+        return True
+
+    def send_cors_headers(self, restrict_origin=False):
+        origin = self.headers.get("Origin", "")
+        if restrict_origin and origin in self._allowed_origins():
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        elif not restrict_origin:
+            self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, HEAD, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With")
         self.send_header("Access-Control-Allow-Private-Network", "true")
 
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_cors_headers()
+        self.send_header("Content-Length", "0")
         self.end_headers()
 
     def do_HEAD(self):
-        self.send_response(200)
-        self.send_cors_headers()
-        self.end_headers()
+        self._handle_get(is_head=True)
 
-    def _json(self, obj, status=200):
+    def _json(self, obj, status=200, is_head=False, restrict_origin=False):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
-        self.send_cors_headers()
-        self.send_header("Content-Type", "application/json")
+        self.send_cors_headers(restrict_origin=restrict_origin)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        if self.close_connection:
+            self.send_header("Connection", "close")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if not is_head:
+            self.wfile.write(body)
+
+    def _etag_matches(self, etag):
+        inm = self.headers.get("If-None-Match", "")
+        if not inm:
+            return False
+        for tag in inm.split(","):
+            t = tag.strip()
+            if t == "*" or t == etag or t == f"W/{etag}":
+                return True
+        return False
+
+    def _not_modified_since(self, mtime_sec):
+        ims = self.headers.get("If-Modified-Since", "")
+        if not ims:
+            return False
+        try:
+            ims_dt = email.utils.parsedate_to_datetime(ims)
+            if ims_dt.tzinfo is None:
+                ims_dt = ims_dt.replace(tzinfo=datetime.timezone.utc)
+            return mtime_sec <= int(ims_dt.timestamp())
+        except Exception:
+            return False
+
+    def _serve_static_file(self, target, ctype, query, is_head=False):
+        entry = _get_static_entry(target)
+        lower_name = target.name.lower()
+        lower_ext = target.suffix.lower()
+        is_html_or_sw = lower_ext == ".html" or lower_name == "sw.js"
+        has_version = bool(urllib.parse.parse_qs(query).get("v"))
+        if is_html_or_sw:
+            cache_control = "no-cache"
+        elif has_version:
+            cache_control = "public, max-age=31536000, immutable"
+        else:
+            cache_control = "public, max-age=300"
+
+        etag = entry["etag"]
+        last_mod = entry["last_mod"]
+        if self._etag_matches(etag) or (not self.headers.get("If-None-Match") and self._not_modified_since(entry["mtime_sec"])):
+            self.send_response(304)
+            self.send_cors_headers()
+            self.send_header("ETag", etag)
+            self.send_header("Last-Modified", last_mod)
+            self.send_header("Cache-Control", cache_control)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+
+        base_ctype = ctype.split(";", 1)[0].strip().lower()
+        accept_enc = self.headers.get("Accept-Encoding", "").lower()
+        use_gzip = (
+            base_ctype in _COMPRESSIBLE_TYPES
+            and "gzip" in accept_enc
+            and len(entry["raw"]) >= 512
+        )
+        payload = _get_gzipped(entry) if use_gzip else entry["raw"]
+
+        self.send_response(200)
+        self.send_cors_headers()
+        self.send_header("Content-Type", ctype)
+        self.send_header("ETag", etag)
+        self.send_header("Last-Modified", last_mod)
+        self.send_header("Cache-Control", cache_control)
+        if base_ctype in _COMPRESSIBLE_TYPES:
+            self.send_header("Vary", "Accept-Encoding")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        if not is_head:
+            self.wfile.write(payload)
 
     def find_share(self, code):
         code = (code or "").strip().upper()
@@ -352,19 +586,17 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
         return None
 
     def do_GET(self):
-        path = self.path.split("?")[0].rstrip("/")
+        self._handle_get(is_head=False)
+
+    def _handle_get(self, is_head=False):
+        raw_path, _, query = self.path.partition("?")
+        path = raw_path.rstrip("/")
         if path in ("", "/drop", "/index", "/drop.html", "/index.html"):
-            target_file = Path(__file__).parent.parent / "index.html"
+            target_file = _ROOT_DIR / "index.html"
             if not target_file.exists():
-                target_file = Path(__file__).parent / "index.html"
+                target_file = Path(__file__).resolve().parent / "index.html"
             if target_file.exists():
-                html = target_file.read_bytes()
-                self.send_response(200)
-                self.send_cors_headers()
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(html)))
-                self.end_headers()
-                self.wfile.write(html)
+                self._serve_static_file(target_file.resolve(), "text/html; charset=utf-8", query, is_head=is_head)
             else:
                 self.send_error(404, "index.html not found")
             return
@@ -375,15 +607,26 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                 "port": self.agent_ref.http_port if self.agent_ref else 8085,
                 "printer": self.agent_ref.printer_name if self.agent_ref else "",
                 "status": "online"
-            })
+            }, is_head=is_head)
+            return
+
+        if path == "/api/templates":
+            if not self._require_operator_guard():
+                return
+            self._json(read_templates(), is_head=is_head, restrict_origin=True)
             return
 
         if path == "/api/open-downloads":
+            if not self._require_operator_guard():
+                return
+            if is_head:
+                self._json({"ok": True}, is_head=True, restrict_origin=True)
+                return
             try:
                 os.startfile(str(self.agent_ref.downloads_dir))
-                self._json({"ok": True})
+                self._json({"ok": True}, restrict_origin=True)
             except Exception as e:
-                self._json({"ok": False, "error": str(e)})
+                self._json({"ok": False, "error": str(e)}, status=500, restrict_origin=True)
             return
 
         if path in ("/api/pc-shares", "/api/pc-share-list"):
@@ -406,55 +649,60 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                 "total_sent": len(shares_list),
                 "total_downloads": total_downloads,
                 "shares": shares_list
-            })
+            }, is_head=is_head)
             return
 
         if path in ("/api/pc-share-download-ping", "/api/pc-share-download-count"):
             code = ""
-            if "?" in self.path:
-                qs = urllib.parse.parse_qs(self.path.split("?")[1])
+            if query:
+                qs = urllib.parse.parse_qs(query)
                 code = qs.get("code", [""])[0].strip().upper()
-            new_count = record_share_download(code)
-            self._json({"ok": True, "code": code, "downloads": new_count})
+            new_count = record_share_download(code) if not is_head else 0
+            self._json({"ok": True, "code": code, "downloads": new_count}, is_head=is_head)
             return
 
         if path in ("/api/get-share", "/api/pc-share-info"):
             code = ""
-            if "?" in self.path:
-                qs = urllib.parse.parse_qs(self.path.split("?")[1])
+            if query:
+                qs = urllib.parse.parse_qs(query)
                 code = qs.get("code", [""])[0].strip().upper()
             share = self.find_share(code)
             if share:
-                self._json({"ok": True, "file": share})
+                self._json({"ok": True, "file": share}, is_head=is_head)
             else:
-                self._json({"ok": False, "error": "Share not found"}, status=404)
+                self._json({"ok": False, "error": "Share not found"}, status=404, is_head=is_head)
             return
 
         if path.startswith("/api/pc-share-download/"):
-            code = path.replace("/api/pc-share-download/", "").strip().upper()
+            code = path.replace("/api/pc-share-download/", "", 1).strip().upper()
+            if not re.match(r'^[A-Z0-9]{4,12}$', code):
+                self.send_error(400, "Invalid share code")
+                return
             share = self.find_share(code)
             if share and Path(share.get("disk_path", "")).exists():
                 file_path = Path(share["disk_path"])
-                record_share_download(code)
+                if not is_head:
+                    record_share_download(code)
                 file_size = file_path.stat().st_size
                 fn = share["name"]
                 self.send_response(200)
                 self.send_cors_headers()
                 self.send_header("Content-Type", "application/octet-stream")
-                self.send_header("Content-Disposition", f'attachment; filename="{fn}"')
+                self.send_header("Content-Disposition", _content_disposition_header(fn))
                 self.send_header("Content-Length", str(file_size))
                 self.end_headers()
-                with open(file_path, "rb") as f:
-                    shutil.copyfileobj(f, self.wfile, length=64 * 1024)
+                if not is_head:
+                    with open(file_path, "rb") as f:
+                        shutil.copyfileobj(f, self.wfile, length=64 * 1024)
                 return
             else:
                 self.send_error(404, "Shared file not found")
                 return
 
-        # Serve static project files (e.g. index.html, admin.html, config.js, qrcode.min.js)
-        clean_rel = path.lstrip("/")
+        # Serve static project files (e.g. index.html, admin.html, tools.html, config.js)
+        clean_rel = urllib.parse.unquote(path.lstrip("/"))
         if clean_rel:
-            root_dir = Path(__file__).parent.parent
+            root_dir = _ROOT_DIR
             target = (root_dir / clean_rel).resolve()
             if target.is_relative_to(root_dir) and target.exists() and target.is_file():
                 lower_name = target.name.lower()
@@ -462,7 +710,7 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                 # Strictly block hidden files, .env, scripts, databases, logs, and sensitive configs
                 if (
                     lower_name.startswith(".")
-                    or lower_name in ("config.json", "agent.log", "agent.pid", "shares_meta.json")
+                    or lower_name in ("config.json", "agent.log", "agent.log.1", "agent.pid", "shares_meta.json", "usage.json")
                     or lower_ext in (".env", ".py", ".pyc", ".bat", ".cmd", ".ps1", ".sql", ".log", ".pid")
                 ):
                     self.send_error(403, "Access denied")
@@ -476,26 +724,32 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                     ".png": "image/png",
                     ".jpg": "image/jpeg",
                     ".jpeg": "image/jpeg",
+                    ".gif": "image/gif",
+                    ".webp": "image/webp",
                     ".svg": "image/svg+xml",
-                    ".ico": "image/x-icon"
+                    ".ico": "image/x-icon",
+                    ".woff": "font/woff",
+                    ".woff2": "font/woff2",
+                    ".ttf": "font/ttf",
+                    ".wasm": "application/wasm",
+                    ".pdf": "application/pdf",
                 }
                 if lower_ext not in ext_map:
                     self.send_error(403, "Access denied")
                     return
 
-                # For JSON files, only allow public manifest and animation files
-                if lower_ext == ".json" and lower_name not in ("manifest.json", "manifest-admin.json", "printer-printing.json"):
+                # For JSON files, only allow public manifest, animation, and receipt template files
+                if lower_ext == ".json" and lower_name not in (
+                    "manifest.json",
+                    "manifest-admin.json",
+                    "printer-printing.json",
+                    "receipt-templates.json",
+                ):
                     self.send_error(403, "Access denied")
                     return
 
-                ctype = ext_map.get(lower_ext, "application/octet-stream")
-                data = target.read_bytes()
-                self.send_response(200)
-                self.send_cors_headers()
-                self.send_header("Content-Type", ctype)
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
+                ctype = ext_map[lower_ext]
+                self._serve_static_file(target, ctype, query, is_head=is_head)
                 return
 
         self.send_error(404, "Endpoint not found")
@@ -504,54 +758,51 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
         # Local PC only; verify the operator's Supabase session against the
         # configured account before accepting any document or print request.
         try:
-            if self.client_address[0] != "127.0.0.1":
-                self._json({"ok": False, "error": "Local PC only"}, 403)
+            if not self._is_loopback():
+                self.close_connection = True
+                self._json({"ok": False, "error": "Local PC only"}, 403, restrict_origin=True)
                 return
             auth = self.headers.get("Authorization", "")
             if not auth.startswith("Bearer ") or len(auth) > 8192:
-                self._json({"ok": False, "error": "Operator login required"}, 401)
+                self.close_connection = True
+                self._json({"ok": False, "error": "Operator login required"}, 401, restrict_origin=True)
                 return
             agent = self.agent_ref
             origin = self.headers.get("Origin", "")
-            allowed = ("https://cyberphantomxpert.github.io",
-                       f"http://127.0.0.1:{agent.http_port}",
-                       f"http://localhost:{agent.http_port}")
+            allowed = self._allowed_origins()
             if origin and origin not in allowed:
-                self._json({"ok": False, "error": "Origin not allowed"}, 403)
+                self.close_connection = True
+                self._json({"ok": False, "error": "Origin not allowed"}, 403, restrict_origin=True)
                 return
             preview = path == "/api/smart-paper/capabilities"
             if not preview and path != "/api/smart-paper/print":
+                self.close_connection = True
                 self.send_error(404)
                 return
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= (4096 if preview else 32 * 1024 * 1024):
+                self.close_connection = True
                 raise ValueError("Invalid request size")
             try:
                 agent.verify_operator(auth, preview)
             except Exception:
-                self._json({"ok": False, "error": "Operator authentication failed"}, 403)
+                self.close_connection = True
+                self._json({"ok": False, "error": "Operator authentication failed"}, 403, restrict_origin=True)
                 return
             self.connection.settimeout(30)
             data = json.loads(self.rfile.read(length))
             result = agent.smart_paper(data, not preview)
-            self._json(result, 200 if result.get("ok") else 400)
+            self._json(result, 200 if result.get("ok") else 400, restrict_origin=True)
         except Exception as exc:
-            self._json({"ok": False, "error": str(exc)}, 400)
+            self.close_connection = True
+            self._json({"ok": False, "error": str(exc)}, 400, restrict_origin=True)
 
-    def do_POST(self):
-        path = self.path.split("?")[0]
-        if path.startswith("/api/smart-paper/"):
-            self.smart_paper_request(path)
-            return
-        log(f"do_POST received path: {path}")
-        content_type = self.headers.get("Content-Type", "")
-        try:
-            content_length = int(self.headers.get("Content-Length", 0))
-        except Exception:
-            content_length = 0
-
+    def _handle_delete_routes(self, path, query, content_length):
         if path in ("/api/pc-shares-delete-all", "/api/pc-shares/delete-all"):
-            body = self.rfile.read(content_length) if content_length > 0 else b""
+            if not self._require_operator_guard():
+                return True
+            if content_length > 0:
+                self.rfile.read(content_length)
             delete_all_pc_shares(self.agent_ref)
             self._json({
                 "ok": True,
@@ -559,14 +810,16 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                 "total_sent": 0,
                 "total_downloads": 0,
                 "shares": []
-            })
-            return
+            }, restrict_origin=True)
+            return True
 
         if path in ("/api/pc-share-delete", "/api/pc-shares/delete"):
+            if not self._require_operator_guard():
+                return True
             body = self.rfile.read(content_length) if content_length > 0 else b""
             code = ""
-            if "?" in self.path:
-                qs = urllib.parse.parse_qs(self.path.split("?")[1])
+            if query:
+                qs = urllib.parse.parse_qs(query)
                 code = qs.get("code", [""])[0].strip().upper()
             if not code and body:
                 try:
@@ -582,10 +835,43 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
                 "deleted": code,
                 "total_sent": len(meta),
                 "total_downloads": total_downloads
-            })
+            }, restrict_origin=True)
+            return True
+        return False
+
+    def do_POST(self):
+        raw_path, _, query = self.path.partition("?")
+        path = raw_path
+        if path.startswith("/api/smart-paper/"):
+            self.smart_paper_request(path)
+            return
+        log(f"do_POST received path: {path}")
+        content_type = self.headers.get("Content-Type", "")
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+        except Exception:
+            content_length = 0
+
+        if self._handle_delete_routes(path, query, content_length):
+            return
+
+        if path == "/api/templates":
+            if not self._require_operator_guard():
+                return
+            if content_length <= 0 or content_length > 1024 * 1024:
+                self.close_connection = True
+                self._json({"ok": False, "error": "Invalid templates payload size"}, status=400, restrict_origin=True)
+                return
+            try:
+                payload = json.loads(self.rfile.read(content_length).decode("utf-8"))
+                saved = write_templates(payload)
+                self._json({"ok": True, **saved}, restrict_origin=True)
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)}, status=400, restrict_origin=True)
             return
 
         if content_length <= 0 or content_length > 500 * 1024 * 1024:
+            self.close_connection = True
             self._json({"error": "Invalid content length (max 500MB)"}, status=400)
             return
 
@@ -602,7 +888,7 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
             if not n:
                 break
             got += n
-        body = bytes(view[:got])
+        body = buf if got == content_length else buf[:got]
 
         if path == "/upload":
             files = parse_multipart(body, content_type)
@@ -787,7 +1073,14 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
         self.send_error(404, "Endpoint not found")
 
     def do_DELETE(self):
-        return self.do_POST()
+        raw_path, _, query = self.path.partition("?")
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+        except Exception:
+            content_length = 0
+        if self._handle_delete_routes(raw_path, query, content_length):
+            return
+        self.send_error(405, "Method Not Allowed")
 
 
 def send_windows_toast(title, message):
@@ -815,6 +1108,23 @@ def send_windows_toast(title, message):
         )
     except Exception:
         pass
+
+
+def is_duplex_job(job):
+    """Returns True when job.note requests double-sided (DUPLEX) printing."""
+    if not isinstance(job, dict):
+        return False
+    return "DUPLEX" in str(job.get("note") or "").upper()
+
+
+def format_job_specs(job, include_icons=False):
+    """Builds a human-readable summary of job print options including duplex."""
+    c_lbl = "Rangeen (Color)" if job.get("color_mode") == "color" else "Kala-Safed (B&W)"
+    p_range = job.get("page_range")
+    r_txt = f" (pages {p_range})" if p_range else ""
+    d_txt = " · Double-Sided" if is_duplex_job(job) else ""
+    prefix = "📄 " if include_icons else ""
+    return f"{prefix}{job.get('page_count')} Page{r_txt} · {job.get('copies')} Copy · {c_lbl} · {job.get('paper_size')}{d_txt}"
 
 
 class PrintAgent:
@@ -860,11 +1170,11 @@ class PrintAgent:
         self.smart_print_lock = threading.Lock()
         self.preview_auth = None
 
-    def verify_operator(self, auth, preview):
-        # Only preview may reuse a successful verification. Always check prints online.
+    def verify_operator(self, auth, preview=False):
+        # Cache verified operator token briefly (30s, bounded by JWT exp) for both preview and print.
         key = (self.sb_url, self.email, hashlib.sha256(auth.encode()).digest())
         cached = self.preview_auth
-        if preview and cached and cached[0] == key and time.monotonic() < cached[1] and time.time() < cached[2]:
+        if cached and cached[0] == key and time.monotonic() < cached[1] and time.time() < cached[2]:
             return
         self.preview_auth = None
         req = urllib.request.Request(self.sb_url + "/auth/v1/user",
@@ -885,10 +1195,18 @@ class PrintAgent:
         try:
             handler_class = DropHttpHandler
             handler_class.agent_ref = self
-            self.httpd = http.server.ThreadingHTTPServer(("0.0.0.0", self.http_port), handler_class)
+            self.httpd = CyberPrintHTTPServer(("0.0.0.0", self.http_port), handler_class)
             srv_thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
             srv_thread.start()
             log(f"Local Drop Server active: http://{self.lan_ip}:{self.http_port}/ (Mobile-to-PC File Drop)")
+            if os.environ.get("NO_OPEN_BROWSER") != "1":
+                admin_url = f"http://127.0.0.1:{self.http_port}/admin.html"
+                try:
+                    import webbrowser
+                    threading.Thread(target=lambda: webbrowser.open(admin_url), daemon=True).start()
+                    log(f"Opening Admin Panel in browser: {admin_url}")
+                except Exception as bw_err:
+                    log(f"Could not open browser automatically: {bw_err}")
         except Exception as e:
             log(f"Local Drop Server failed to start on port {self.http_port}: {e}")
 
@@ -1162,7 +1480,8 @@ class PrintAgent:
                 raw_name = j.get("file_name", "document")
                 f_name = (raw_name[:26] + "...") if len(raw_name) > 28 else raw_name
                 c_mode = "Color" if j.get("color_mode") == "color" else "B&W"
-                row_text = f"{idx}. {f_name}  ({j.get('page_count')}p · {j.get('copies')}c · {c_mode} · ₹{j.get('total_price', 0)})"
+                d_tag = " · 2-Sided" if is_duplex_job(j) else ""
+                row_text = f"{idx}. {f_name}  ({j.get('page_count')}p · {j.get('copies')}c · {c_mode}{d_tag} · ₹{j.get('total_price', 0)})"
                 row_lbl = tk.Label(
                     list_box, text=row_text,
                     fg="#1e293b", bg="#f8fafc", font=("Segoe UI", 9, "bold"), anchor="w"
@@ -1186,7 +1505,8 @@ class PrintAgent:
 
             c_lbl = color_lbl or ("Rangeen (Color)" if first_job.get("color_mode") == "color" else "Kala-Safed (B&W)")
             r_txt = range_text or (f" (pages {first_job.get('page_range')})" if first_job.get("page_range") else "")
-            specs_text = f"📄 {first_job.get('page_count')} Page{r_txt} · {first_job.get('copies')} Copy · {c_lbl} · {first_job.get('paper_size')}"
+            d_txt = " · Double-Sided" if is_duplex_job(first_job) else ""
+            specs_text = f"📄 {first_job.get('page_count')} Page{r_txt} · {first_job.get('copies')} Copy · {c_lbl} · {first_job.get('paper_size')}{d_txt}"
             specs_lbl = tk.Label(
                 body, text=specs_text,
                 fg="#64748b", bg="#ffffff", font=("Segoe UI", 10), anchor="w"
@@ -1322,21 +1642,19 @@ class PrintAgent:
                 r_txt = f" (pages {p_range})" if p_range else ""
                 c_lbl = "Color" if j.get("color_mode") == "color" else "B&W"
                 f_name = re.sub(r'[\r\n\t]+', ' ', str(j.get("file_name", "document"))).strip()
+                d_tag = " | Double-Sided" if is_duplex_job(j) else ""
                 print(f"  [{idx}/{len(jobs_list)}] {f_name}")
-                print(f"       {j.get('page_count')} page{r_txt} | {j.get('copies')} copy | {c_lbl} | {j.get('paper_size')} | ₹{j.get('total_price', 0)}")
+                print(f"       {j.get('page_count')} page{r_txt} | {j.get('copies')} copy | {c_lbl} | {j.get('paper_size')}{d_tag} | ₹{j.get('total_price', 0)}")
             print(f"  KUL COLLECT : Rs {total_price_str}")
             print("  Amount confirm karein, phir key dabayein:")
             print("      Y  = Sabhi Print nikalo (Approve Batch)")
             print("      N  = Sabhi Reject karo (Cancel Batch)")
         else:
-            page_range = first_job.get("page_range")
-            range_text = f" (pages {page_range})" if page_range else ""
-            color_lbl = "Rangeen (Color)" if first_job.get("color_mode") == "color" else "Kala-Safed (B&W)"
             raw_name = first_job.get("file_name", "document")
             file_name = re.sub(r'[\r\n\t]+', ' ', str(raw_name)).strip()
             print(f"  NAYA PRINT JOB #{code}")
             print(f"  File    : {file_name}")
-            print(f"  Specs   : {first_job.get('page_count')} page{range_text} | {first_job.get('copies')} copy | {color_lbl} | {first_job.get('paper_size')}")
+            print(f"  Specs   : {format_job_specs(first_job)}")
             print(f"  COLLECT : Rs {total_price_str}")
             print("  Amount confirm karein, phir key dabayein:")
             print("      Y  = Print nikalo (Approve)")
@@ -1558,7 +1876,7 @@ class PrintAgent:
                     raise ValueError("Invalid image payload")
                 payload = base64.b64decode(encoded, validate=True)
                 with Image.open(io.BytesIO(payload)) as src:
-                    if src.format != "PNG" or max(src.size) > 2400 or min(src.size) < 1:
+                    if src.format not in ("PNG", "JPEG") or max(src.size) > 2400 or min(src.size) < 1:
                         raise ValueError("Unsupported image dimensions or type")
                     rgba = src.convert("RGBA")
                     img = Image.new("RGB", rgba.size, "white")
@@ -1596,6 +1914,7 @@ class PrintAgent:
         copies = max(1, int(job.get("copies", 1)))
         color_mode = job.get("color_mode", "bw")
         orientation = job.get("orientation", "portrait")
+        duplex = is_duplex_job(job)
         page_range = job.get("page_range")
 
         log(f"  opening printer: '{self.printer_name}'")
@@ -1615,6 +1934,14 @@ class PrintAgent:
                 else:
                     devmode.Orientation = win32con.DMORIENT_PORTRAIT
 
+                try:
+                    if duplex:
+                        devmode.Duplex = win32con.DMDUP_HORIZONTAL if orientation == "landscape" else win32con.DMDUP_VERTICAL
+                    else:
+                        devmode.Duplex = win32con.DMDUP_SIMPLEX
+                except Exception:
+                    pass
+
                 hdc_raw = win32gui.CreateDC("WINSPOOL", self.printer_name, devmode)
                 hdc = win32ui.CreateDCFromHandle(hdc_raw)
             else:
@@ -1626,7 +1953,7 @@ class PrintAgent:
                     total_pages = len(pdf)
                     pages_to_print = self._parse_page_range(page_range, total_pages)
 
-                    log(f"  streaming {len(pages_to_print)} page(s) to printer (mode: {color_mode}, copies: {copies})...")
+                    log(f"  streaming {len(pages_to_print)} page(s) to printer (mode: {color_mode}, copies: {copies}, duplex: {duplex})...")
                     for c in range(copies):
                         hdc.StartDoc(f"CyberPrint - {file_path.name}")
                         for p_idx in pages_to_print:

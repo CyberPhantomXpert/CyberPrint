@@ -1,0 +1,53 @@
+{
+  "templates": [
+    {
+      "id": "tpl_1798350944870_jiex",
+      "name": "Spice",
+      "crop": {
+        "x": 0.22826700188716983,
+        "y": 0.14568359882126117,
+        "w": 0.626660858679279,
+        "h": 0.554789251514576
+      },
+      "scale": "fit",
+      "cropAll": true,
+      "rule": {
+        "type": "ends",
+        "pattern": "RECEIPT"
+      }
+    },
+    {
+      "id": "tpl_1798350995021_vdkf",
+      "name": "Relipay",
+      "crop": {
+        "x": 0.0533134209291494,
+        "y": 0,
+        "w": 0.8560762947999113,
+        "h": 0.6112075112407739
+      },
+      "scale": "fit",
+      "cropAll": true,
+      "rule": {
+        "type": "starts",
+        "pattern": "Cash Withdrawal"
+      }
+    },
+    {
+      "id": "tpl_1798351965741_j1dk",
+      "name": "Fino",
+      "crop": {
+        "x": 0.05516901809758051,
+        "y": 0.030436493234365633,
+        "w": 0.9043508104068116,
+        "h": 0.5228428595712267
+      },
+      "scale": "fit",
+      "cropAll": true,
+      "rule": {
+        "type": "starts",
+        "pattern": "aepscashwithdrawal"
+      }
+    }
+  ],
+  "defaultId": "tpl_1798350944870_jiex"
+}

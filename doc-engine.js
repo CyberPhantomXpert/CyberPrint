@@ -94,6 +94,12 @@
     return c;
   }
 
+  function releaseCanvas(c) {
+    if (c && typeof c === 'object') {
+      try { c.width = 0; c.height = 0; } catch (_) {}
+    }
+  }
+
   function cloneCanvas(src) {
     var c = createCanvas(src.width, src.height);
     var ctx = c.getContext('2d');
@@ -118,6 +124,7 @@
       sctx.imageSmoothingEnabled = true;
       sctx.imageSmoothingQuality = 'high';
       sctx.drawImage(cur, 0, 0, nw, nh);
+      if (cur !== srcCanvas) releaseCanvas(cur);
       cur = step;
     }
 
@@ -128,6 +135,7 @@
     octx.imageSmoothingEnabled = true;
     octx.imageSmoothingQuality = 'high';
     octx.drawImage(cur, 0, 0, tw, th);
+    if (cur !== srcCanvas) releaseCanvas(cur);
     return out;
   }
 
@@ -186,26 +194,54 @@
     });
   }
 
+  var _resolvedWorkerSrc = '';
+  async function _ensurePdfWorkerSrc() {
+    if (!global.pdfjsLib || !global.pdfjsLib.GlobalWorkerOptions) return;
+    if (global.pdfjsLib.GlobalWorkerOptions.workerSrc) return;
+    if (_resolvedWorkerSrc) {
+      global.pdfjsLib.GlobalWorkerOptions.workerSrc = _resolvedWorkerSrc;
+      return;
+    }
+    var localWorker = 'vendor/pdf.worker.min.js';
+    var cdnWorker = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    var chosen = cdnWorker;
+    if (typeof global.fetch === 'function' && global.location && /^https?:$/i.test(global.location.protocol)) {
+      try {
+        var r = await global.fetch(localWorker, { method: 'HEAD' });
+        if (r && r.ok) chosen = localWorker;
+      } catch (_) {}
+    }
+    _resolvedWorkerSrc = chosen;
+    global.pdfjsLib.GlobalWorkerOptions.workerSrc = chosen;
+  }
+
   async function renderPdfPageCanvas(pdfDoc, pageNum1Based, targetDpi, maxDim) {
     var dpi = targetDpi || 240;
     var cap = maxDim || 2200;
     var safeNum = Math.max(1, Math.min(pdfDoc.numPages || 1, pageNum1Based || 1));
     var page = await pdfDoc.getPage(safeNum);
-    var vp1 = page.getViewport({ scale: 1 });
-    var desiredScale = dpi / 72.0;
-    var maxScale = cap / Math.max(1, vp1.width, vp1.height);
-    var scale = Math.max(0.5, Math.min(desiredScale, maxScale));
-    var vp = page.getViewport({ scale: scale });
-    var c = createCanvas(Math.round(vp.width), Math.round(vp.height));
-    var ctx = c.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, c.width, c.height);
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
-    return c;
+    try {
+      var vp1 = page.getViewport({ scale: 1 });
+      var desiredScale = dpi / 72.0;
+      var maxScale = cap / Math.max(1, vp1.width, vp1.height);
+      var scale = Math.max(0.5, Math.min(desiredScale, maxScale));
+      var vp = page.getViewport({ scale: scale });
+      var c = createCanvas(Math.round(vp.width), Math.round(vp.height));
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      return c;
+    } finally {
+      if (page && typeof page.cleanup === 'function') {
+        try { page.cleanup(); } catch (_) {}
+      }
+    }
   }
 
   async function loadPdfDocument(file) {
     if (!global.pdfjsLib) throw new Error('PDF.js library not loaded');
+    await _ensurePdfWorkerSrc();
     var buf = await file.arrayBuffer();
     return global.pdfjsLib.getDocument({ data: buf }).promise;
   }
@@ -220,13 +256,29 @@
       var count = Math.min(total, maxPages);
       var dpi = count <= 2 ? 240 : (count <= 6 ? 180 : 140);
       var pages = [];
-      for (var p = 1; p <= count; p++) {
-        pages.push(await renderPdfPageCanvas(pdfDoc, p, dpi, maxDim));
+      try {
+        for (var p = 1; p <= count; p++) {
+          pages.push(await renderPdfPageCanvas(pdfDoc, p, dpi, maxDim));
+        }
+      } catch (err) {
+        try { if (pdfDoc && typeof pdfDoc.destroy === 'function') pdfDoc.destroy().catch(function () {}); } catch (_) {}
+        throw err;
       }
-      return { isPdf: true, pageCount: total, pdfDoc: pdfDoc, canvases: pages };
+      if (opts.destroyDoc && pdfDoc && typeof pdfDoc.destroy === 'function') {
+        try { pdfDoc.destroy().catch(function () {}); } catch (_) {}
+        pdfDoc = null;
+      }
+      return {
+        isPdf: true,
+        pageCount: total,
+        loadedCount: count,
+        truncated: total > count,
+        pdfDoc: pdfDoc,
+        canvases: pages
+      };
     }
     var canvas = await loadImageCanvasFromFile(file, opts.maxImageDim || 2400);
-    return { isPdf: false, pageCount: 1, pdfDoc: null, canvases: [canvas] };
+    return { isPdf: false, pageCount: 1, loadedCount: 1, truncated: false, pdfDoc: null, canvases: [canvas] };
   }
 
   function canvasToBlob(canvas, mime, quality) {
@@ -247,7 +299,7 @@
   // ---------------------------------------------------------------------------
   // Pure-JS PDF-1.4 Builder (embeds DCTDecode JPEG streams with minimal overhead)
   // ---------------------------------------------------------------------------
-  function buildPdfFromJpegPages(pages, opts) {
+  function _buildPdfChunksFromJpegPages(pages, opts) {
     opts = opts || {};
     var pageMode = opts.pageMode || 'fit'; // 'a4' | 'fit'
     var A4_W_PT = 595.28;
@@ -351,11 +403,19 @@
     }
     pushAscii('trailer\n<< /Size ' + (totalObjs + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefOffset + '\n%%EOF\n');
 
-    var out = new Uint8Array(byteLen);
+    return { chunks: chunks, byteLen: byteLen };
+  }
+
+  function buildPdfFromJpegPages(pages, opts) {
+    var built = _buildPdfChunksFromJpegPages(pages, opts);
+    if (typeof Blob === 'function') {
+      return new Blob(built.chunks, { type: 'application/pdf' });
+    }
+    var out = new Uint8Array(built.byteLen);
     var pos = 0;
-    for (var c = 0; c < chunks.length; c++) {
-      out.set(chunks[c], pos);
-      pos += chunks[c].length;
+    for (var c = 0; c < built.chunks.length; c++) {
+      out.set(built.chunks[c], pos);
+      pos += built.chunks[c].length;
     }
     return out;
   }
@@ -1019,7 +1079,6 @@
       var bandMaxX = Math.min(w - 2, Math.ceil(Math.max.apply(null, cornerPtsX)));
       var bandEdgeA = [0, 1, 3, 2], bandEdgeB = [1, 3, 2, 0];
 
-      _ensureRansacSmpCap((xHi - xLo + 1 > 0 ? (maxBy - minBy + 1) * 64 : 256));
       var smpCap = Math.min(w * h, Math.max(512, Math.round(sideLen * (tol * 2 + 4))));
       _ensureRansacSmpCap(smpCap);
 
@@ -1733,6 +1792,7 @@
     sctx.imageSmoothingEnabled = true;
     sctx.drawImage(srcCanvas, 0, 0, sw, sh);
     var rgba = sctx.getImageData(0, 0, sw, sh).data;
+    releaseCanvas(small);
     var len = sw * sh;
     _ensureImagePool(len);
     _ensureMorphScratch(len);
@@ -2302,11 +2362,188 @@
     ];
   }
 
+  // Trace subtle curved/bowed paper edges along each side of the homography quad (Coons-patch offsets).
+  // Returns null if edges are already flat or unsupported so clean scans keep the exact planar homography.
+  function _traceQuadEdgeCurves(srcCanvas, tl, tr, br, bl) {
+    var srcW = srcCanvas.width, srcH = srcCanvas.height;
+    var proxyMax = 640;
+    var sc = Math.min(1.0, proxyMax / Math.max(srcW, srcH));
+    var pw = Math.max(32, Math.round(srcW * sc));
+    var ph = Math.max(32, Math.round(srcH * sc));
+    var small = createCanvas(pw, ph, true);
+    var sctx = small.getContext('2d', { willReadFrequently: true });
+    sctx.imageSmoothingEnabled = true;
+    sctx.drawImage(srcCanvas, 0, 0, pw, ph);
+    var rgba = sctx.getImageData(0, 0, pw, ph).data;
+    releaseCanvas(small);
+    var len = pw * ph;
+    var gRaw = new Float32Array(len);
+    for (var i = 0; i < len; i++) {
+      var p = i * 4;
+      gRaw[i] = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
+    }
+    // Separable 3x3 Gaussian blur ([1, 2, 1] / 4) for stable gradient tracing
+    var tmpG = new Float32Array(len);
+    var gray = new Float32Array(len);
+    for (var y = 0; y < ph; y++) {
+      var rOff = y * pw;
+      for (var x = 0; x < pw; x++) {
+        var xm = x > 0 ? x - 1 : 0, xp = x + 1 < pw ? x + 1 : pw - 1;
+        tmpG[rOff + x] = (gRaw[rOff + xm] + 2 * gRaw[rOff + x] + gRaw[rOff + xp]) * 0.25;
+      }
+    }
+    for (var y2 = 0; y2 < ph; y2++) {
+      var ym = (y2 > 0 ? y2 - 1 : 0) * pw, y0 = y2 * pw, yp = (y2 + 1 < ph ? y2 + 1 : ph - 1) * pw;
+      for (var x2 = 0; x2 < pw; x2++) {
+        gray[y0 + x2] = (tmpG[ym + x2] + 2 * tmpG[y0 + x2] + tmpG[yp + x2]) * 0.25;
+      }
+    }
+
+    var quadP = [
+      [tl[0] * sc, tl[1] * sc],
+      [tr[0] * sc, tr[1] * sc],
+      [br[0] * sc, br[1] * sc],
+      [bl[0] * sc, bl[1] * sc]
+    ];
+    var cx = 0.25 * (quadP[0][0] + quadP[1][0] + quadP[2][0] + quadP[3][0]);
+    var cy = 0.25 * (quadP[0][1] + quadP[1][1] + quadP[2][1] + quadP[3][1]);
+    var N = 17; // stations at t = k / (N - 1), endpoints pinned to 0
+    var curves = [];
+    var normals = [];
+    var anyCurved = false;
+
+    for (var s = 0; s < 4; s++) {
+      var p0 = quadP[s], p1 = quadP[(s + 1) % 4];
+      var vx = p1[0] - p0[0], vy = p1[1] - p0[1];
+      var sideLen = Math.hypot(vx, vy);
+      var ux = vx / Math.max(1e-6, sideLen), uy = vy / Math.max(1e-6, sideLen);
+      var nx = uy, ny = -ux;
+      if ((0.5 * (p0[0] + p1[0]) - cx) * nx + (0.5 * (p0[1] + p1[1]) - cy) * ny < 0) {
+        nx = -nx; ny = -ny;
+      }
+      normals.push([nx, ny]);
+
+      var zeroCurve = new Float32Array(N);
+      if (sideLen < 48) { curves.push(zeroCurve); continue; }
+
+      var maxOff = Math.max(6, Math.min(28, Math.round(sideLen * 0.065)));
+      var offsPos = new Float32Array(N), strPos = new Float32Array(N);
+      var offsNeg = new Float32Array(N), strNeg = new Float32Array(N);
+      var posTot = 0, negTot = 0;
+
+      for (var k = 1; k < N - 1; k++) {
+        var t = k / (N - 1);
+        var bx = p0[0] + vx * t, by = p0[1] + vy * t;
+        var bestPos = 0, bestDP = 0, bestNeg = 0, bestDN = 0;
+        for (var d = -maxOff; d <= maxOff; d++) {
+          var ix = Math.round(bx + (d - 2) * nx), iy = Math.round(by + (d - 2) * ny);
+          var ox = Math.round(bx + (d + 2) * nx), oy = Math.round(by + (d + 2) * ny);
+          if (ix < 0 || ix >= pw || iy < 0 || iy >= ph || ox < 0 || ox >= pw || oy < 0 || oy >= ph) continue;
+          var diff = gray[iy * pw + ix] - gray[oy * pw + ox];
+          // Prefer genuine edge closest to chord on ties
+          var bias = 1.0 - 0.008 * Math.abs(d);
+          if (diff > 0) {
+            var sp = diff * bias;
+            if (sp > bestPos) { bestPos = sp; bestDP = d; }
+          } else if (diff < 0) {
+            var sn = (-diff) * bias;
+            if (sn > bestNeg) { bestNeg = sn; bestDN = d; }
+          }
+        }
+        offsPos[k] = bestDP; strPos[k] = bestPos;
+        offsNeg[k] = bestDN; strNeg[k] = bestNeg;
+        if (bestPos >= 16) posTot += bestPos;
+        if (bestNeg >= 16) negTot += bestNeg;
+      }
+
+      // Use dominant bright->dark polarity unless opposite polarity strongly dominates
+      var usePos = posTot >= negTot * 0.7;
+      var rawOff = usePos ? offsPos : offsNeg;
+      var rawStr = usePos ? strPos : strNeg;
+      var goodCnt = 0;
+      for (var kg = 1; kg < N - 1; kg++) if (rawStr[kg] >= 18) goodCnt++;
+      if (goodCnt < 10) { curves.push(zeroCurve); continue; }
+
+      // Replace weak stations via linear interpolation from nearest strong neighbors (endpoints pinned to 0)
+      var interp = new Float32Array(N);
+      for (var k2 = 1; k2 < N - 1; k2++) {
+        if (rawStr[k2] >= 18) { interp[k2] = rawOff[k2]; continue; }
+        var li = k2 - 1, ri = k2 + 1;
+        while (li > 0 && rawStr[li] < 18) li--;
+        while (ri < N - 1 && rawStr[ri] < 18) ri++;
+        var lv = li > 0 ? rawOff[li] : 0;
+        var rv = ri < N - 1 ? rawOff[ri] : 0;
+        interp[k2] = lv + ((k2 - li) / Math.max(1, ri - li)) * (rv - lv);
+      }
+
+      // Reject sharp finger/crease spikes using 5-tap local median & check smooth variance reduction vs flat line
+      var med = new Float32Array(N);
+      var win = [];
+      for (var km = 1; km < N - 1; km++) {
+        win.length = 0;
+        for (var o = -2; o <= 2; o++) {
+          var idx = km + o;
+          win.push(idx <= 0 || idx >= N - 1 ? 0 : interp[idx]);
+        }
+        win.sort(function (a, b) { return a - b; });
+        med[km] = win[2];
+      }
+
+      // 2-pass [1, 2, 1]/4 smooth (preserves broad fold/curl while eliminating stair-stepping)
+      var smA = new Float32Array(med);
+      var smB = new Float32Array(N);
+      for (var pass = 0; pass < 2; pass++) {
+        smB[0] = 0; smB[N - 1] = 0;
+        for (var ks = 1; ks < N - 1; ks++) {
+          smB[ks] = 0.25 * smA[ks - 1] + 0.5 * smA[ks] + 0.25 * smA[ks + 1];
+        }
+        smA.set(smB);
+      }
+
+      var maxBow = 0, flatErr = 0, curveErr = 0, validPts = 0;
+      for (var kv = 1; kv < N - 1; kv++) {
+        var ab = Math.abs(smA[kv]);
+        if (ab > maxBow) maxBow = ab;
+        if (rawStr[kv] >= 18) {
+          flatErr += rawOff[kv] * rawOff[kv];
+          var res = rawOff[kv] - smA[kv];
+          curveErr += res * res;
+          validPts++;
+        }
+      }
+      var minBow = Math.max(1.8, sideLen * 0.0045);
+      // Only activate dewarping when curve genuinely explains the edge bow (prevents bending flat sheets)
+      if (validPts >= 10 && maxBow >= minBow && maxBow <= sideLen * 0.08 && curveErr < 0.45 * flatErr) {
+        var scaled = new Float32Array(N);
+        var invSc = 1.0 / sc;
+        for (var kc = 1; kc < N - 1; kc++) scaled[kc] = smA[kc] * invSc;
+        curves.push(scaled);
+        anyCurved = true;
+      } else {
+        curves.push(zeroCurve);
+      }
+    }
+
+    return anyCurved ? { n: N, curves: curves, normals: normals } : null;
+  }
+
+  function _evalCurveDisp(curve, n, t) {
+    var pos = t * (n - 1);
+    if (pos <= 0) return 0;
+    if (pos >= n - 1) return 0;
+    var i0 = pos | 0;
+    var f = pos - i0;
+    return curve[i0] + (curve[i0 + 1] - curve[i0]) * f;
+  }
+
   function applyCropAndRotate(srcCanvas, corners, rotation, opts) {
-    var rotated = rotateCanvasClockwise(srcCanvas, rotation || 0);
+    var deg = ((parseInt(rotation || 0, 10) % 360) + 360) % 360;
+    var rotated = deg === 0 ? srcCanvas : rotateCanvasClockwise(srcCanvas, deg);
     var norm = normalizeCornersDict(corners);
     var aspectHint = opts && opts.aspectHint ? String(opts.aspectHint).toLowerCase() : 'auto';
-    if (!norm || (isFullFrame(norm) && (aspectHint === 'auto' || aspectHint === 'free'))) return rotated;
+    if (!norm || (isFullFrame(norm) && (aspectHint === 'auto' || aspectHint === 'free'))) {
+      return rotated === srcCanvas ? cloneCanvas(srcCanvas) : rotated;
+    }
 
     var w = rotated.width, h = rotated.height;
     var tl = [norm.tl[0] * w, norm.tl[1] * h];
@@ -2326,6 +2563,7 @@
       var cw = x1 - x0, ch = y1 - y0;
       var outRect = createCanvas(cw, ch);
       outRect.getContext('2d').drawImage(rotated, x0, y0, cw, ch, 0, 0, cw, ch);
+      if (rotated !== srcCanvas) releaseCanvas(rotated);
       return outRect;
     }
 
@@ -2380,6 +2618,20 @@
     var c = solveLinearSystem(mat, rhs);
     if (!c) return rotated;
 
+    // Auto-detect bowed/folded document borders and compose Coons-patch dewarping onto the homography
+    var edgeCurves = (opts && opts.dewarp === false) ? null : _traceQuadEdgeCurves(rotated, tl, tr, br, bl);
+    var curveN = edgeCurves ? edgeCurves.n : 0;
+    var c0 = edgeCurves ? edgeCurves.curves[0] : null;
+    var c1 = edgeCurves ? edgeCurves.curves[1] : null;
+    var c2 = edgeCurves ? edgeCurves.curves[2] : null;
+    var c3 = edgeCurves ? edgeCurves.curves[3] : null;
+    var n0x = edgeCurves ? edgeCurves.normals[0][0] : 0, n0y = edgeCurves ? edgeCurves.normals[0][1] : 0;
+    var n1x = edgeCurves ? edgeCurves.normals[1][0] : 0, n1y = edgeCurves ? edgeCurves.normals[1][1] : 0;
+    var n2x = edgeCurves ? edgeCurves.normals[2][0] : 0, n2y = edgeCurves ? edgeCurves.normals[2][1] : 0;
+    var n3x = edgeCurves ? edgeCurves.normals[3][0] : 0, n3y = edgeCurves ? edgeCurves.normals[3][1] : 0;
+    var invDstW = 1.0 / Math.max(1, dstW - 1);
+    var invDstH = 1.0 / Math.max(1, dstH - 1);
+
     var srcData = rotated.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
     var outCanvas = createCanvas(dstW, dstH, true);
     var outCtx = outCanvas.getContext('2d', { willReadFrequently: true });
@@ -2390,10 +2642,22 @@
     for (var y = 0; y < dstH; y++) {
       var yC1 = c[1] * y + c[2], yC4 = c[4] * y + c[5], yC7 = c[7] * y + 1.0;
       var rowOff = y * dstW * 4;
+      var vNorm = y * invDstH, ivNorm = 1.0 - vNorm;
+      var dRightV = edgeCurves ? _evalCurveDisp(c1, curveN, vNorm) : 0;
+      var dLeftV = edgeCurves ? _evalCurveDisp(c3, curveN, ivNorm) : 0;
       for (var x = 0; x < dstW; x++) {
         var den = c[6] * x + yC7;
         var u = (c[0] * x + yC1) / den;
         var v = (c[3] * x + yC4) / den;
+        if (edgeCurves) {
+          var uNorm = x * invDstW, iuNorm = 1.0 - uNorm;
+          var d0 = _evalCurveDisp(c0, curveN, uNorm) * ivNorm;
+          var d1 = dRightV * uNorm;
+          var d2 = _evalCurveDisp(c2, curveN, iuNorm) * vNorm;
+          var d3 = dLeftV * iuNorm;
+          u += d0 * n0x + d1 * n1x + d2 * n2x + d3 * n3x;
+          v += d0 * n0y + d1 * n1y + d2 * n2y + d3 * n3y;
+        }
         var di = rowOff + x * 4;
 
         if (u >= 1 && u < wSub2 && v >= 1 && v < hSub2) {
@@ -2444,42 +2708,148 @@
       }
     }
     outCtx.putImageData(outImg, 0, 0);
+    if (rotated !== srcCanvas) releaseCanvas(rotated);
     return outCanvas;
   }
 
   // ---------------------------------------------------------------------------
-  // Document Scanner Enhancement (Shadow Removal, White Balance, B&W Xerox, B&W Text)
+  // Document Scanner Enhancement (Hologram-Safe Shadow Removal, Rich Ink, Whiten, Sharpen)
   // ---------------------------------------------------------------------------
-  function _estimateIlluminationBgGray(gray, w, h) {
+  function _histPercentile(hist, total, pct) {
+    if (!total) return 0;
+    var target = Math.max(0, Math.min(total - 1, Math.floor((pct / 100.0) * (total - 1))));
+    var cum = 0;
+    for (var i = 0; i < 256; i++) {
+      cum += hist[i];
+      if (cum > target) return i;
+    }
+    return 255;
+  }
+
+  function _blurSmallGrid(arr, gw, gh, passes) {
+    var cur = arr;
+    var tmp = new Float32Array(gw * gh);
+    var out = new Float32Array(gw * gh);
+    for (var ps = 0; ps < passes; ps++) {
+      for (var y = 0; y < gh; y++) {
+        var ro = y * gw;
+        for (var x = 0; x < gw; x++) {
+          var xm = x > 0 ? x - 1 : 0, xp = x + 1 < gw ? x + 1 : gw - 1;
+          tmp[ro + x] = 0.25 * cur[ro + xm] + 0.5 * cur[ro + x] + 0.25 * cur[ro + xp];
+        }
+      }
+      for (var y2 = 0; y2 < gh; y2++) {
+        var ym = (y2 > 0 ? y2 - 1 : 0) * gw, y0 = y2 * gw, yp = (y2 + 1 < gh ? y2 + 1 : gh - 1) * gw;
+        for (var x2 = 0; x2 < gw; x2++) {
+          out[y0 + x2] = 0.25 * tmp[ym + x2] + 0.5 * tmp[y0 + x2] + 0.25 * tmp[yp + x2];
+        }
+      }
+      cur = out;
+    }
+    return out;
+  }
+
+  function _inpaintSmallGrid(vals, validInit, gw, gh, fallbackVal, maxIter) {
+    var gLen = gw * gh;
+    var curV = new Float32Array(vals);
+    var nxtV = new Float32Array(gLen);
+    var curM = new Uint8Array(validInit);
+    var nxtM = new Uint8Array(gLen);
+    for (var iter = 0; iter < maxIter; iter++) {
+      var anyFixed = false;
+      nxtV.set(curV);
+      nxtM.set(curM);
+      for (var ry = 0; ry < gh; ry++) {
+        var rOff = ry * gw;
+        var yA = ry > 0 ? ry - 1 : 0, yB = ry + 1 < gh ? ry + 1 : gh - 1;
+        for (var cx = 0; cx < gw; cx++) {
+          var id = rOff + cx;
+          if (curM[id]) continue;
+          var xA = cx > 0 ? cx - 1 : 0, xB = cx + 1 < gw ? cx + 1 : gw - 1;
+          var sumNb = 0, cntNb = 0;
+          for (var rr = yA; rr <= yB; rr++) {
+            var nRow = rr * gw;
+            for (var cc = xA; cc <= xB; cc++) {
+              var nbi = nRow + cc;
+              if (curM[nbi]) { sumNb += curV[nbi]; cntNb++; }
+            }
+          }
+          if (cntNb > 0) {
+            nxtV[id] = sumNb / cntNb;
+            nxtM[id] = 1;
+            anyFixed = true;
+          }
+        }
+      }
+      var tV = curV; curV = nxtV; nxtV = tV;
+      var tM = curM; curM = nxtM; nxtM = tM;
+      if (!anyFixed) break;
+    }
+    for (var fi = 0; fi < gLen; fi++) {
+      if (!curM[fi]) curV[fi] = fallbackVal;
+    }
+    return curV;
+  }
+
+  // Returns compact illumination model { gw, gh, bg, bgR, bgB } (tiny ~160x120 grids -> minimal RAM).
+  // Masks out holograms, dark photos, stamps, and colored banners before estimating local paper lighting.
+  function _estimateIlluminationModel(srcRgba, w, h, includeColorRatios) {
     var scale = Math.min(1.0, 160.0 / Math.max(w, h));
     var gw = Math.max(12, Math.round(w * scale));
     var gh = Math.max(12, Math.round(h * scale));
     var gLen = gw * gh;
-    var small = new Float32Array(gLen);
+    var smallL = new Float32Array(gLen);
+    var smallR = includeColorRatios ? new Float32Array(gLen) : null;
+    var smallB = includeColorRatios ? new Float32Array(gLen) : null;
+    var smallC = new Float32Array(gLen);
+    var lHist = new Int32Array(256);
 
-    // Block-average downsample grayscale to working scale
     for (var gy = 0; gy < gh; gy++) {
       var y0 = Math.floor(gy * h / gh), y1 = Math.max(y0 + 1, Math.floor((gy + 1) * h / gh));
       for (var gx = 0; gx < gw; gx++) {
         var x0 = Math.floor(gx * w / gw), x1 = Math.max(x0 + 1, Math.floor((gx + 1) * w / gw));
-        var sum = 0, cnt = 0;
+        var sr = 0, sg = 0, sb = 0, cnt = 0;
         for (var sy = y0; sy < y1; sy++) {
           var ro = sy * w;
-          for (var sx = x0; sx < x1; sx++) { sum += gray[ro + sx]; cnt++; }
+          for (var sx = x0; sx < x1; sx++) {
+            var p = (ro + sx) * 4;
+            sr += srcRgba[p]; sg += srcRgba[p + 1]; sb += srcRgba[p + 2];
+            cnt++;
+          }
         }
-        small[gy * gw + gx] = sum / Math.max(1, cnt);
+        var invC = 1.0 / Math.max(1, cnt);
+        var mr = sr * invC, mg = sg * invC, mb = sb * invC;
+        var lum = 0.299 * mr + 0.587 * mg + 0.114 * mb;
+        var mxC = mr > mg ? (mr > mb ? mr : mb) : (mg > mb ? mg : mb);
+        var mnC = mr < mg ? (mr < mb ? mr : mb) : (mg < mb ? mg : mb);
+        var gi = gy * gw + gx;
+        smallL[gi] = lum;
+        smallC[gi] = mxC - mnC;
+        if (includeColorRatios) { smallR[gi] = mr; smallB[gi] = mb; }
+        lHist[lum < 0 ? 0 : (lum > 255 ? 255 : (lum + 0.5) | 0)]++;
       }
     }
 
-    // Separable grayscale morphological closing (Dilate -> Erode): erases text strokes while preserving exact shadow edges
-    var r = Math.max(3, Math.min(7, Math.round(Math.min(gw, gh) / 28)));
+    var p85L = _histPercentile(lHist, gLen, 85);
+    var cHist = new Int32Array(256), cCnt = 0;
+    for (var bi = 0; bi < gLen; bi++) {
+      if (smallL[bi] >= p85L * 0.85) {
+        var cv = smallC[bi];
+        cHist[cv < 0 ? 0 : (cv > 255 ? 255 : (cv + 0.5) | 0)]++;
+        cCnt++;
+      }
+    }
+    var paperCMed = cCnt ? _histPercentile(cHist, cCnt, 50) : 10;
+
+    // Wider separable morphological closing erases text strokes and spans medium stickers/banners
+    var r = Math.max(4, Math.min(10, Math.round(Math.min(gw, gh) / 16.0)));
     var tmpD = new Float32Array(gLen);
     for (var y = 0; y < gh; y++) {
       var row = y * gw;
       for (var x = 0; x < gw; x++) {
-        var mx = small[row + x];
+        var mx = smallL[row + x];
         var xa = Math.max(0, x - r), xb = Math.min(gw - 1, x + r);
-        for (var k = xa; k <= xb; k++) { if (small[row + k] > mx) mx = small[row + k]; }
+        for (var k = xa; k <= xb; k++) { var v = smallL[row + k]; if (v > mx) mx = v; }
         tmpD[row + x] = mx;
       }
     }
@@ -2492,138 +2862,201 @@
         dilated[y2 * gw + x2] = mx2;
       }
     }
-
     var tmpE = new Float32Array(gLen);
     for (var y3 = 0; y3 < gh; y3++) {
       var row3 = y3 * gw;
       for (var x3 = 0; x3 < gw; x3++) {
         var mn = dilated[row3 + x3];
         var xa3 = Math.max(0, x3 - r), xb3 = Math.min(gw - 1, x3 + r);
-        for (var k3 = xa3; k3 <= xb3; k3++) { if (dilated[row3 + k3] < mn) mn = dilated[row3 + k3]; }
+        for (var k3 = xa3; k3 <= xb3; k3++) { var v3 = dilated[row3 + k3]; if (v3 < mn) mn = v3; }
         tmpE[row3 + x3] = mn;
       }
     }
     var closed = new Float32Array(gLen);
+    var clHist = new Int32Array(256);
     for (var y4 = 0; y4 < gh; y4++) {
       var ya4 = Math.max(0, y4 - r), yb4 = Math.min(gh - 1, y4 + r);
       for (var x4 = 0; x4 < gw; x4++) {
         var mn2 = tmpE[y4 * gw + x4];
         for (var k4 = ya4; k4 <= yb4; k4++) { var v4 = tmpE[k4 * gw + x4]; if (v4 < mn2) mn2 = v4; }
         closed[y4 * gw + x4] = mn2;
+        clHist[mn2 < 0 ? 0 : (mn2 > 255 ? 255 : (mn2 + 0.5) | 0)]++;
       }
     }
 
-    var closedSamples = [];
-    for (var si = 0; si < gLen; si += 2) closedSamples.push(closed[si]);
-    var hiRef = _percentile(closedSamples, 85);
-    var minValidBg = Math.max(58.0, hiRef * 0.30);
+    // Separable 7x7 local mean catches dark stickers/holograms/photos whose interior sits well below surrounding paper
+    var locTmp = new Float32Array(gLen);
+    var locMean = new Float32Array(gLen);
+    for (var ly = 0; ly < gh; ly++) {
+      var lr = ly * gw;
+      for (var lx = 0; lx < gw; lx++) {
+        var la = Math.max(0, lx - 3), lb = Math.min(gw - 1, lx + 3), lsum = 0;
+        for (var lk = la; lk <= lb; lk++) lsum += smallL[lr + lk];
+        locTmp[lr + lx] = lsum / (lb - la + 1);
+      }
+    }
+    for (var ly2 = 0; ly2 < gh; ly2++) {
+      var lya = Math.max(0, ly2 - 3), lyb = Math.min(gh - 1, ly2 + 3), lcnt = lyb - lya + 1;
+      for (var lx2 = 0; lx2 < gw; lx2++) {
+        var lsum2 = 0;
+        for (var lk2 = lya; lk2 <= lyb; lk2++) lsum2 += locTmp[lk2 * gw + lx2];
+        locMean[ly2 * gw + lx2] = lsum2 / lcnt;
+      }
+    }
 
-    // Protect dark photos/banners inside pages by marking sub-threshold closed pixels and repairing from paper neighbors
+    var hiRef = _histPercentile(clHist, gLen, 85);
+    var minValidBg = Math.max(50.0, hiRef * 0.38);
+
+    var rawValid = new Uint8Array(gLen);
+    for (var vi = 0; vi < gLen; vi++) {
+      var relC = Math.abs(smallC[vi] - paperCMed);
+      rawValid[vi] = (closed[vi] >= minValidBg && relC <= 14.0 && locMean[vi] >= closed[vi] * 0.72) ? 1 : 0;
+    }
+    // 1px erosion keeps colored banner/hologram fringes out of paper background estimates
     var valid = new Uint8Array(gLen);
-    for (var vi = 0; vi < gLen; vi++) valid[vi] = closed[vi] >= minValidBg ? 1 : 0;
-
-    for (var iter = 0; iter < 18; iter++) {
-      var anyFixed = false;
-      var nextC = new Float32Array(closed);
-      var nextV = new Uint8Array(valid);
-      for (var ry = 0; ry < gh; ry++) {
-        for (var cx = 0; cx < gw; cx++) {
-          var id = ry * gw + cx;
-          if (valid[id]) continue;
-          var sumNb = 0, cntNb = 0;
-          for (var dr = -1; dr <= 1; dr++) {
-            var rr = ry + dr;
-            if (rr < 0 || rr >= gh) continue;
-            for (var dc = -1; dc <= 1; dc++) {
-              if (dr === 0 && dc === 0) continue;
-              var cc = cx + dc;
-              if (cc < 0 || cc >= gw) continue;
-              var nbi = rr * gw + cc;
-              if (valid[nbi]) { sumNb += closed[nbi]; cntNb++; }
-            }
-          }
-          if (cntNb > 0) {
-            nextC[id] = sumNb / cntNb;
-            nextV[id] = 1;
-            anyFixed = true;
+    for (var ey = 0; ey < gh; ey++) {
+      var ey0 = ey > 0 ? ey - 1 : 0, ey1 = ey + 1 < gh ? ey + 1 : gh - 1;
+      for (var ex = 0; ex < gw; ex++) {
+        var ex0 = ex > 0 ? ex - 1 : 0, ex1 = ex + 1 < gw ? ex + 1 : gw - 1;
+        var ok = 1;
+        for (var er = ey0; er <= ey1 && ok; er++) {
+          var eRow = er * gw;
+          for (var ec = ex0; ec <= ex1; ec++) {
+            if (!rawValid[eRow + ec]) { ok = 0; break; }
           }
         }
+        valid[ey * gw + ex] = ok;
       }
-      closed = nextC;
-      valid = nextV;
-      if (!anyFixed) break;
     }
 
-    var fallbackVal = Math.max(96, hiRef * 0.85);
-    for (var fi = 0; fi < gLen; fi++) {
-      if (!valid[fi]) closed[fi] = fallbackVal;
+    var fallbackBg = Math.max(96.0, hiRef * 0.85);
+    var bgInp = _inpaintSmallGrid(closed, valid, gw, gh, fallbackBg, 32);
+    var bgSm = _blurSmallGrid(bgInp, gw, gh, 1);
+    for (var bi2 = 0; bi2 < gLen; bi2++) {
+      var z = bgSm[bi2];
+      bgSm[bi2] = z < 48.0 ? 48.0 : (z > 255.0 ? 255.0 : z);
     }
 
-    // Center-weighted 3x3 smoothing to remove block quantization while keeping sharp hand/phone shadows crisp
-    var smooth = new Float32Array(gLen);
-    for (var sy2 = 0; sy2 < gh; sy2++) {
-      for (var sx2 = 0; sx2 < gw; sx2++) {
-        var acc = 0, wAcc = 0;
-        for (var dr2 = -1; dr2 <= 1; dr2++) {
-          var rr2 = Math.max(0, Math.min(gh - 1, sy2 + dr2));
-          for (var dc2 = -1; dc2 <= 1; dc2++) {
-            var cc2 = Math.max(0, Math.min(gw - 1, sx2 + dc2));
-            var kw = (dr2 === 0 && dc2 === 0) ? 8 : ((dr2 === 0 || dc2 === 0) ? 2 : 1);
-            acc += closed[rr2 * gw + cc2] * kw;
-            wAcc += kw;
-          }
+    var bgR = null, bgB = null;
+    if (includeColorRatios) {
+      var rRat = new Float32Array(gLen);
+      var bRat = new Float32Array(gLen);
+      for (var ri = 0; ri < gLen; ri++) {
+        if (valid[ri]) {
+          var denL = smallL[ri] > 30.0 ? smallL[ri] : 30.0;
+          rRat[ri] = smallR[ri] / denL;
+          bRat[ri] = smallB[ri] / denL;
         }
-        smooth[sy2 * gw + sx2] = acc / wAcc;
+      }
+      var rInp = _inpaintSmallGrid(rRat, valid, gw, gh, 1.0, 32);
+      var bInp = _inpaintSmallGrid(bRat, valid, gw, gh, 1.0, 32);
+      bgR = _blurSmallGrid(rInp, gw, gh, 2);
+      bgB = _blurSmallGrid(bInp, gw, gh, 2);
+      for (var ci = 0; ci < gLen; ci++) {
+        // Cap local paper-tint neutralization tightly so saturated stamps/pens keep true color
+        var rr = bgR[ci];
+        var bb = bgB[ci];
+        bgR[ci] = 0.65 * (rr < 0.90 ? 0.90 : (rr > 1.12 ? 1.12 : rr)) + 0.35;
+        bgB[ci] = 0.65 * (bb < 0.90 ? 0.90 : (bb > 1.12 ? 1.12 : bb)) + 0.35;
       }
     }
 
-    // Bilinear upsampling back to full canvas dimensions
-    var surface = new Float32Array(w * h);
-    var rowIdx0 = new Int32Array(h), rowIdx1 = new Int32Array(h), rowFrac = new Float32Array(h);
-    for (var py2 = 0; py2 < h; py2++) {
-      var fy = ((py2 + 0.5) / h) * gh - 0.5;
-      if (fy < 0) fy = 0; else if (fy > gh - 1) fy = gh - 1;
-      var ry0 = fy | 0;
-      rowIdx0[py2] = ry0; rowIdx1[py2] = Math.min(gh - 1, ry0 + 1); rowFrac[py2] = fy - ry0;
-    }
-    var colIdx0 = new Int32Array(w), colIdx1 = new Int32Array(w), colFrac = new Float32Array(w);
-    for (var px2 = 0; px2 < w; px2++) {
-      var fx = ((px2 + 0.5) / w) * gw - 0.5;
-      if (fx < 0) fx = 0; else if (fx > gw - 1) fx = gw - 1;
-      var cx0 = fx | 0;
-      colIdx0[px2] = cx0; colIdx1[px2] = Math.min(gw - 1, cx0 + 1); colFrac[px2] = fx - cx0;
-    }
-    for (var py3 = 0; py3 < h; py3++) {
-      var rA = rowIdx0[py3] * gw, rB = rowIdx1[py3] * gw, wy = rowFrac[py3], iwy = 1.0 - wy;
-      var rowOut = py3 * w;
-      for (var px3 = 0; px3 < w; px3++) {
-        var cA = colIdx0[px3], cB = colIdx1[px3], wx = colFrac[px3], iwx = 1.0 - wx;
-        var vTop = smooth[rA + cA] * iwx + smooth[rA + cB] * wx;
-        var vBot = smooth[rB + cA] * iwx + smooth[rB + cB] * wx;
-        var z = vTop * iwy + vBot * wy;
-        surface[rowOut + px3] = z < 48 ? 48 : (z > 255 ? 255 : z);
-      }
-    }
-    return surface;
+    return { gw: gw, gh: gh, bg: bgSm, bgR: bgR, bgB: bgB };
   }
 
-  function _unsharpChannel(ch, w, h, amount) {
-    var out = new Uint8ClampedArray(w * h);
+  function _makeUpsampleCoords(dstSize, srcSize) {
+    var i0 = new Int32Array(dstSize);
+    var i1 = new Int32Array(dstSize);
+    var frac = new Float32Array(dstSize);
+    for (var i = 0; i < dstSize; i++) {
+      var f = ((i + 0.5) / dstSize) * srcSize - 0.5;
+      if (f < 0) f = 0; else if (f > srcSize - 1) f = srcSize - 1;
+      var k = f | 0;
+      i0[i] = k;
+      i1[i] = k + 1 < srcSize ? k + 1 : srcSize - 1;
+      frac[i] = f - k;
+    }
+    return { i0: i0, i1: i1, frac: frac };
+  }
+
+  function _computeAdaptiveToneLut(hist, total) {
+    var p05 = _histPercentile(hist, total, 0.5);
+    var p15 = _histPercentile(hist, total, 1.5);
+    var p85 = _histPercentile(hist, total, 85.0);
+    var hasInk = (p85 - p15) >= 42.0 && p05 < (p85 - 50.0);
+    var blackPt = 0.0, whitePt = 250.0, gamma = 1.0;
+    if (hasInk) {
+      // Track actual dark ink floor dynamically (prevents lifted grey text while protecting crisp photos)
+      blackPt = Math.max(0.0, Math.min(82.0, 0.84 * p05 - 5.0));
+      whitePt = Math.max(210.0, Math.min(240.0, Math.min(238.0, p85 - 6.0)));
+      gamma = Math.max(1.08, Math.min(1.48, 1.06 + 0.50 * Math.max(0.0, (p05 - 30.0) / 68.0)));
+    }
+    var invSpan = 1.0 / Math.max(30.0, whitePt - blackPt);
+    var lut = new Uint8Array(256);
+    for (var i = 0; i < 256; i++) {
+      var t = (i - blackPt) * invSpan;
+      if (t <= 0.0) lut[i] = 0;
+      else if (t >= 1.0) lut[i] = 255;
+      else lut[i] = Math.round(Math.pow(t, gamma) * 255.0);
+    }
+    return lut;
+  }
+
+  // Fast 2-scale luminance-only DoG unsharp with coring & halo clamp (zero chroma fringing, low RAM).
+  function _applyLuminanceDoGSharpen(rgba, w, h, amtFine, amtMed) {
+    var len = w * h;
+    var lum = new Uint8Array(len);
+    for (var i = 0; i < len; i++) {
+      var p = i * 4;
+      lum[i] = (77 * rgba[p] + 150 * rgba[p + 1] + 29 * rgba[p + 2] + 128) >> 8;
+    }
+
+    // Separable 3x3 Gaussian ([1,2,1]/4) -> fine blur; second pass -> ~5x5 medium blur
+    var tmp = new Float32Array(len);
+    var b1 = new Uint8Array(len);
     for (var y = 0; y < h; y++) {
-      var y0 = Math.max(0, y - 1), y2 = Math.min(h - 1, y + 1);
-      var off = y * w, off0 = y0 * w, off2 = y2 * w;
+      var ro = y * w;
       for (var x = 0; x < w; x++) {
-        var x0 = Math.max(0, x - 1), x2 = Math.min(w - 1, x + 1);
-        var blur = (
-          ch[off0 + x0] + 2 * ch[off0 + x] + ch[off0 + x2] +
-          2 * ch[off + x0] + 4 * ch[off + x] + 2 * ch[off + x2] +
-          ch[off2 + x0] + 2 * ch[off2 + x] + ch[off2 + x2]
-        ) / 16.0;
-        var val = ch[off + x] + amount * (ch[off + x] - blur);
-        out[off + x] = val < 0 ? 0 : (val > 255 ? 255 : val);
+        var xm = x > 0 ? x - 1 : 0, xp = x + 1 < w ? x + 1 : w - 1;
+        tmp[ro + x] = (lum[ro + xm] + 2 * lum[ro + x] + lum[ro + xp]) * 0.25;
       }
     }
-    return out;
+    for (var y2 = 0; y2 < h; y2++) {
+      var ym = (y2 > 0 ? y2 - 1 : 0) * w, y0 = y2 * w, yp = (y2 + 1 < h ? y2 + 1 : h - 1) * w;
+      for (var x2 = 0; x2 < w; x2++) {
+        var v = (tmp[ym + x2] + 2 * tmp[y0 + x2] + tmp[yp + x2]) * 0.25;
+        b1[y0 + x2] = (v + 0.5) | 0;
+      }
+    }
+
+    for (var y3 = 0; y3 < h; y3++) {
+      var ro3 = y3 * w;
+      for (var x3 = 0; x3 < w; x3++) {
+        var xm3 = x3 > 0 ? x3 - 1 : 0, xp3 = x3 + 1 < w ? x3 + 1 : w - 1;
+        tmp[ro3 + x3] = (b1[ro3 + xm3] + 2 * b1[ro3 + x3] + b1[ro3 + xp3]) * 0.25;
+      }
+    }
+    for (var y4 = 0; y4 < h; y4++) {
+      var ym4 = (y4 > 0 ? y4 - 1 : 0) * w, y04 = y4 * w, yp4 = (y4 + 1 < h ? y4 + 1 : h - 1) * w;
+      for (var x4 = 0; x4 < w; x4++) {
+        var idx = y04 + x4;
+        var lOrig = lum[idx];
+        var d1 = lOrig - b1[idx];
+        var blur2 = (tmp[ym4 + x4] + 2 * tmp[y04 + x4] + tmp[yp4 + x4]) * 0.25;
+        var d2 = lOrig - blur2;
+        if (d1 > 2.2) d1 -= 2.2; else if (d1 < -2.2) d1 += 2.2; else d1 = 0;
+        if (d2 > 3.2) d2 -= 3.2; else if (d2 < -3.2) d2 += 3.2; else d2 = 0;
+        var delta = amtFine * d1 + amtMed * d2;
+        if (delta === 0) continue;
+        if (delta > 42) delta = 42; else if (delta < -42) delta = -42;
+        var di = (delta >= 0 ? (delta + 0.5) : (delta - 0.5)) | 0;
+        var p4 = idx * 4;
+        var r = rgba[p4] + di, g = rgba[p4 + 1] + di, b = rgba[p4 + 2] + di;
+        rgba[p4]     = r < 0 ? 0 : (r > 255 ? 255 : r);
+        rgba[p4 + 1] = g < 0 ? 0 : (g > 255 ? 255 : g);
+        rgba[p4 + 2] = b < 0 ? 0 : (b > 255 ? 255 : b);
+      }
+    }
   }
 
   function _otsuThreshold(gray) {
@@ -2659,25 +3092,35 @@
     var imgData = srcCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h);
     var src = imgData.data;
 
-    // Compute luminance channel
-    var gray = new Float32Array(len);
-    for (var i = 0; i < len; i++) {
-      var p = i * 4;
-      gray[i] = 0.299 * src[p] + 0.587 * src[p + 1] + 0.114 * src[p + 2];
-    }
-    var bg = _estimateIlluminationBgGray(gray, w, h);
+    var needColor = (normMode !== 'bw_text' && normMode !== 'bw_xerox');
+    var illum = _estimateIlluminationModel(src, w, h, needColor);
+    var gw = illum.gw, gh = illum.gh;
+    var bgGrid = illum.bg, bgRGrid = illum.bgR, bgBGrid = illum.bgB;
+    var rC = _makeUpsampleCoords(h, gh);
+    var cC = _makeUpsampleCoords(w, gw);
+    var rowIdx0 = rC.i0, rowIdx1 = rC.i1, rowFrac = rC.frac;
+    var colIdx0 = cC.i0, colIdx1 = cC.i1, colFrac = cC.frac;
 
     if (normMode === 'bw_text') {
       var normU8 = new Uint8Array(len);
-      for (var i2 = 0; i2 < len; i2++) {
-        var v = gray[i2] * (250.0 / bg[i2]);
-        normU8[i2] = v < 0 ? 0 : (v > 255 ? 255 : Math.round(v));
+      for (var y0 = 0; y0 < h; y0++) {
+        var rA0 = rowIdx0[y0] * gw, rB0 = rowIdx1[y0] * gw, wy0 = rowFrac[y0], iwy0 = 1.0 - wy0;
+        var ro0 = y0 * w;
+        for (var x0 = 0; x0 < w; x0++) {
+          var cA0 = colIdx0[x0], cB0 = colIdx1[x0], wx0 = colFrac[x0], iwx0 = 1.0 - wx0;
+          var bg0 = (bgGrid[rA0 + cA0] * iwx0 + bgGrid[rA0 + cB0] * wx0) * iwy0 +
+                    (bgGrid[rB0 + cA0] * iwx0 + bgGrid[rB0 + cB0] * wx0) * wy0;
+          var p0 = (ro0 + x0) * 4;
+          var lum0 = 0.299 * src[p0] + 0.587 * src[p0 + 1] + 0.114 * src[p0 + 2];
+          var v0 = lum0 * (250.0 / bg0);
+          normU8[ro0 + x0] = v0 < 0 ? 0 : (v0 > 255 ? 255 : (v0 + 0.5) | 0);
+        }
       }
       var safeOtsu = Math.min(_otsuThreshold(normU8), 168);
 
       // O(W*H) integral + squared integral images for variance-gated Sauvola binarization
       var stride = w + 1;
-      var integral = new Float64Array((w + 1) * (h + 1));
+      var integral = new Uint32Array((w + 1) * (h + 1));
       var integralSq = new Float64Array((w + 1) * (h + 1));
       for (var y = 0; y < h; y++) {
         var rowSum = 0, rowSqSum = 0;
@@ -2691,7 +3134,7 @@
         }
       }
       var radius = Math.max(8, Math.min(26, Math.floor(Math.min(w, h) / 30)));
-      var maxInkGray = Math.min(212, safeOtsu + 32);
+      var maxInkGray = Math.min(228, safeOtsu + 50);
       for (var y2 = 0; y2 < h; y2++) {
         var yA = Math.max(0, y2 - radius), yB = Math.min(h - 1, y2 + radius);
         for (var x2 = 0; x2 < w; x2++) {
@@ -2704,11 +3147,10 @@
           var meanVal = sumBox / area;
           var varVal = Math.max(0, (sumSqBox / area) - meanVal * meanVal);
           var stdVal = Math.sqrt(varVal);
-          var sauvolaTh = meanVal * (1.0 + 0.28 * (stdVal / 128.0 - 1.0));
+          var sauvolaTh = meanVal * (1.0 + 0.22 * (stdVal / 128.0 - 1.0));
           var idx = y2 * w + x2;
           var gv = normU8[idx];
-          // Suppress speckles on blank margins (variance-gated Sauvola) while keeping faint blue-pen strokes
-          var isInk = (gv < sauvolaTh && gv < meanVal - 13.0 && gv < maxInkGray) || gv <= Math.max(40, safeOtsu - 42);
+          var isInk = (stdVal > 5.0 && gv < sauvolaTh && gv < meanVal - 8.5 && gv < maxInkGray) || gv <= Math.max(40, safeOtsu - 36);
           var bin = isInk ? 0 : 255;
           var p4 = idx * 4;
           src[p4] = bin; src[p4 + 1] = bin; src[p4 + 2] = bin; src[p4 + 3] = 255;
@@ -2719,98 +3161,123 @@
     }
 
     if (normMode === 'bw_xerox') {
-      var normF = new Float32Array(len);
-      var samples = [];
-      for (var i3 = 0; i3 < len; i3++) {
-        var nv = Math.max(0, Math.min(255, gray[i3] * (250.0 / bg[i3])));
-        normF[i3] = nv;
-        if ((i3 & 3) === 0) samples.push(nv);
+      var histX = new Int32Array(256);
+      var normX = new Uint8Array(len);
+      for (var yx = 0; yx < h; yx++) {
+        var rAx = rowIdx0[yx] * gw, rBx = rowIdx1[yx] * gw, wyx = rowFrac[yx], iwyx = 1.0 - wyx;
+        var rox = yx * w;
+        for (var xx = 0; xx < w; xx++) {
+          var cAx = colIdx0[xx], cBx = colIdx1[xx], wxx = colFrac[xx], iwxx = 1.0 - wxx;
+          var bgx = (bgGrid[rAx + cAx] * iwxx + bgGrid[rAx + cBx] * wxx) * iwyx +
+                    (bgGrid[rBx + cAx] * iwxx + bgGrid[rBx + cBx] * wxx) * wyx;
+          var px = (rox + xx) * 4;
+          var lumx = 0.299 * src[px] + 0.587 * src[px + 1] + 0.114 * src[px + 2];
+          var nvx = lumx * (248.0 / bgx);
+          var nx = nvx < 0 ? 0 : (nvx > 255 ? 255 : (nvx + 0.5) | 0);
+          normX[rox + xx] = nx;
+          histX[nx]++;
+        }
       }
-      var pLo = Math.min(50.0, _percentile(samples, 2.0));
-      var pHi = Math.max(210.0, _percentile(samples, 82.0));
-      var span = Math.max(25.0, pHi - pLo * 0.75);
-      var stretched = new Uint8ClampedArray(len);
-      for (var i4 = 0; i4 < len; i4++) {
-        var sv = (normF[i4] - pLo * 0.75) * (255.0 / span);
-        stretched[i4] = sv < 0 ? 0 : (sv > 255 ? 255 : sv);
+      var lutX = _computeAdaptiveToneLut(histX, len);
+      for (var ix = 0; ix < len; ix++) {
+        var v = lutX[normX[ix]];
+        if (v > 218) {
+          var t = (v - 218) / 34.0;
+          if (t > 1) t = 1;
+          var sm = t * t * (3.0 - 2.0 * t) * 0.9;
+          v = Math.round(v + (255 - v) * sm);
+        }
+        var px2 = ix * 4;
+        src[px2] = v; src[px2 + 1] = v; src[px2 + 2] = v; src[px2 + 3] = 255;
       }
-      var sharpG = _unsharpChannel(stretched, w, h, 0.55);
-      for (var i5 = 0; i5 < len; i5++) {
-        var p5 = i5 * 4, sg = sharpG[i5];
-        src[p5] = sg; src[p5 + 1] = sg; src[p5 + 2] = sg; src[p5 + 3] = 255;
-      }
+      _applyLuminanceDoGSharpen(src, w, h, 0.90, 0.45);
       outCtx.putImageData(imgData, 0, 0);
       return outCanvas;
     }
 
-    // Default: "magic_color" (CamScanner-style shadow-free, neutral bright paper, vivid stamps/photos)
-    var lFlat = new Float32Array(len);
-    var lSample = [];
-    var oppRG = new Float32Array(len);
-    var oppYB = new Float32Array(len);
-    for (var m = 0; m < len; m++) {
-      var pm = m * 4;
-      var lOrig = gray[m];
-      var lDiv = Math.max(0, Math.min(255, lOrig * (248.0 / bg[m])));
-      var lf = 0.94 * lDiv + 0.06 * lOrig;
-      lFlat[m] = lf;
-      if ((m & 3) === 0) lSample.push(lf);
-      oppRG[m] = src[pm] - src[pm + 1];
-      oppYB[m] = 0.5 * (src[pm] + src[pm + 1]) - src[pm + 2];
-    }
-
-    // Paper white-balance estimate from bright low-chroma pixels
-    var p65 = _percentile(lSample, 65.0);
-    var paperRG = [], paperYB = [];
-    for (var pw = 0; pw < len; pw += 4) {
-      var chroma = Math.hypot(oppRG[pw], oppYB[pw]);
-      if (lFlat[pw] > p65 && chroma < 38.0) {
-        paperRG.push(oppRG[pw]);
-        paperYB.push(oppYB[pw]);
+    // Default: "magic_color" — hologram-safe shadow removal, rich dark ink, vivid stamps/signatures, clean white paper
+    // Pass 1: Illumination-normalize RGB directly in-place (low memory) and collect luminance histogram
+    var histM = new Int32Array(256);
+    for (var ym = 0; ym < h; ym++) {
+      var rAm = rowIdx0[ym] * gw, rBm = rowIdx1[ym] * gw, wym = rowFrac[ym], iwym = 1.0 - wym;
+      var rom = ym * w;
+      for (var xm = 0; xm < w; xm++) {
+        var cAm = colIdx0[xm], cBm = colIdx1[xm], wxm = colFrac[xm], iwxm = 1.0 - wxm;
+        var i00 = rAm + cAm, i01 = rAm + cBm, i10 = rBm + cAm, i11 = rBm + cBm;
+        var w00 = iwxm * iwym, w01 = wxm * iwym, w10 = iwxm * wym, w11 = wxm * wym;
+        var bgm = bgGrid[i00] * w00 + bgGrid[i01] * w01 + bgGrid[i10] * w10 + bgGrid[i11] * w11;
+        var bgr = bgRGrid[i00] * w00 + bgRGrid[i01] * w01 + bgRGrid[i10] * w10 + bgRGrid[i11] * w11;
+        var bgb = bgBGrid[i00] * w00 + bgBGrid[i01] * w01 + bgBGrid[i10] * w10 + bgBGrid[i11] * w11;
+        var invBg = 248.0 / bgm;
+        var pm = (rom + xm) * 4;
+        var nr = src[pm] * invBg / bgr;
+        var ng = src[pm + 1] * invBg;
+        var nb = src[pm + 2] * invBg / bgb;
+        var ur = nr < 0 ? 0 : (nr > 255 ? 255 : (nr + 0.5) | 0);
+        var ug = ng < 0 ? 0 : (ng > 255 ? 255 : (ng + 0.5) | 0);
+        var ub = nb < 0 ? 0 : (nb > 255 ? 255 : (nb + 0.5) | 0);
+        src[pm] = ur; src[pm + 1] = ug; src[pm + 2] = ub; src[pm + 3] = 255;
+        histM[(77 * ur + 150 * ug + 29 * ub + 128) >> 8]++;
       }
     }
-    var rgShift = 0, ybShift = 0;
-    if (paperRG.length >= Math.max(16, (len / 4) * 0.05)) {
-      rgShift = Math.max(-28, Math.min(28, _median(paperRG) * 0.80));
-      ybShift = Math.max(-28, Math.min(28, _median(paperYB) * 0.80));
-    }
 
-    var mcLo = Math.min(40.0, _percentile(lSample, 1.5));
-    var mcHi = Math.max(218.0, _percentile(lSample, 90.5));
-    var mcSpan = Math.max(30.0, mcHi - mcLo * 0.72);
-
-    var rCh = new Uint8ClampedArray(len);
-    var gCh = new Uint8ClampedArray(len);
-    var bCh = new Uint8ClampedArray(len);
+    // Pass 2: Adaptive black-point + gamma LUT + smooth C1 paper whitening + neutral-ink & vibrancy shaping
+    var lutM = _computeAdaptiveToneLut(histM, len);
     for (var idx2 = 0; idx2 < len; idx2++) {
-      var lTarget = Math.max(0, Math.min(255, (lFlat[idx2] - mcLo * 0.72) * (255.0 / mcSpan)));
-      var rgRaw = oppRG[idx2] - rgShift;
-      var ybRaw = oppYB[idx2] - ybShift;
-      var cMag = Math.hypot(rgRaw, ybRaw);
-      var satScale = 1.12;
-      if (lTarget > 205.0 && cMag < 34.0) {
-        var paperW = ((lTarget - 205.0) / 50.0) * (1.0 - cMag / 34.0);
-        lTarget = Math.min(255.0, lTarget + paperW * (255.0 - lTarget) * 0.65);
-        satScale = 1.12 * (1.0 - 0.60 * paperW);
+      var pf = idx2 * 4;
+      var r = lutM[src[pf]];
+      var g = lutM[src[pf + 1]];
+      var b = lutM[src[pf + 2]];
+
+      var oL = 0.299 * r + 0.587 * g + 0.114 * b;
+      var mxV = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      var mnV = r < g ? (r < b ? r : b) : (g < b ? g : b);
+      var oC = mxV - mnV;
+
+      // Smooth C1 whitening for near-white low-chroma paper (preserves faint dot-matrix and tinted stamps)
+      if (oL > 216.0 && oC < 38.0) {
+        var tl = (oL - 216.0) / 36.0;
+        if (tl > 1.0) tl = 1.0;
+        var tc = 1.0 - oC / 38.0;
+        var pw = (tl * tl * (3.0 - 2.0 * tl)) * (tc * tc * (3.0 - 2.0 * tc)) * 0.92;
+        var ipw = 1.0 - pw;
+        r = r * ipw + 255.0 * pw;
+        g = g * ipw + 255.0 * pw;
+        b = b * ipw + 255.0 * pw;
+        oL = 0.299 * r + 0.587 * g + 0.114 * b;
+        mxV = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        mnV = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        oC = mxV - mnV;
       }
-      var rg = rgRaw * satScale;
-      var yb = ybRaw * satScale;
-      // Reconstruct RGB matching luminance 0.299R + 0.587G + 0.114B = lTarget with opponent offsets
-      var gVal = lTarget - 0.356 * rg + 0.114 * yb;
-      var rVal = gVal + rg;
-      var bVal = 0.5 * (rVal + gVal) - yb;
-      rCh[idx2] = rVal < 0 ? 0 : (rVal > 255 ? 255 : rVal);
-      gCh[idx2] = gVal < 0 ? 0 : (gVal > 255 ? 255 : gVal);
-      bCh[idx2] = bVal < 0 ? 0 : (bVal > 255 ? 255 : bVal);
+
+      // Keep faint/black text crisp neutral while modestly boosting colored stamps, signatures & banners
+      var cGain = 1.0;
+      if (oC < 26.0) {
+        cGain = (oC - 8.0) / 18.0;
+        if (cGain < 0.35) cGain = 0.35;
+      } else if (oL < 240.0) {
+        var satEst = oC / (oL > 24.0 ? oL : 24.0);
+        var cRamp = (oC - 22.0) / 20.0;
+        if (cRamp > 1.0) cRamp = 1.0;
+        var satFade = 1.0 - satEst * 0.48;
+        if (satFade < 0.15) satFade = 0.15; else if (satFade > 1.0) satFade = 1.0;
+        var hiFade = (240.0 - oL) / 30.0;
+        if (hiFade > 1.0) hiFade = 1.0;
+        cGain = 1.0 + 0.14 * cRamp * satFade * hiFade;
+      }
+      if (cGain !== 1.0) {
+        r = oL + (r - oL) * cGain;
+        g = oL + (g - oL) * cGain;
+        b = oL + (b - oL) * cGain;
+      }
+
+      src[pf]     = r < 0 ? 0 : (r > 255 ? 255 : (r + 0.5) | 0);
+      src[pf + 1] = g < 0 ? 0 : (g > 255 ? 255 : (g + 0.5) | 0);
+      src[pf + 2] = b < 0 ? 0 : (b > 255 ? 255 : (b + 0.5) | 0);
     }
 
-    var rSharp = _unsharpChannel(rCh, w, h, 0.45);
-    var gSharp = _unsharpChannel(gCh, w, h, 0.45);
-    var bSharp = _unsharpChannel(bCh, w, h, 0.45);
-    for (var f = 0; f < len; f++) {
-      var pf = f * 4;
-      src[pf] = rSharp[f]; src[pf + 1] = gSharp[f]; src[pf + 2] = bSharp[f]; src[pf + 3] = 255;
-    }
+    // Pass 3: Fast luminance-only 2-scale DoG sharpening (crisp dot-matrix & bold headers, zero halos/fringing)
+    _applyLuminanceDoGSharpen(src, w, h, 0.95, 0.50);
     outCtx.putImageData(imgData, 0, 0);
     return outCanvas;
   }
@@ -2852,6 +3319,7 @@
       var dh = Math.round(srcCanvas.height * sc);
       var fitted = stepResizeCanvas(srcCanvas, dw, dh);
       ctx.drawImage(fitted, Math.floor((targetW - dw) / 2), Math.floor((targetH - dh) / 2));
+      releaseCanvas(fitted);
     } else {
       var sx = 0, sy = 0, sw = srcCanvas.width, sh = srcCanvas.height;
       if (curAspect > targetAspect) {
@@ -2865,6 +3333,8 @@
       cropped.getContext('2d').drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
       var resized = stepResizeCanvas(cropped, targetW, targetH);
       ctx.drawImage(resized, 0, 0);
+      releaseCanvas(cropped);
+      releaseCanvas(resized);
     }
 
     if (addBorder) {
@@ -2915,7 +3385,9 @@
     var frontEnh = enhanceDocument(frontCanvas, mode);
     var fSize = _cardTargetSize(frontEnh, allowPortrait);
     var fw = fSize[0], fh = fSize[1];
-    var front = prepareCardSide(frontEnh, fw, fh, preserveAspect, true);
+    var fPreserve = preserveAspect || (!allowPortrait && frontEnh.height > frontEnh.width * 1.15);
+    var front = prepareCardSide(frontEnh, fw, fh, fPreserve, true);
+    if (frontEnh !== frontCanvas) releaseCanvas(frontEnh);
 
     if (isSingle) {
       if (layout === 'pvc_fold') {
@@ -2953,7 +3425,9 @@
     var backEnh = enhanceDocument(backCanvas, mode);
     var bSize = _cardTargetSize(backEnh, allowPortrait);
     var bw = bSize[0], bh = bSize[1];
-    var back = prepareCardSide(backEnh, bw, bh, preserveAspect, true);
+    var bPreserve = preserveAspect || (!allowPortrait && backEnh.height > backEnh.width * 1.15);
+    var back = prepareCardSide(backEnh, bw, bh, bPreserve, true);
+    if (backEnh !== backCanvas) releaseCanvas(backEnh);
 
     if (layout === 'pvc_fold') {
       var pvcW = CARD_WIDTH_PX * 2 + 100;
@@ -3045,24 +3519,42 @@
     var maxBytes = maxKb * 1024;
     var minBytes = minKb * 1024;
     var lastBytes = null;
+    var hiQCarry = 96;
 
-    for (var attempt = 0; attempt < 16; attempt++) {
+    for (var attempt = 0; attempt < 12; attempt++) {
       var loQ = (hasExplicitDims && attempt === 0) ? 20 : (Math.max(cur.width, cur.height) > 480 ? 52 : 16);
-      var hiQ = 96;
+      var hiQ = Math.max(loQ, hiQCarry);
       var bestUnder = null;
+      var smallestOver = Infinity;
 
-      for (var iter = 0; iter < 8; iter++) {
-        var midQ = (loQ + hiQ) >> 1;
-        var bytes = await canvasToJpegBytes(cur, midQ / 100.0);
-        lastBytes = bytes;
-        if (bytes.length >= minBytes && bytes.length <= maxBytes) {
-          return { bytes: bytes, width: cur.width, height: cur.height };
+      // Probe lower bound first on subsequent downscales (or huge inputs) to bail fast and jump to the right scale
+      var loBytes = await canvasToJpegBytes(cur, loQ / 100.0);
+      lastBytes = loBytes;
+      if (loBytes.length > maxBytes) {
+        smallestOver = loBytes.length;
+        hiQCarry = Math.max(loQ, Math.min(96, hiQCarry - 8));
+      } else {
+        bestUnder = loBytes;
+        if (loBytes.length >= minBytes && loBytes.length <= maxBytes) {
+          releaseCanvas(cur);
+          return { bytes: loBytes, width: cur.width, height: cur.height };
         }
-        if (bytes.length > maxBytes) {
-          hiQ = midQ - 1;
-        } else {
-          loQ = midQ + 1;
-          bestUnder = bytes;
+        loQ = loQ + 1;
+        for (var iter = 0; iter < 7 && loQ <= hiQ; iter++) {
+          var midQ = (loQ + hiQ) >> 1;
+          var bytes = await canvasToJpegBytes(cur, midQ / 100.0);
+          lastBytes = bytes;
+          if (bytes.length >= minBytes && bytes.length <= maxBytes) {
+            var ow = cur.width, oh = cur.height;
+            releaseCanvas(cur);
+            return { bytes: bytes, width: ow, height: oh };
+          }
+          if (bytes.length > maxBytes) {
+            hiQ = midQ - 1;
+          } else {
+            loQ = midQ + 1;
+            bestUnder = bytes;
+          }
         }
       }
 
@@ -3075,26 +3567,48 @@
               bestUnder = hiBytes;
             }
             if (bestUnder.length >= minBytes && bestUnder.length <= maxBytes) {
-              return { bytes: bestUnder, width: cur.width, height: cur.height };
+              var fw = cur.width, fh = cur.height;
+              releaseCanvas(cur);
+              return { bytes: bestUnder, width: fw, height: fh };
             }
           }
         }
-        return { bytes: bestUnder, width: cur.width, height: cur.height };
+        var bw = cur.width, bh = cur.height;
+        releaseCanvas(cur);
+        return { bytes: bestUnder, width: bw, height: bh };
       }
 
-      var nw = Math.round(cur.width * 0.78);
-      var nh = Math.round(cur.height * 0.78);
-      if (nw < 64 || nh < 64) break;
-      cur = stepResizeCanvas(cur, nw, nh);
+      // Smart bytes-per-pixel scale jump converges in ~1-2 steps instead of 8-14 fixed 0.78 steps
+      var estScale = isFinite(smallestOver) && smallestOver > maxBytes
+        ? Math.max(0.38, Math.min(0.80, Math.sqrt(maxBytes / smallestOver) * 0.93))
+        : 0.76;
+      var nw = Math.round(cur.width * estScale);
+      var nh = Math.round(cur.height * estScale);
+      if (nw < 64 || nh < 64) {
+        if (cur.width <= 64 || cur.height <= 64) break;
+        var minSc = Math.max(64 / cur.width, 64 / cur.height);
+        nw = Math.max(64, Math.round(cur.width * minSc));
+        nh = Math.max(64, Math.round(cur.height * minSc));
+      }
+      var nextCur = stepResizeCanvas(cur, nw, nh);
+      releaseCanvas(cur);
+      cur = nextCur;
+      hiQCarry = Math.max(58, Math.min(92, hiQCarry));
     }
 
     var safety = [40, 28, 18, 12];
     for (var s = 0; s < safety.length; s++) {
       var fb = await canvasToJpegBytes(cur, safety[s] / 100.0);
       lastBytes = fb;
-      if (fb.length <= maxBytes) return { bytes: fb, width: cur.width, height: cur.height };
+      if (fb.length <= maxBytes) {
+        var sw = cur.width, sh = cur.height;
+        releaseCanvas(cur);
+        return { bytes: fb, width: sw, height: sh };
+      }
     }
-    return { bytes: lastBytes, width: cur.width, height: cur.height };
+    var rw = cur.width, rh = cur.height;
+    releaseCanvas(cur);
+    return { bytes: lastBytes, width: rw, height: rh };
   }
 
   async function compressToPdfKb(pageCanvases, opts) {
@@ -3111,62 +3625,129 @@
       return _applyTargetDims(p, targetW, targetH, 1800);
     });
 
+    function cleanupCurPages() {
+      for (var i = 0; i < curPages.length; i++) releaseCanvas(curPages[i]);
+    }
+
     async function renderPdfAtQ(pages, qFloat) {
       var encoded = [];
       for (var i = 0; i < pages.length; i++) {
         var jb = await canvasToJpegBytes(pages[i], qFloat);
         encoded.push({ jpegBytes: jb, imgW: pages[i].width, imgH: pages[i].height, dpi: 150.0 });
       }
-      return buildPdfFromJpegPages(encoded, { pageMode: 'fit', dpi: 150.0 });
+      return _buildPdfChunksFromJpegPages(encoded, { pageMode: 'fit', dpi: 150.0 });
     }
 
-    var lastPdf = null;
-    for (var attempt = 0; attempt < 14; attempt++) {
+    function finalizeChunks(built) {
+      if (typeof Blob === 'function') return new Blob(built.chunks, { type: 'application/pdf' });
+      var out = new Uint8Array(built.byteLen);
+      var pos = 0;
+      for (var c = 0; c < built.chunks.length; c++) { out.set(built.chunks[c], pos); pos += built.chunks[c].length; }
+      return out;
+    }
+
+    // Bytes-per-pixel initial downscale heuristic for multi-page/tight KB targets (prevents 100s of hopeless high-res encodes)
+    var totalPixels = 0;
+    for (var pi = 0; pi < curPages.length; pi++) totalPixels += curPages[pi].width * curPages[pi].height;
+    if (!hasExplicitDims && totalPixels > 0) {
+      var usableBytes = Math.max(2048, maxBytes - 450 * curPages.length - 200);
+      var estMaxPixels = usableBytes / 0.032; // conservative floor at q~52 (~0.032 B/px for text/scans)
+      if (totalPixels > estMaxPixels * 1.4) {
+        var preScale = Math.max(0.28, Math.min(0.85, Math.sqrt(estMaxPixels / totalPixels)));
+        var preMin = curPages.length > 1 ? 160 : 96;
+        curPages = curPages.map(function (pg) {
+          var nextW = Math.max(preMin, Math.round(pg.width * preScale));
+          var nextH = Math.max(preMin, Math.round(pg.height * preScale));
+          var scaled = stepResizeCanvas(pg, nextW, nextH);
+          releaseCanvas(pg);
+          return scaled;
+        });
+      }
+    }
+
+    var lastBuilt = null;
+    var hiCarry = 92;
+    for (var attempt = 0; attempt < 10; attempt++) {
       var maxSide = 0;
       for (var p = 0; p < curPages.length; p++) {
         maxSide = Math.max(maxSide, curPages[p].width, curPages[p].height);
       }
       var lo = (hasExplicitDims && attempt === 0) ? 22 : (maxSide > 480 ? 52 : 16);
-      var hi = 92;
+      var hi = Math.max(lo, hiCarry);
       var bestUnder = null;
+      var smallestOver = Infinity;
 
-      for (var iter = 0; iter < 7; iter++) {
-        var mid = (lo + hi) >> 1;
-        var pdfBytes = await renderPdfAtQ(curPages, mid / 100.0);
-        lastPdf = pdfBytes;
-        if (pdfBytes.length >= minBytes && pdfBytes.length <= maxBytes) {
-          return { bytes: pdfBytes, pageCount: curPages.length, width: curPages[0].width, height: curPages[0].height };
+      // Probe lo first: if even lo exceeds maxBytes, skip binary search and jump straight to estimated scale
+      var loBuilt = await renderPdfAtQ(curPages, lo / 100.0);
+      lastBuilt = loBuilt;
+      if (loBuilt.byteLen > maxBytes) {
+        smallestOver = loBuilt.byteLen;
+        hiCarry = Math.max(lo, Math.min(92, hiCarry - 8));
+      } else {
+        bestUnder = loBuilt;
+        if (loBuilt.byteLen >= minBytes && loBuilt.byteLen <= maxBytes) {
+          var w0 = curPages[0].width, h0 = curPages[0].height, cnt0 = curPages.length;
+          cleanupCurPages();
+          return { bytes: finalizeChunks(loBuilt), pageCount: cnt0, width: w0, height: h0 };
         }
-        if (pdfBytes.length > maxBytes) {
-          hi = mid - 1;
-        } else {
-          lo = mid + 1;
-          bestUnder = pdfBytes;
+        lo = lo + 1;
+        for (var iter = 0; iter < 6 && lo <= hi; iter++) {
+          var mid = (lo + hi) >> 1;
+          var built = await renderPdfAtQ(curPages, mid / 100.0);
+          lastBuilt = built;
+          if (built.byteLen >= minBytes && built.byteLen <= maxBytes) {
+            var wm = curPages[0].width, hm = curPages[0].height, cntm = curPages.length;
+            cleanupCurPages();
+            return { bytes: finalizeChunks(built), pageCount: cntm, width: wm, height: hm };
+          }
+          if (built.byteLen > maxBytes) {
+            hi = mid - 1;
+          } else {
+            lo = mid + 1;
+            bestUnder = built;
+          }
         }
       }
 
-      if (bestUnder && bestUnder.length <= maxBytes) {
-        return { bytes: bestUnder, pageCount: curPages.length, width: curPages[0].width, height: curPages[0].height };
+      if (bestUnder && bestUnder.byteLen <= maxBytes) {
+        var wb = curPages[0].width, hb = curPages[0].height, cntb = curPages.length;
+        cleanupCurPages();
+        return { bytes: finalizeChunks(bestUnder), pageCount: cntb, width: wb, height: hb };
       }
 
       var minAllowed = curPages.length > 1 ? 120 : 64;
-      var nw = Math.round(curPages[0].width * 0.78);
-      var nh = Math.round(curPages[0].height * 0.78);
-      if (nw < minAllowed || nh < minAllowed) break;
+      var overhead = 450 * curPages.length + 200;
+      var targetPayload = Math.max(1024, maxBytes - overhead);
+      var actualPayload = Math.max(targetPayload + 1, smallestOver - overhead);
+      var estSc = isFinite(smallestOver)
+        ? Math.max(0.38, Math.min(0.78, Math.sqrt(targetPayload / actualPayload) * 0.92))
+        : 0.74;
+      var nw = Math.round(curPages[0].width * estSc);
+      var nh = Math.round(curPages[0].height * estSc);
+      if (nw < minAllowed || nh < minAllowed) {
+        if (curPages[0].width <= minAllowed || curPages[0].height <= minAllowed) break;
+        estSc = Math.max(minAllowed / curPages[0].width, minAllowed / curPages[0].height);
+      }
       curPages = curPages.map(function (pg) {
-        return stepResizeCanvas(pg, Math.max(80, Math.round(pg.width * 0.78)), Math.max(80, Math.round(pg.height * 0.78)));
+        var scaled = stepResizeCanvas(pg, Math.max(80, Math.round(pg.width * estSc)), Math.max(80, Math.round(pg.height * estSc)));
+        releaseCanvas(pg);
+        return scaled;
       });
     }
 
     var safety = [40, 26, 16, 10];
     for (var s = 0; s < safety.length; s++) {
       var fb = await renderPdfAtQ(curPages, safety[s] / 100.0);
-      lastPdf = fb;
-      if (fb.length <= maxBytes) {
-        return { bytes: fb, pageCount: curPages.length, width: curPages[0].width, height: curPages[0].height };
+      lastBuilt = fb;
+      if (fb.byteLen <= maxBytes) {
+        var ws = curPages[0].width, hs = curPages[0].height, cnts = curPages.length;
+        cleanupCurPages();
+        return { bytes: finalizeChunks(fb), pageCount: cnts, width: ws, height: hs };
       }
     }
-    return { bytes: lastPdf, pageCount: curPages.length, width: curPages[0].width, height: curPages[0].height };
+    var wf = curPages[0].width, hf = curPages[0].height, cntf = curPages.length;
+    cleanupCurPages();
+    return { bytes: finalizeChunks(lastBuilt), pageCount: cntf, width: wf, height: hf };
   }
 
   // ---------------------------------------------------------------------------
@@ -3343,6 +3924,21 @@
     var removeBg = opts.removeBg !== false;
     var inkColor = opts.inkColor || 'original'; // 'blue' | 'black' | 'original'
     var recolor = inkColor === 'blue' ? [29, 78, 216] : (inkColor === 'black' ? [15, 23, 42] : null);
+    var whiteCutoff = 205;
+    if (removeBg) {
+      var lHist = new Int32Array(256), lCnt = 0;
+      var step = Math.max(1, Math.floor((w * h) / 4096));
+      for (var sIdx = 0; sIdx < d.length; sIdx += 4 * step) {
+        if (d[sIdx + 3] < 10) continue;
+        var sl = (77 * d[sIdx] + 150 * d[sIdx + 1] + 29 * d[sIdx + 2] + 128) >> 8;
+        lHist[sl]++;
+        lCnt++;
+      }
+      if (lCnt > 20) {
+        var bgLum = _histPercentile(lHist, lCnt, 88);
+        whiteCutoff = Math.max(172, Math.min(215, bgLum - 20));
+      }
+    }
 
     var minX = w, minY = h, maxX = -1, maxY = -1;
     for (var y = 0; y < h; y++) {
@@ -3353,11 +3949,11 @@
 
         if (removeBg) {
           var lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          if (lum >= 205) {
+          if (lum >= whiteCutoff) {
             d[i + 3] = 0;
             continue;
           }
-          var inkAlpha = Math.max(0, Math.min(255, Math.round((205 - lum) * 3.1)));
+          var inkAlpha = Math.max(0, Math.min(255, Math.round((whiteCutoff - lum) * 3.1)));
           d[i + 3] = Math.min(a, inkAlpha);
           if (d[i + 3] < 14) {
             d[i + 3] = 0;
@@ -3525,6 +4121,10 @@
       var jb = await canvasToJpegBytes(prepared[p], 0.90);
       jpegPages.push({ jpegBytes: jb, imgW: prepared[p].width, imgH: prepared[p].height, dpi: 150.0 });
     }
+    for (var r = 0; r < prepared.length; r++) {
+      var origEntry = pageEntries.find(function (e) { return e && e.canvas === prepared[r]; });
+      if (!origEntry) releaseCanvas(prepared[r]);
+    }
     var pdfBytes = buildPdfFromJpegPages(jpegPages, { pageMode: pageMode, dpi: 150.0, marginPt: pageMode === 'a4' ? 18 : 0 });
     return { bytes: pdfBytes, pageCount: prepared.length, width: prepared[0].width, height: prepared[0].height };
   }
@@ -3587,6 +4187,72 @@
     return true;
   }
 
+  async function rebuildUnlockedPdfFromDoc(pdfDoc, fileName, opts) {
+    opts = opts || {};
+    var maxPages = opts.maxPages || 100;
+    var reqScale = opts.scale || 1.85;
+    var maxDim = opts.maxDim || 2600;
+    var quality = opts.quality || 0.9;
+    var totalPages = pdfDoc.numPages || 1;
+    var total = Math.min(maxPages, totalPages);
+    var jpegPages = [];
+
+    try {
+      for (var p = 1; p <= total; p++) {
+        if (typeof opts.onProgress === 'function') opts.onProgress(p, total);
+        var page = await pdfDoc.getPage(p);
+        var canvas = null;
+        try {
+          var baseVp = page.getViewport({ scale: 1 });
+          var maxSide1 = Math.max(1, baseVp.width, baseVp.height);
+          var scale = Math.min(reqScale, maxDim / maxSide1);
+          var vp = page.getViewport({ scale: Math.max(0.5, scale) });
+          canvas = createCanvas(Math.max(1, Math.round(vp.width)), Math.max(1, Math.round(vp.height)));
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: ctx, viewport: vp }).promise;
+          var jpegBytes = await canvasToJpegBytes(canvas, quality);
+          jpegPages.push({
+            jpegBytes: jpegBytes,
+            imgW: canvas.width,
+            imgH: canvas.height,
+            pageWpt: baseVp && baseVp.width ? baseVp.width : undefined,
+            pageHpt: baseVp && baseVp.height ? baseVp.height : undefined,
+            dpi: 72.0 * Math.max(0.5, scale)
+          });
+        } finally {
+          if (canvas) releaseCanvas(canvas);
+          if (page && typeof page.cleanup === 'function') {
+            try { page.cleanup(); } catch (_) {}
+          }
+        }
+      }
+    } finally {
+      if (opts.destroyDoc && pdfDoc && typeof pdfDoc.destroy === 'function') {
+        try { pdfDoc.destroy().catch(function () {}); } catch (_) {}
+      }
+    }
+
+    var pdfBytes = buildPdfFromJpegPages(jpegPages, { pageMode: 'fit', dpi: 150.0, marginPt: 0 });
+    var base = String(fileName || 'document.pdf').replace(/\.pdf$/i, '') + '_unlocked.pdf';
+    var blob = (typeof Blob === 'function' && pdfBytes instanceof Blob)
+      ? pdfBytes
+      : new Blob([pdfBytes], { type: 'application/pdf' });
+    var unlockedFile = (typeof File === 'function')
+      ? new File([blob], base, { type: 'application/pdf' })
+      : blob;
+    return {
+      blob: blob,
+      file: unlockedFile,
+      pageCount: total,
+      totalPages: totalPages,
+      truncated: totalPages > total,
+      size: blob.size,
+      name: base
+    };
+  }
+
   global.CyberDocEngine = {
     DPI: DPI,
     CARD_WIDTH_PX: CARD_WIDTH_PX,
@@ -3598,6 +4264,7 @@
     PORTAL_PRESETS: PORTAL_PRESETS,
     PASSPORT_SIZES: PASSPORT_SIZES,
     createCanvas: createCanvas,
+    releaseCanvas: releaseCanvas,
     cloneCanvas: cloneCanvas,
     cloneCorners: cloneCorners,
     isFullFrame: isFullFrame,
@@ -3611,6 +4278,7 @@
     canvasToBlob: canvasToBlob,
     canvasToJpegBytes: canvasToJpegBytes,
     buildPdfFromJpegPages: buildPdfFromJpegPages,
+    rebuildUnlockedPdfFromDoc: rebuildUnlockedPdfFromDoc,
     detectDocumentCorners: detectDocumentCorners,
     getGuideFrameNorm: getGuideFrameNorm,
     isQuadStable: isQuadStable,

@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Duplicate Receipt — A4 PDF Tool</title>
+<meta name="description" content="Duplicate a payment receipt twice on a single A4 sheet at 50% scale. Works entirely in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f4ef; --bg-recess:#ece8e0; --surface:#fffefb;
+  --ink:#141c26; --ink-2:#3d4854; --muted:#78838f;
+  --line:rgba(20,28,38,.10); --line-2:rgba(20,28,38,.17);
+  --navy:#1c3557; --navy-ink:#16304f; --navy-soft:rgba(28,53,87,.07);
+  --gold:#a97a22; --gold-soft:rgba(169,122,34,.11);
+  --ok:#1c7256; --bad:#ab2a20;
+  --shadow-1:0 1px 2px rgba(20,28,38,.05),0 1px 1px rgba(20,28,38,.03);
+  --shadow-2:0 18px 40px -22px rgba(20,28,38,.30),0 2px 8px rgba(20,28,38,.05);
+  --shadow-sheet:0 30px 60px -30px rgba(20,28,38,.40),0 6px 16px rgba(20,28,38,.09);
+  --r:14px;
+  --font-display:'Instrument Serif',Georgia,'Times New Roman',serif;
+  --font-body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  font-family:var(--font-body);
+  color:var(--ink);
+  background:
+    radial-gradient(1100px 560px at 12% -12%,rgba(28,53,87,.07),transparent 62%),
+    radial-gradient(820px 460px at 102% -4%,rgba(169,122,34,.09),transparent 58%),
+    var(--bg);
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(20,28,38,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(20,28,38,.028) 1px,transparent 1px);
+  background-size:34px 34px;
+  mask-image:radial-gradient(1200px 800px at 50% 0%,#000 20%,transparent 80%);
+  -webkit-mask-image:radial-gradient(1200px 800px at 50% 0%,#000 20%,transparent 80%);
+}
+.app{position:relative;z-index:1;max-width:1480px;margin:0 auto;padding:0 28px 40px}
+
+/* ---------- top bar ---------- */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:22px 0 20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:14px;min-width:0}
+.brand__mark{
+  width:40px;height:40px;border-radius:11px;flex:none;display:grid;place-items:center;
+  background:linear-gradient(160deg,#22406a,#16283f);
+  box-shadow:0 6px 14px -6px rgba(28,53,87,.55),inset 0 1px 0 rgba(255,255,255,.16);
+}
+.brand__mark svg{display:block}
+.brand__text{min-width:0}
+.brand__name{font-family:var(--font-display);font-size:25px;line-height:1;margin:0;letter-spacing:.1px;font-weight:400}
+.brand__sub{font-family:var(--font-mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:5px 0 0}
+.topbar__meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.chip{
+  display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;
+  background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-1);
+  font-size:11.5px;font-weight:500;color:var(--ink-2);white-space:nowrap;
+}
+.chip .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(28,114,86,.14)}
+
+/* ---------- layout ---------- */
+.layout{display:grid;grid-template-columns:396px minmax(0,1fr);gap:26px;padding-top:26px;align-items:start}
+
+/* ---------- panel ---------- */
+.panel{display:flex;flex-direction:column;gap:16px}
+.step{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+  padding:20px;box-shadow:var(--shadow-2);
+}
+.step--quiet{box-shadow:var(--shadow-1);background:rgba(255,254,251,.6)}
+.step__head{display:flex;align-items:center;gap:10px;margin-bottom:15px}
+.step__num{
+  font-family:var(--font-mono);font-size:10px;font-weight:500;letter-spacing:.08em;
+  color:var(--navy);background:var(--navy-soft);border-radius:6px;padding:4px 6px;line-height:1;
+}
+.step__head h2{font-size:14px;font-weight:600;margin:0;letter-spacing:-.01em}
+
+/* dropzone */
+.dropzone{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;
+  text-align:center;padding:30px 18px;border-radius:11px;cursor:pointer;
+  border:1.5px dashed var(--line-2);background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(246,244,239,.55));
+  transition:border-color .18s,background .18s,transform .18s;
+}
+.dropzone:hover{border-color:rgba(28,53,87,.42);background:rgba(28,53,87,.035)}
+.dropzone:focus-visible{outline:2px solid var(--navy);outline-offset:3px}
+.dropzone.is-drag{border-color:var(--navy);background:rgba(28,53,87,.07);transform:scale(.994)}
+.dropzone.is-busy{pointer-events:none;opacity:.6}
+.dz__icon{color:var(--navy);opacity:.85}
+.dz__title{font-size:13.5px;font-weight:600;margin:0;letter-spacing:-.01em}
+.dz__title em{font-style:normal;color:var(--navy);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
+.dz__hint{font-size:11.5px;color:var(--muted);margin:0;line-height:1.5}
+
+/* file card */
+.filecard{
+  display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 12px 12px 14px;
+  border:1px solid var(--line);border-radius:11px;background:rgba(28,53,87,.035);
+  animation:rise .32s cubic-bezier(.22,.7,.3,1) both;
+}
+.filecard__icon{width:32px;height:32px;border-radius:8px;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;flex:none;color:var(--navy)}
+.filecard__body{min-width:0;flex:1}
+.filecard__name{font-size:12.5px;font-weight:600;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr}
+.filecard__meta{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);margin:3px 0 0;letter-spacing:.02em}
+.iconbtn{
+  width:28px;height:28px;flex:none;border-radius:7px;border:1px solid transparent;background:transparent;
+  color:var(--muted);cursor:pointer;display:grid;place-items:center;transition:.15s;
+}
+.iconbtn:hover{background:rgba(171,42,32,.09);color:var(--bad);border-color:rgba(171,42,32,.18)}
+.iconbtn:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
+
+/* alert */
+.alert{
+  display:flex;gap:9px;margin:12px 0 0;padding:10px 12px;border-radius:9px;font-size:12px;line-height:1.5;
+  background:rgba(171,42,32,.07);color:#8d221a;border:1px solid rgba(171,42,32,.18);
+}
+.alert--info{background:var(--gold-soft);color:#7a5a13;border-color:rgba(169,122,34,.26)}
+.alert svg{flex:none;margin-top:1px}
+
+/* buttons */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;width:100%;
+  height:46px;border-radius:11px;border:1px solid transparent;cursor:pointer;
+  font-family:var(--font-body);font-size:13.5px;font-weight:600;letter-spacing:-.005em;
+  transition:background .16s,box-shadow .16s,transform .1s,border-color .16s;
+}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+.btn--primary{background:var(--navy);color:#fff;box-shadow:0 10px 22px -12px rgba(28,53,87,.85),inset 0 1px 0 rgba(255,255,255,.14)}
+.btn--primary:hover{background:#24436c}
+.btn--primary:disabled{background:#9aa5b1;box-shadow:none;cursor:not-allowed}
+.btn--ghost{background:transparent;border-color:var(--line-2);color:var(--ink);margin-top:9px}
+.btn--ghost:hover{background:rgba(20,28,38,.04);border-color:rgba(20,28,38,.28)}
+
+/* spec table */
+.spec{margin-top:16px;border-top:1px solid var(--line);padding-top:13px;display:grid;gap:7px}
+.spec__row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:11.5px}
+.spec__row dt{color:var(--muted)}
+.spec__row dd{margin:0;font-family:var(--font-mono);font-size:11px;color:var(--ink);letter-spacing:.01em}
+
+/* guide list */
+.guide{margin:0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:g}
+.guide li{
+  position:relative;padding-left:26px;font-size:12px;line-height:1.55;color:var(--ink-2);
+  counter-increment:g;
+}
+.guide li::before{
+  content:counter(g);position:absolute;left:0;top:0;
+  width:17px;height:17px;border-radius:50%;display:grid;place-items:center;
+  font-family:var(--font-mono);font-size:9.5px;color:var(--navy);
+  background:var(--navy-soft);border:1px solid rgba(28,53,87,.13);
+}
+.guide b{font-weight:600;color:var(--ink)}
+.guide code{
+  font-family:var(--font-mono);font-size:10.5px;background:rgba(20,28,38,.06);
+  padding:1px 5px;border-radius:4px;color:var(--ink);white-space:nowrap;
+}
+
+/* ---------- stage ---------- */
+.stage{
+  position:sticky;top:20px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r);box-shadow:var(--shadow-2);overflow:hidden;
+}
+.stage__bar{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  padding:13px 16px;border-bottom:1px solid var(--line);background:rgba(255,254,251,.9);
+}
+.stage__title{display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:600;letter-spacing:-.01em}
+.stage__title .k{font-family:var(--font-mono);font-size:10px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.stage__tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.nav{display:flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:2px}
+.nav button{
+  width:26px;height:26px;border:0;background:transparent;border-radius:7px;cursor:pointer;
+  color:var(--ink-2);display:grid;place-items:center;transition:.14s;
+}
+.nav button:hover:not(:disabled){background:rgba(20,28,38,.06)}
+.nav button:disabled{opacity:.32;cursor:not-allowed}
+.nav__label{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-2);padding:0 8px;min-width:62px;text-align:center;letter-spacing:.02em}
+
+.zoom{display:flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:2px}
+.zoom button{
+  min-width:26px;height:26px;padding:0 7px;border:0;background:transparent;border-radius:7px;cursor:pointer;
+  color:var(--ink-2);font-family:var(--font-mono);font-size:11px;display:grid;place-items:center;transition:.14s;
+}
+.zoom button:hover:not(:disabled){background:rgba(20,28,38,.06)}
+.zoom button:disabled{opacity:.32;cursor:not-allowed}
+.zoom__val{font-family:var(--font-mono);font-size:10.5px;min-width:46px;text-align:center;color:var(--ink);letter-spacing:.02em}
+.zoom__fit{font-family:var(--font-body)!important;font-size:11px!important;font-weight:500;padding:0 9px!important}
+
+.stage__canvas{
+  padding:28px 22px 34px;min-height:520px;
+  background:linear-gradient(180deg,#efece5,#e8e3d9);
+  box-shadow:inset 0 2px 10px rgba(20,28,38,.06);
+  overflow:auto;
+  display:flex;justify-content:center;align-items:flex-start;
+}
+.sheet-wrap{display:flex;align-items:stretch;gap:0;transition:width .2s ease}
+.rail{position:relative;width:104px;flex:none}
+.rail__item{
+  position:absolute;right:14px;transform:translateY(-50%);
+  display:flex;align-items:center;gap:6px;justify-content:flex-end;
+  font-family:var(--font-mono);font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--ink-2);white-space:nowrap;
+}
+.rail__item--top{top:25%}
+.rail__item--bottom{top:75%}
+.rail__dot{width:7px;height:7px;border-radius:50%;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+.rail__dot--customer{background:var(--navy)}
+.rail__dot--shop{background:var(--gold)}
+
+.sheet{
+  position:relative;background:#fff;border-radius:2px;box-shadow:var(--shadow-sheet);
+  flex:none;transition:width .18s ease;overflow:hidden;
+}
+.sheet canvas{display:block;width:100%;height:auto}
+.sheet.is-empty{display:none}
+
+/* live preview drag-to-crop layer */
+.sheet-crop-layer{
+  position:absolute;inset:0;cursor:crosshair;touch-action:none;user-select:none;z-index:3;
+}
+.sheet-crop-marquee{
+  position:absolute;pointer-events:none;
+  border:2px dashed var(--navy);
+  background:rgba(28,53,87,.15);
+  box-shadow:0 0 0 1px rgba(255,255,255,.85),inset 0 0 0 1px rgba(255,255,255,.4);
+  border-radius:3px;z-index:4;
+}
+.sheet-crop-badge{
+  position:absolute;bottom:-25px;left:0;
+  font-family:var(--font-mono);font-size:10px;font-weight:600;
+  color:#fff;background:var(--navy);padding:2px 7px;border-radius:4px;
+  box-shadow:0 2px 6px rgba(20,28,38,.28);white-space:nowrap;pointer-events:none;
+}
+.sheet-crop-reset-btn{
+  position:absolute;top:10px;right:10px;z-index:6;
+  display:inline-flex;align-items:center;gap:6px;padding:6px 11px;
+  font-family:var(--font-body);font-size:11.5px;font-weight:600;
+  color:var(--navy);background:rgba(255,255,255,.94);border:1px solid var(--line-2);
+  border-radius:7px;box-shadow:var(--shadow-1);cursor:pointer;
+  transition:.15s;backdrop-filter:blur(4px);
+}
+.sheet-crop-reset-btn:hover{
+  background:#fff;color:var(--bad);border-color:rgba(171,42,32,.32);box-shadow:var(--shadow-2);
+}
+.sheet-crop-hint{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:5;
+  font-family:var(--font-mono);font-size:10.5px;color:var(--ink-2);
+  background:rgba(255,255,255,.92);padding:4px 11px;border-radius:999px;
+  border:1px solid var(--line);box-shadow:var(--shadow-1);pointer-events:none;
+  white-space:nowrap;backdrop-filter:blur(3px);transition:opacity .25s ease;
+}
+
+/* empty state */
+.empty{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;text-align:center;padding:40px 24px;pointer-events:none;
+}
+.stage__canvas{position:relative}
+.empty__art{color:rgba(28,53,87,.30)}
+.empty__title{font-family:var(--font-display);font-size:26px;line-height:1.2;margin:0;color:var(--ink);letter-spacing:.1px}
+.empty__hint{font-size:12.5px;color:var(--muted);margin:0;max-width:34ch;line-height:1.6}
+.empty__hint b{color:var(--ink-2);font-weight:600}
+
+/* busy overlay */
+.busy{
+  position:absolute;inset:0;display:grid;place-items:center;background:rgba(246,244,239,.72);
+  backdrop-filter:blur(2px);z-index:5;
+}
+.busy__box{
+  display:flex;align-items:center;gap:11px;padding:13px 18px;border-radius:11px;background:var(--surface);
+  border:1px solid var(--line);box-shadow:var(--shadow-2);font-size:12.5px;font-weight:500;
+}
+.spinner{
+  width:15px;height:15px;border-radius:50%;border:2px solid rgba(28,53,87,.18);border-top-color:var(--navy);
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+[hidden]{display:none!important}
+
+/* footer */
+.foot{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  margin-top:22px;padding-top:16px;border-top:1px solid var(--line);
+  font-size:11.5px;color:var(--muted);
+}
+.foot__lock{display:flex;align-items:center;gap:7px}
+
+
+/* ---------- crop tool ---------- */
+.modeswitch{display:flex;gap:2px;border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:2px}
+.modeswitch button{
+  border:0;background:transparent;border-radius:7px;padding:5px 11px;cursor:pointer;
+  font-family:var(--font-body);font-size:11.5px;font-weight:600;color:var(--muted);
+  transition:.14s;white-space:nowrap;
+}
+.modeswitch button:hover{color:var(--ink-2);background:rgba(20,28,38,.05)}
+.modeswitch button.is-on{background:var(--navy);color:#fff;box-shadow:0 2px 6px -2px rgba(28,53,87,.5)}
+.modeswitch button:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
+
+.cropwrap{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%}
+.cropbox{position:relative;flex:none;background:#fff;border-radius:2px;box-shadow:var(--shadow-sheet);max-width:100%}
+.cropbox canvas{display:block;width:100%;height:100%;border-radius:2px}
+.crop-shade{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:2px}
+.crop-dim{position:absolute;box-shadow:0 0 0 9999px rgba(16,24,34,.52)}
+.crop-layer{position:absolute;inset:0;cursor:crosshair;touch-action:none}
+.crop-rect{
+  position:absolute;cursor:move;border:1.5px solid #fff;
+  box-shadow:0 0 0 1px rgba(28,53,87,.6),inset 0 0 0 1px rgba(28,53,87,.35);
+}
+.crop-rect i{position:absolute;width:10px;height:10px;background:#fff;border:1.5px solid var(--navy);border-radius:2px;z-index:3;box-shadow:0 1px 2px rgba(0,0,0,.22)}
+.crop-rect i[data-dir="nw"]{left:-5px;top:-5px;cursor:nwse-resize}
+.crop-rect i[data-dir="ne"]{right:-5px;top:-5px;cursor:nesw-resize}
+.crop-rect i[data-dir="sw"]{left:-5px;bottom:-5px;cursor:nesw-resize}
+.crop-rect i[data-dir="se"]{right:-5px;bottom:-5px;cursor:nwse-resize}
+.crop-rect i[data-dir="n"]{left:50%;top:-5px;margin-left:-5px;cursor:ns-resize}
+.crop-rect i[data-dir="s"]{left:50%;bottom:-5px;margin-left:-5px;cursor:ns-resize}
+.crop-rect i[data-dir="w"]{left:-5px;top:50%;margin-top:-5px;cursor:ew-resize}
+.crop-rect i[data-dir="e"]{right:-5px;top:50%;margin-top:-5px;cursor:ew-resize}
+
+.cropbar{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;max-width:100%}
+.cropbar__hint{font-size:11.5px;color:var(--muted)}
+.cropbar__size{
+  font-family:var(--font-mono);font-size:10.5px;color:var(--navy);
+  background:var(--navy-soft);border:1px solid rgba(28,53,87,.14);border-radius:6px;padding:3px 7px;
+}
+.check{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink-2);cursor:pointer;user-select:none}
+.check input{width:14px;height:14px;accent-color:var(--navy);cursor:pointer;margin:0}
+.minibtn{
+  border:1px solid var(--line-2);background:var(--surface);border-radius:8px;padding:6px 12px;
+  font-family:var(--font-body);font-size:11.5px;font-weight:600;color:var(--ink);cursor:pointer;transition:.14s;
+}
+.minibtn:hover{background:rgba(20,28,38,.05);border-color:rgba(20,28,38,.28)}
+.minibtn:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+
+/* scale selector */
+.scalebox{margin-top:14px;padding-top:13px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.scalebox__label{font-size:11.5px;color:var(--muted)}
+.segbtn{display:flex;gap:2px;border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:2px}
+.segbtn button{
+  border:0;background:transparent;border-radius:7px;padding:5px 9px;cursor:pointer;
+  font-family:var(--font-body);font-size:11px;font-weight:600;color:var(--muted);transition:.14s;white-space:nowrap;
+}
+.segbtn button:hover{color:var(--ink-2);background:rgba(20,28,38,.05)}
+.segbtn button.is-on{background:var(--navy);color:#fff;box-shadow:0 2px 6px -2px rgba(28,53,87,.5)}
+.segbtn button:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
+
+/* watermark card */
+.wm-card{margin-top:14px;border-top:1px solid var(--line);padding-top:13px}
+.wm-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.check--bold{font-weight:600;font-size:12px;color:var(--ink)}
+.wm-badge{
+  font-family:var(--font-mono);font-size:9.5px;font-weight:500;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--navy);background:var(--navy-soft);
+  border:1px solid rgba(28,53,87,.14);border-radius:5px;padding:2px 6px;
+}
+.wm-body{display:grid;gap:9px;transition:.2s opacity}
+.wm-body.is-disabled{opacity:.35;pointer-events:none}
+.wm-field{display:grid;gap:4px}
+.wm-field label{font-size:11px;font-weight:500;color:var(--muted)}
+.wm-field input, .wm-field textarea{
+  width:100%;font-family:var(--font-body);font-size:11.5px;color:var(--ink);
+  background:var(--surface);border:1px solid var(--line-2);border-radius:8px;
+  padding:6px 9px;outline:none;transition:border-color .15s,box-shadow .15s;
+}
+.wm-field textarea{resize:vertical;min-height:56px;line-height:1.45}
+.wm-field input:focus, .wm-field textarea:focus{
+  border-color:var(--navy);box-shadow:0 0 0 3px rgba(28,53,87,.1);
+}
+.wm-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:2px}
+
+/* templates card */
+.tpl-card{display:grid;gap:10px}
+.tpl-save-row{display:flex;gap:7px;align-items:center}
+.tpl-save-row input{
+  flex:1;min-width:0;font-family:var(--font-body);font-size:12px;color:var(--ink);
+  background:var(--surface);border:1px solid var(--line-2);border-radius:9px;
+  padding:8px 10px;outline:none;transition:border-color .15s,box-shadow .15s;
+}
+.tpl-save-row input:focus{border-color:var(--navy);box-shadow:0 0 0 3px rgba(28,53,87,.1)}
+.tpl-save-btn{
+  flex:none;height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--navy);
+  background:var(--navy);color:#fff;font-family:var(--font-body);font-size:11.5px;font-weight:600;
+  cursor:pointer;white-space:nowrap;transition:.14s;
+}
+.tpl-save-btn:hover:not(:disabled){background:#24436c}
+.tpl-save-btn:disabled{opacity:.42;cursor:not-allowed}
+.tpl-list{display:grid;gap:6px}
+.tpl-empty{font-size:11.5px;color:var(--muted);margin:0;line-height:1.5}
+.tpl-item{
+  display:flex;align-items:center;gap:6px;padding:7px 8px 7px 10px;
+  border:1px solid var(--line);border-radius:9px;background:rgba(28,53,87,.025);
+  transition:.14s;
+}
+.tpl-item:hover{border-color:rgba(28,53,87,.25);background:rgba(28,53,87,.045)}
+.tpl-item.is-active{border-color:var(--navy);background:rgba(28,53,87,.07)}
+.tpl-item__main{
+  flex:1;min-width:0;text-align:left;border:0;background:transparent;padding:0;
+  cursor:pointer;font-family:inherit;color:inherit;
+}
+.tpl-item__name{
+  display:block;font-size:12px;font-weight:600;color:var(--ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.tpl-item__meta{
+  display:block;font-family:var(--font-mono);font-size:10px;color:var(--muted);margin-top:2px;
+}
+.tpl-actions{display:flex;align-items:center;gap:2px;flex:none}
+.tpl-iconbtn{
+  width:25px;height:25px;border-radius:6px;border:1px solid transparent;background:transparent;
+  color:var(--muted);cursor:pointer;display:grid;place-items:center;padding:0;transition:.14s;
+}
+.tpl-iconbtn:hover{background:rgba(20,28,38,.06);color:var(--ink)}
+.tpl-iconbtn.is-default{color:var(--gold);background:var(--gold-soft);border-color:rgba(169,122,34,.25)}
+.tpl-iconbtn--del:hover{background:rgba(171,42,32,.09);color:var(--bad);border-color:rgba(171,42,32,.18)}
+.tpl-hint{font-size:10.5px;color:var(--muted);margin:0;line-height:1.45}
+.tpl-rule-row{display:grid;gap:5px}
+.tpl-rule-select{
+  width:100%;font-family:var(--font-body);font-size:11.5px;color:var(--ink);
+  background:var(--surface);border:1px solid var(--line-2);border-radius:8px;
+  padding:6px 8px;outline:none;cursor:pointer;
+}
+.tpl-rule-select:focus{border-color:var(--navy);box-shadow:0 0 0 3px rgba(28,53,87,.1)}
+.tpl-custom-row{display:flex;gap:6px;align-items:center}
+.tpl-custom-row select{width:104px;flex:none}
+.tpl-custom-row input{
+  flex:1;min-width:0;font-family:var(--font-mono);font-size:11px;color:var(--ink);
+  background:var(--surface);border:1px solid var(--line-2);border-radius:8px;padding:6px 8px;outline:none;
+}
+.tpl-remove-btn{
+  display:flex;align-items:center;justify-content:center;gap:6px;width:100%;
+  padding:7px 10px;border-radius:8px;border:1px solid rgba(171,42,32,.24);
+  background:rgba(171,42,32,.06);color:var(--bad);font-family:var(--font-body);
+  font-size:11.5px;font-weight:600;cursor:pointer;transition:.14s;
+}
+.tpl-remove-btn:hover{background:rgba(171,42,32,.12);border-color:rgba(171,42,32,.4)}
+.tpl-rule-badge{
+  display:inline-block;margin-top:3px;font-family:var(--font-mono);font-size:9.5px;
+  color:var(--navy);background:var(--navy-soft);border:1px solid rgba(28,53,87,.14);
+  border-radius:4px;padding:1px 5px;
+}
+
+/* watcher status pill */
+.watch-chip .dot{background:var(--muted);box-shadow:none}
+.watch-chip.is-live .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(28,114,86,.16)}
+
+/* auto-receipt print prompt modal */
+.prompt-overlay{
+  position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;
+  background:rgba(20,28,38,.48);backdrop-filter:blur(3px);
+}
+.prompt-box{
+  width:min(440px,100%);background:var(--surface);border:1px solid var(--line-2);
+  border-radius:16px;padding:22px;box-shadow:0 28px 60px -18px rgba(20,28,38,.45);
+  animation:rise .22s ease both;
+}
+.prompt-kicker{
+  font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--ok);margin:0 0 6px;font-weight:600;
+}
+.prompt-title{font-family:var(--font-display);font-size:26px;line-height:1.15;margin:0 0 10px;font-weight:400}
+.prompt-file{
+  font-family:var(--font-mono);font-size:11.5px;color:var(--ink);
+  background:var(--navy-soft);border:1px solid rgba(28,53,87,.14);
+  border-radius:8px;padding:8px 10px;word-break:break-all;margin:0 0 10px;
+}
+.prompt-meta{font-size:12.5px;color:var(--ink-2);margin:0 0 18px;line-height:1.5}
+.prompt-actions{display:flex;gap:8px;flex-wrap:wrap}
+.prompt-actions .btn{flex:1;min-width:120px;height:42px;margin:0}
+.prompt-skip{
+  width:100%;margin-top:8px;height:34px;border:0;background:transparent;
+  color:var(--muted);font-family:var(--font-body);font-size:12px;font-weight:600;cursor:pointer;
+}
+.prompt-skip:hover{color:var(--ink)}
+
+/* responsive */
+@media (max-width:1120px){
+  .layout{grid-template-columns:340px minmax(0,1fr)}
+}
+@media (max-width:940px){
+  .app{padding:0 18px 32px}
+  .layout{grid-template-columns:1fr;gap:18px}
+  .stage{position:static}
+  .stage__canvas{min-height:420px;padding:20px 12px 26px}
+  .rail{display:none}
+  .sheet-wrap{width:100%!important;justify-content:center}
+  .sheet{max-width:100%}
+}
+@media (max-width:560px){
+  .cropbar{flex-direction:column;gap:9px;align-items:flex-start;padding-left:2px}
+  .cropbar__hint{display:none}
+  .brand__name{font-size:22px}
+  .topbar{flex-wrap:wrap}
+  .topbar__meta{width:100%;justify-content:flex-start}
+  .step{padding:16px}
+  .stage__bar{padding:11px 12px}
+  .empty__title{font-size:21px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand__mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <rect x="4" y="2.5" width="16" height="8.5" rx="1.4" stroke="#fff" stroke-opacity=".85" stroke-width="1.4"/>
+          <rect x="4" y="13" width="16" height="8.5" rx="1.4" stroke="#fff" stroke-opacity=".85" stroke-width="1.4"/>
+          <path d="M1.5 12h21" stroke="#e8c483" stroke-width="1.3" stroke-dasharray="2.6 2.6" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <div class="brand__text">
+        <h1 class="brand__name">Duplicate Receipt</h1>
+        <p class="brand__sub">A4 PDF Tool</p>
+      </div>
+    </div>
+    <div class="topbar__meta">
+      <span class="chip watch-chip" id="watchChip" hidden><span class="dot" aria-hidden="true"></span><span id="watchChipText">Auto-Watch connecting…</span></span>
+      <span class="chip"><span class="dot" aria-hidden="true"></span> Runs on your device — nothing is uploaded</span>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <aside class="panel">
+
+      <section class="step" aria-labelledby="s1">
+        <div class="step__head"><span class="step__num">01</span><h2 id="s1">Upload receipt</h2></div>
+
+        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Choose a receipt PDF, or drop one here">
+          <span class="dz__icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+              <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 15v3.2A1.8 1.8 0 0 0 5.8 20h12.4a1.8 1.8 0 0 0 1.8-1.8V15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <p class="dz__title">Drop the receipt PDF here, or <em>browse</em></p>
+          <p class="dz__hint">Fino Payments Bank, Spice Money or any bank receipt<br>Multi-page PDFs supported · up to 30&nbsp;MB</p>
+          <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+        </div>
+
+        <div class="filecard" id="fileCard" hidden>
+          <span class="filecard__icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M6 2.5h7.5L18 7v14.5H6z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+              <path d="M13.2 2.8V7H18" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <div class="filecard__body">
+            <p class="filecard__name" id="fileName">—</p>
+            <p class="filecard__meta" id="fileMeta">—</p>
+          </div>
+          <button class="iconbtn" id="clearBtn" title="Remove file" aria-label="Remove file">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <p class="alert" id="alert" role="status" hidden></p>
+      </section>
+
+      <section class="step" id="tplStep" aria-labelledby="sTpl">
+        <div class="step__head"><span class="step__num">★</span><h2 id="sTpl">Crop templates</h2></div>
+        <div class="tpl-card">
+          <div class="tpl-save-row" id="tplSaveRow">
+            <input type="text" id="tplName" placeholder="Template name (e.g. Fino AEPS)" maxlength="40" aria-label="Template name">
+            <button type="button" class="tpl-save-btn" id="tplSaveBtn" disabled>Save</button>
+          </div>
+          <div class="tpl-rule-row">
+            <select id="tplRule" class="tpl-rule-select" aria-label="Auto-apply filename rule">
+              <option value="none">Rule: Manual / ★ Default only</option>
+              <option value="starts:aepscashwithdrawal">Starts with: "aepscashwithdrawal"</option>
+              <option value="starts:Cash Withdrawal">Starts with: "Cash Withdrawal"</option>
+              <option value="ends:RECEIPT">Ends with: "RECEIPT" (.pdf / .pdf.pdf)</option>
+              <option value="custom">Custom rule (case-sensitive)…</option>
+            </select>
+            <div class="tpl-custom-row" id="tplCustomRow" hidden>
+              <select id="tplCustomType" class="tpl-rule-select" aria-label="Custom rule type">
+                <option value="starts">Starts with</option>
+                <option value="ends">Ends with</option>
+              </select>
+              <input type="text" id="tplCustomPattern" placeholder="Exact text" aria-label="Custom rule pattern">
+            </div>
+          </div>
+          <button type="button" class="tpl-remove-btn" id="tplRemoveBtn" hidden>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span id="tplRemoveLabel">Remove applied template</span>
+          </button>
+          <div class="tpl-list" id="tplList">
+            <p class="tpl-empty">No saved templates yet. Crop a receipt once and save it here for 1-click reuse.</p>
+          </div>
+          <p class="tpl-hint">Rules are <b>case-sensitive</b>. Click a template to apply, or <b>Remove</b> to clear back to full page. Click <b>★</b> for fallback default.</p>
+        </div>
+      </section>
+
+      <section class="step" id="actionStep" aria-labelledby="s2" hidden>
+        <div class="step__head"><span class="step__num">02</span><h2 id="s2">Export</h2></div>
+        <button class="btn btn--primary" id="downloadBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 4v11m0 0l-4-4m4 4l4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M5 19h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          Download A4 PDF
+        </button>
+        <button class="btn btn--ghost" id="printBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M7 8V3.5h10V8" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            <rect x="3.5" y="8" width="17" height="8" rx="1.6" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M7 13h10v7.5H7z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          Print
+        </button>
+
+        <dl class="spec">
+          <div class="spec__row"><dt>Copies per sheet</dt><dd>2 &nbsp;·&nbsp; customer + shop</dd></div>
+          <div class="scalebox">
+            <span class="scalebox__label">Copy scale</span>
+            <div class="segbtn" id="scaleSwitch" role="group" aria-label="Copy scale">
+              <button type="button" data-scale="half" class="is-on">50% original</button>
+              <button type="button" data-scale="fit">Fit half page</button>
+            </div>
+          </div>
+          <div class="spec__row"><dt>Paper</dt><dd>A4 portrait · 210 × 297 mm</dd></div>
+          <div class="spec__row"><dt>Crop</dt><dd id="cropInfo">Full page</dd></div>
+          <div class="spec__row"><dt>Sheets in file</dt><dd id="sheetCount">—</dd></div>
+        </dl>
+
+        <div class="wm-card">
+          <div class="wm-head">
+            <label class="check check--bold">
+              <input type="checkbox" id="wmEnable" checked>
+              <span>Shop Watermark</span>
+            </label>
+            <span class="wm-badge">Side Margin</span>
+          </div>
+          <div class="wm-body" id="wmBody">
+            <div class="wm-field">
+              <label for="wmName">Shop Name</label>
+              <input type="text" id="wmName" value="Apka Apna Cyber Cafe" placeholder="Shop Name">
+            </div>
+            <div class="wm-field">
+              <label for="wmPhone">Contact Number</label>
+              <input type="text" id="wmPhone" value="9153943290" placeholder="Mobile Number">
+            </div>
+            <div class="wm-field">
+              <label for="wmNote">Services Note</label>
+              <textarea id="wmNote" rows="3" placeholder="Shop Note">नोट: हमारे यहाँ सभी ऑनलाइन सेवाएँ उपलब्ध हैं!
+आधार • पैन • राशन कार्ड • सरकारी योजनाएँ
+ऑनलाइन फॉर्म • एडमिट कार्ड • प्रिंटिंग</textarea>
+            </div>
+            <div class="wm-row">
+              <span class="scalebox__label">Position</span>
+              <div class="segbtn" id="wmPosSwitch" role="group" aria-label="Watermark position">
+                <button type="button" data-pos="right" class="is-on">Right side</button>
+                <button type="button" data-pos="left">Left side</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="step step--quiet" aria-labelledby="s3">
+        <div class="step__head"><span class="step__num">03</span><h2 id="s3">Printing</h2></div>
+        <ol class="guide">
+          <li>Open the print dialog and pick <b>A4</b> paper in <b>Portrait</b>.</li>
+          <li>Set <b>Margins</b> to <code>None</code> and <b>Scale</b> to <code>100%</code> — not “Fit to page”.</li>
+          <li>Switch off <b>Headers and footers</b> so no URL prints on the sheet.</li>
+          <li>Cut along the dashed line. The top half is the customer copy, the bottom half the shop copy.</li>
+        </ol>
+      </section>
+
+    </aside>
+
+    <section class="stage" aria-labelledby="previewTitle">
+      <div class="stage__bar">
+        <div class="stage__title" id="previewTitle">
+          <span class="k">Preview</span>
+          <span id="sheetLabel">A4 sheet</span>
+        </div>
+        <div class="stage__tools">
+          <div class="modeswitch" id="modeSwitch" role="tablist" aria-label="Preview mode">
+            <button type="button" data-mode="sheet" class="is-on" role="tab" aria-selected="true">A4 sheet</button>
+            <button type="button" data-mode="crop" role="tab" aria-selected="false">Crop</button>
+          </div>
+          <div class="nav" id="pageNav" hidden>
+            <button id="prevBtn" aria-label="Previous sheet" disabled>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <span class="nav__label" id="pageLabel">1 / 1</span>
+            <button id="nextBtn" aria-label="Next sheet" disabled>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <div class="zoom" id="zoomGroup">
+            <button id="zoomOut" aria-label="Zoom out">−</button>
+            <span class="zoom__val" id="zoomVal">100%</span>
+            <button id="zoomIn" aria-label="Zoom in">+</button>
+            <button class="zoom__fit" id="zoomFit" aria-label="Fit to width">Fit</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage__canvas" id="stageCanvas">
+        <div class="empty" id="emptyState">
+          <span class="empty__art" aria-hidden="true">
+            <svg width="96" height="120" viewBox="0 0 96 120" fill="none">
+              <rect x="12.5" y="4.5" width="71" height="111" rx="2.5" stroke="currentColor" stroke-width="1.3"/>
+              <rect x="24" y="18" width="48" height="34" rx="1.5" stroke="currentColor" stroke-width="1.1" stroke-dasharray="3 3"/>
+              <rect x="24" y="68" width="48" height="34" rx="1.5" stroke="currentColor" stroke-width="1.1" stroke-dasharray="3 3"/>
+              <path d="M16 60h64" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 4" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <p class="empty__title">Your receipt, twice on one A4.</p>
+          <p class="empty__hint">Upload a receipt PDF. Each page becomes one A4 sheet with two identical copies at <b>50%</b>, split by a dashed cutting line. Use <b>Crop</b> to keep only the part you need.</p>
+        </div>
+
+        <div class="sheet-wrap" id="sheetWrap" hidden>
+          <div class="rail" aria-hidden="true">
+            <div class="rail__item rail__item--top"><span class="rail__dot rail__dot--customer"></span>Customer copy</div>
+            <div class="rail__item rail__item--bottom"><span class="rail__dot rail__dot--shop"></span>Shop copy</div>
+          </div>
+          <div class="sheet is-empty" id="sheet">
+            <canvas id="previewCanvas"></canvas>
+            <div class="sheet-crop-layer" id="sheetCropLayer" title="Click and drag from corner to corner to crop">
+              <div class="sheet-crop-marquee" id="sheetCropMarquee" hidden>
+                <span class="sheet-crop-badge" id="sheetCropBadge"></span>
+              </div>
+            </div>
+            <button type="button" class="sheet-crop-reset-btn" id="sheetCropResetBtn" hidden title="Reset crop to full page">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8m0-5v5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Reset crop
+            </button>
+            <div class="sheet-crop-hint" id="sheetCropHint">Drag corner to corner on either copy to crop</div>
+          </div>
+        </div>
+
+        <div class="cropwrap" id="cropWrap" hidden>
+          <div class="cropbox" id="cropBox">
+            <canvas id="cropCanvas"></canvas>
+            <div class="crop-shade" aria-hidden="true"><div class="crop-dim" id="cropDim"></div></div>
+            <div class="crop-layer" id="cropLayer" role="application" aria-label="Crop area selector">
+              <div class="crop-rect" id="cropRect">
+                <i data-dir="nw"></i><i data-dir="n"></i><i data-dir="ne"></i>
+                <i data-dir="w"></i><i data-dir="e"></i>
+                <i data-dir="sw"></i><i data-dir="s"></i><i data-dir="se"></i>
+              </div>
+            </div>
+          </div>
+          <div class="cropbar">
+            <span class="cropbar__hint">Drag on the page to select the area to duplicate</span>
+            <span class="cropbar__size" id="cropSize">100% × 100%</span>
+            <label class="check"><input type="checkbox" id="cropAll" checked> Same crop on every sheet</label>
+            <button class="minibtn" id="cropReset" type="button">Reset to full page</button>
+            <button class="minibtn" id="cropDone" type="button" style="background:var(--navy);color:#fff;border-color:var(--navy)">Done · View A4 sheet</button>
+          </div>
+        </div>
+
+        <div class="busy" id="busy" hidden>
+          <div class="busy__box"><span class="spinner" aria-hidden="true"></span><span id="busyText">Preparing your A4 sheet…</span></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    <span class="foot__lock">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="4.5" y="10" width="15" height="10.5" rx="2" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M8 10V7.5a4 4 0 0 1 8 0V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+      Files are processed in this browser tab only. No server, no upload, no storage.
+    </span>
+    <span>Duplicate Receipt · A4 PDF Tool</span>
+  </footer>
+
+</div>
+
+<iframe id="printFrame" title="Print frame" style="position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none" aria-hidden="true"></iframe>
+
+<div class="prompt-overlay" id="autoPrintPrompt" role="dialog" aria-modal="true" aria-labelledby="promptTitle" hidden>
+  <div class="prompt-box">
+    <p class="prompt-kicker">New receipt detected in D:\Downloads</p>
+    <h2 class="prompt-title" id="promptTitle">Ready to print?</h2>
+    <p class="prompt-file" id="promptFile">—</p>
+    <p class="prompt-meta" id="promptMeta">—</p>
+    <div class="prompt-actions">
+      <button type="button" class="btn btn--primary" id="promptPrintBtn">Print Now</button>
+      <button type="button" class="btn btn--ghost" id="promptPreviewBtn">Preview / Crop</button>
+    </div>
+    <button type="button" class="prompt-skip" id="promptSkipBtn">Skip (Esc)</button>
+  </div>
+</div>
+
+<script src="vendor/pdf-lib.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+     CORE — A4 two-up duplication engine
+     ============================================================ */
+  // <<CORE_START>>
+
+  var A4 = { w: 595.276, h: 841.89 };
+  var GUIDE_INSET = 28;
+  var COPY_SCALE = 0.5;
+  var FULL_CROP = { x: 0, y: 0, w: 1, h: 1 };
+
+  function normCrop(c) {
+    if (!c) return { x: 0, y: 0, w: 1, h: 1 };
+    var x = Math.min(Math.max(c.x, 0), 1);
+    var y = Math.min(Math.max(c.y, 0), 1);
+    var w = Math.min(Math.max(c.w, 0.02), 1 - x);
+    var h = Math.min(Math.max(c.h, 0.02), 1 - y);
+    return { x: x, y: y, w: w, h: h };
+  }
+  function isFullCrop(c) {
+    return c.x <= 0.0005 && c.y <= 0.0005 && c.w >= 0.9995 && c.h >= 0.9995;
+  }
+
+  /** Embed one source page, cropped to a display-space window, ready to draw. */
+  async function embedCropped(out, srcPage, W, H, rot, dispW, dispH, cropX, cropY, cropW, cropH) {
+    var PDFLib = window.PDFLib;
+    var PDFDocument = PDFLib.PDFDocument, degrees = PDFLib.degrees;
+    var startIdx = out.getPageCount();
+
+    function dropTemps() {
+      while (out.getPageCount() > startIdx) out.removePage(startIdx);
+    }
+
+    // Upright page, no crop: use it exactly as it is
+    if (rot === 0 && cropX === 0 && cropY === 0 && cropW === W && cropH === H) {
+      return (await out.embedPages([srcPage]))[0];
+    }
+
+    // Upright page, cropped: one clipping page in the same document
+    if (rot === 0) {
+      var e0 = (await out.embedPages([srcPage]))[0];
+      var cropA = out.addPage([cropW, cropH]);
+      cropA.drawPage(e0, { x: -cropX, y: cropY + cropH - H, width: W, height: H });
+      var embA = (await out.embedPages([cropA]))[0];
+      dropTemps();
+      return embA;
+    }
+
+    // Rotated page: bake the rotation into a display-space page first
+    var e1 = (await out.embedPages([srcPage]))[0];
+    var disp = out.addPage([dispW, dispH]);
+    var drawRot = rot === 90 ? 270 : rot === 270 ? 90 : rot;
+    var nx = 0, ny = 0;
+    if (drawRot === 90) { nx = dispW; ny = 0; }
+    else if (drawRot === 180) { nx = W; ny = H; }
+    else if (drawRot === 270) { nx = 0; ny = W; }
+    disp.drawPage(e1, { x: nx, y: ny, width: W, height: H, rotate: degrees(drawRot) });
+
+    var e2 = (await out.embedPages([disp]))[0];
+    var cropB = out.addPage([cropW, cropH]);
+    cropB.drawPage(e2, { x: -cropX, y: cropY + cropH - dispH, width: dispW, height: dispH });
+    var embB = (await out.embedPages([cropB]))[0];
+    dropTemps();
+    return embB;
+  }
+
+  function drawFittedText(ctx, text, x, y, maxW) {
+    var w = ctx.measureText(text).width;
+    if (w <= maxW) {
+      ctx.fillText(text, x, y);
+    } else {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(maxW / w, 1);
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  var _wmCache = { key: '', value: null };
+  function createWatermarkDataUrl(wm) {
+    if (!wm || !wm.enabled) return null;
+    var name = (wm.name || '').trim();
+    var phone = (wm.phone || '').trim();
+    var note = (wm.note || '').trim();
+    if (!name && !phone && !note) return null;
+    var cacheKey = JSON.stringify([name, phone, note]);
+    if (_wmCache.key === cacheKey && _wmCache.value) return _wmCache.value;
+
+    var ptW = 380;
+    var ptH = 58;
+    var dpr = 4; // 4x supersampling for high-res crispness
+
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(ptW * dpr);
+    canvas.height = Math.round(ptH * dpr);
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.scale(dpr, dpr);
+
+    // Pill container with crisp border & clean white background
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    var r = 6;
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.lineTo(ptW - r, 0);
+    ctx.quadraticCurveTo(ptW, 0, ptW, r);
+    ctx.lineTo(ptW, ptH - r);
+    ctx.quadraticCurveTo(ptW, ptH, ptW - r, ptH);
+    ctx.lineTo(r, ptH);
+    ctx.quadraticCurveTo(0, ptH, 0, ptH - r);
+    ctx.lineTo(0, r);
+    ctx.quadraticCurveTo(0, 0, r, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(20, 35, 55, 0.32)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Accent bar on left edge
+    ctx.fillStyle = '#16304f';
+    ctx.fillRect(0, 4, 3.5, ptH - 8);
+
+    ctx.textBaseline = 'middle';
+    var maxTextW = ptW - 20;
+
+    // Line 1: Shop Name & Phone (Y = 13.5 pt)
+    ctx.font = 'bold 13.5px "DM Sans", "Segoe UI", -apple-system, sans-serif';
+    ctx.fillStyle = '#0f2238';
+    var curX = 11;
+    var nameText = name || 'Apka Apna Cyber Cafe';
+    ctx.fillText(nameText, curX, 13.5);
+    var nw = ctx.measureText(nameText).width;
+    curX += nw + 10;
+
+    if (phone) {
+      ctx.fillStyle = 'rgba(20, 35, 55, 0.35)';
+      ctx.beginPath();
+      ctx.arc(curX - 5, 13.5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = 'bold 12.5px "DM Sans", "Segoe UI", -apple-system, sans-serif';
+      ctx.fillStyle = '#946612';
+      ctx.fillText('Mob: ' + phone, curX, 13.5);
+    }
+
+    var lines = note ? note.split('\n').map(function(s){ return s.trim(); }).filter(Boolean) : [];
+
+    // Line 2: Note heading/first line (Y = 31 pt - 17.5 pt gap!)
+    ctx.font = 'bold 11.5px "Nirmala UI", "Mangal", "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = '#162638';
+    var line2 = lines[0] || 'नोट: हमारे यहाँ सभी ऑनलाइन सेवाएँ उपलब्ध हैं!';
+    drawFittedText(ctx, line2, 11, 31, maxTextW);
+
+    // Line 3: Services bullets (Y = 46.5 pt - 15.5 pt gap!)
+    var line3 = lines.length > 1 ? lines.slice(1).join(' • ') : '';
+    if (line3) {
+      ctx.font = '500 10.5px "Nirmala UI", "Mangal", "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = '#2b3d52';
+      drawFittedText(ctx, line3, 11, 46.5, maxTextW);
+    }
+
+    var res = {
+      dataUrl: canvas.toDataURL('image/png'),
+      w: ptW,
+      h: ptH
+    };
+    canvas.width = 0; canvas.height = 0;
+    _wmCache = { key: cacheKey, value: res };
+    return res;
+  }
+
+  async function buildDuplexPdf(srcBytes, crops, opts) {
+    var PDFLib = window.PDFLib;
+    var PDFDocument = PDFLib.PDFDocument, rgb = PDFLib.rgb, degrees = PDFLib.degrees;
+
+    var src = await PDFDocument.load(srcBytes, { updateMetadata: false });
+    var out = await PDFDocument.create();
+    var srcPages = src.getPages();
+    var info = [];
+    var fitMode = !!(opts && opts.fit);
+    var FIT_MARGIN = 12;   // breathing room inside each half when fitting
+
+    var wmImg = null, wmInfo = null, wmPos = 'right';
+    if (opts && opts.watermark && opts.watermark.enabled) {
+      wmInfo = createWatermarkDataUrl(opts.watermark);
+      if (wmInfo && wmInfo.dataUrl) {
+        wmImg = await out.embedPng(wmInfo.dataUrl);
+        wmPos = opts.watermark.pos || 'right';
+      }
+    }
+
+    var wmSpace = (wmImg && wmInfo) ? (wmInfo.h + 10) : 0;
+    var availW = A4.w - FIT_MARGIN * 2 - wmSpace;
+    var availH = A4.h / 2 - FIT_MARGIN * 2;
+
+    for (var i = 0; i < srcPages.length; i++) {
+      var p = srcPages[i];
+      var size = p.getSize();
+      var W = size.width, H = size.height;
+      var rot = ((Math.round(p.getRotation().angle || 0) % 360) + 360) % 360;
+      if (rot % 90 !== 0) rot = 0;
+      var swap = (rot === 90 || rot === 270);
+      var dispW = swap ? H : W;
+      var dispH = swap ? W : H;
+
+      var rawCrop = (crops && crops[i]) || (opts && opts.defaultCrop) || null;
+      var crop = normCrop(rawCrop);
+      var cropX = crop.x * dispW, cropY = crop.y * dispH;
+      var cropW = Math.max(6, crop.w * dispW), cropH = Math.max(6, crop.h * dispH);
+      if (cropX + cropW > dispW) cropW = dispW - cropX;
+      if (cropY + cropH > dispH) cropH = dispH - cropY;
+
+      var emb = await embedCropped(out, p, W, H, rot, dispW, dispH, cropX, cropY, cropW, cropH);
+
+      var scale = COPY_SCALE;
+      if (fitMode) {
+        var sFit = Math.min(availW / cropW, availH / cropH);
+        scale = Math.max(0.08, Math.min(sFit, 10));   // scale up to fit half page cleanly
+      }
+
+      var page = out.addPage([A4.w, A4.h]);
+      var cw = cropW * scale, ch = cropH * scale;
+      var cx = A4.w / 2;
+      if (wmImg && wmInfo) {
+        if (wmPos === 'right') cx = FIT_MARGIN + availW / 2;
+        else if (wmPos === 'left') cx = FIT_MARGIN + wmSpace + availW / 2;
+      }
+      var centres = [A4.h * 0.75, A4.h * 0.25];
+      for (var c = 0; c < 2; c++) {
+        page.drawPage(emb, { x: cx - cw / 2, y: centres[c] - ch / 2, width: cw, height: ch });
+      }
+
+      // Draw watermark on both halves if enabled
+      if (wmImg && wmInfo) {
+        var isRight = wmPos === 'right';
+        var wmX = isRight ? (A4.w - 6) : (6 + wmInfo.h);
+        for (var c = 0; c < 2; c++) {
+          var cy = centres[c];
+          var wmY = cy - wmInfo.w / 2;
+          page.drawImage(wmImg, {
+            x: wmX,
+            y: wmY,
+            width: wmInfo.w,
+            height: wmInfo.h,
+            rotate: degrees(90)
+          });
+        }
+      }
+
+      page.drawLine({
+        start: { x: GUIDE_INSET, y: A4.h / 2 },
+        end: { x: A4.w - GUIDE_INSET, y: A4.h / 2 },
+        thickness: 0.7, color: rgb(0.62, 0.65, 0.70), dashArray: [4, 4], dashPhase: 0
+      });
+
+      info.push({
+        srcW: W, srcH: H, rot: rot, copyW: cw, copyH: ch, scale: scale, cx: cx,
+        cropped: !isFullCrop(crop),
+        overflow: (ch > A4.h / 2 + 1) || (cw > A4.w + 1)
+      });
+    }
+
+    var bytes = await out.save();
+    return { bytes: bytes, pages: info };
+  }
+  // <<CORE_END>>
+
+  /* ============================================================
+     UI
+     ============================================================ */
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {
+    dropzone: $('dropzone'), fileInput: $('fileInput'),
+    fileCard: $('fileCard'), fileName: $('fileName'), fileMeta: $('fileMeta'), clearBtn: $('clearBtn'),
+    alert: $('alert'), actionStep: $('actionStep'),
+    downloadBtn: $('downloadBtn'), printBtn: $('printBtn'), sheetCount: $('sheetCount'),
+    stageCanvas: $('stageCanvas'), emptyState: $('emptyState'),
+    sheetWrap: $('sheetWrap'), sheet: $('sheet'), canvas: $('previewCanvas'),
+    busy: $('busy'), busyText: $('busyText'),
+    pageNav: $('pageNav'), pageLabel: $('pageLabel'), prevBtn: $('prevBtn'), nextBtn: $('nextBtn'),
+    zoomVal: $('zoomVal'), zoomIn: $('zoomIn'), zoomOut: $('zoomOut'), zoomFit: $('zoomFit'),
+    sheetLabel: $('sheetLabel'), printFrame: $('printFrame'),
+    modeSwitch: $('modeSwitch'), cropWrap: $('cropWrap'), cropBox: $('cropBox'),
+    cropCanvas: $('cropCanvas'), cropLayer: $('cropLayer'), cropRect: $('cropRect'),
+    cropDim: $('cropDim'), cropSize: $('cropSize'), cropAll: $('cropAll'),
+    cropReset: $('cropReset'), cropDone: $('cropDone'), cropInfo: $('cropInfo'), zoomGroup: $('zoomGroup'),
+    scaleSwitch: $('scaleSwitch'),
+    sheetCropLayer: $('sheetCropLayer'), sheetCropMarquee: $('sheetCropMarquee'),
+    sheetCropBadge: $('sheetCropBadge'), sheetCropResetBtn: $('sheetCropResetBtn'),
+    sheetCropHint: $('sheetCropHint'),
+    wmEnable: $('wmEnable'), wmBody: $('wmBody'), wmName: $('wmName'),
+    wmPhone: $('wmPhone'), wmNote: $('wmNote'), wmPosSwitch: $('wmPosSwitch'),
+    tplName: $('tplName'), tplSaveBtn: $('tplSaveBtn'), tplList: $('tplList'),
+    tplRule: $('tplRule'), tplCustomRow: $('tplCustomRow'),
+    tplCustomType: $('tplCustomType'), tplCustomPattern: $('tplCustomPattern'),
+    tplRemoveBtn: $('tplRemoveBtn'), tplRemoveLabel: $('tplRemoveLabel'),
+    watchChip: $('watchChip'), watchChipText: $('watchChipText'),
+    autoPrintPrompt: $('autoPrintPrompt'), promptFile: $('promptFile'),
+    promptMeta: $('promptMeta'), promptPrintBtn: $('promptPrintBtn'),
+    promptPreviewBtn: $('promptPreviewBtn'), promptSkipBtn: $('promptSkipBtn')
+  };
+
+  var MAX_BYTES = 30 * 1024 * 1024;
+  var PX_PER_PT = 1.12;          // 100% preview width for an A4 sheet
+  var MAX_BASE = 660;
+  var ZOOM_MIN = 0.5, ZOOM_MAX = 2.5, ZOOM_STEP = 0.25;
+  var TPL_STORAGE_KEY = 'dup_receipt_templates_v1';
+
+  var state = {
+    fileName: '', srcBytes: null, outBytes: null, pages: [],
+    doc: null, pageNo: 1, zoom: 1, busy: false, renderSeq: 0, renderTask: null,
+    mode: 'sheet', srcDoc: null, crops: [], cropAll: true, scale: 'half',
+    cropSeq: 0, cropTask: null, rebuilding: false, rebuildDirty: false, loadSeq: 0,
+    templates: [], defaultTplId: null, activeTplId: null,
+    watermark: {
+      enabled: true,
+      name: 'Apka Apna Cyber Cafe',
+      phone: '9153943290',
+      note: 'नोट: हमारे यहाँ सभी ऑनलाइन सेवाएँ उपलब्ध हैं!\nआधार • पैन • राशन कार्ड • सरकारी योजनाएँ\nऑनलाइन फॉर्म • एडमिट कार्ड • प्रिंटिंग',
+      pos: 'right'
+    }
+  };
+
+  /* ---------- helpers ---------- */
+  function fmtBytes(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+  function baseName(name) { return name.replace(/\.pdf$/i, '') || 'receipt'; }
+  function escHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+  function debounce(fn, ms) {
+    var t; return function () {
+      var args = arguments, self = this;
+      clearTimeout(t); t = setTimeout(function () { fn.apply(self, args); }, ms);
+    };
+  }
+
+  function showAlert(msg, kind) {
+    el.alert.hidden = false;
+    el.alert.className = 'alert' + (kind === 'info' ? ' alert--info' : '');
+    el.alert.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+      '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/>' +
+      '<path d="M12 7.5v5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' +
+      '<circle cx="12" cy="16.4" r="1" fill="currentColor"/></svg><span></span>';
+    el.alert.lastChild.textContent = msg;
+  }
+  function hideAlert() { el.alert.hidden = true; }
+
+  function setBusy(on, text) {
+    state.busy = on;
+    el.busy.hidden = !on;
+    if (text) el.busyText.textContent = text;
+    el.dropzone.classList.toggle('is-busy', on);
+  }
+
+  /* ---------- preview ---------- */
+  function computeBaseWidth() {
+    var mobile = window.innerWidth <= 940;
+    var railW = mobile ? 0 : 104;
+    var padX = mobile ? 24 : 44;
+    var availW = el.stageCanvas.clientWidth - railW - padX;
+
+    // On wide screens also respect the viewport height so the whole A4 sheet
+    // is visible at 100% without scrolling inside the panel.
+    var availH = Infinity;
+    if (!mobile) {
+      var rect = el.stageCanvas.getBoundingClientRect();
+      var top = Math.max(rect.top, 0);
+      availH = (window.innerHeight - top - 36) * (A4.w / A4.h);
+    }
+
+    return Math.round(clamp(Math.min(availW, availH), 240, MAX_BASE));
+  }
+
+  function updateZoomLabel() { el.zoomVal.textContent = Math.round(state.zoom * 100) + '%'; }
+
+  async function renderPreview() {
+    if (!state.doc) return;
+    var seq = ++state.renderSeq;
+
+    var base = computeBaseWidth();
+    var cssW = Math.round(base * state.zoom);
+    el.sheet.style.width = cssW + 'px';
+    el.sheetWrap.style.width = (cssW + (window.innerWidth > 940 ? 104 : 0)) + 'px';
+    updateZoomLabel();
+
+    var page;
+    try { page = await state.doc.getPage(state.pageNo); } catch (e) { return; }
+    if (seq !== state.renderSeq) return;
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var scale = (cssW * dpr) / A4.w;
+    var viewport = page.getViewport({ scale: scale });
+
+    var canvas = el.canvas;
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    var ctx = canvas.getContext('2d', { alpha: false });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (state.renderTask) { try { state.renderTask.cancel(); } catch (e) {} }
+    state.renderTask = page.render({ canvasContext: ctx, viewport: viewport });
+    try {
+      await state.renderTask.promise;
+    } catch (e) {
+      if (e && (e.name === 'RenderingCancelledException' || /cancel/i.test(String(e)))) return;
+      throw e;
+    }
+    if (seq !== state.renderSeq) return;
+  }
+
+  var rerender = debounce(function () { renderPreview().catch(function () {}); }, 130);
+
+  /* ---------- crop ---------- */
+  var FULL = { x: 0, y: 0, w: 1, h: 1 };
+
+  function currentCrop() {
+    var c = state.crops[state.pageNo - 1];
+    return c ? c : { x: FULL.x, y: FULL.y, w: FULL.w, h: FULL.h };
+  }
+
+  function isFull(c) {
+    return c.x <= 0.0005 && c.y <= 0.0005 && c.w >= 0.9995 && c.h >= 0.9995;
+  }
+
+  function updateSpec() {
+    if (!state.crops.length) {
+      el.cropInfo.textContent = 'Full page';
+      if (el.sheetCropResetBtn) el.sheetCropResetBtn.hidden = true;
+      if (el.tplSaveBtn) el.tplSaveBtn.disabled = true;
+      return;
+    }
+    var c = currentCrop();
+    var full = isFull(c);
+    el.cropInfo.textContent = full ? 'Full page'
+      : Math.round(c.w * 100) + '% × ' + Math.round(c.h * 100) + '% of page';
+    if (el.sheetCropResetBtn) el.sheetCropResetBtn.hidden = full;
+    if (el.tplSaveBtn) el.tplSaveBtn.disabled = false;
+  }
+
+  /* ---------- templates ---------- */
+  var IS_LOCAL_SERVER = /^https?:$/i.test(window.location.protocol);
+
+  function cleanReceiptStem(name) {
+    // Strips .pdf, .pdf.pdf, and duplicate download suffixes like " (1)" between/after extensions
+    return String(name || '').replace(/(?:\.pdf|\s*\(\d+\))+$/i, '').trim();
+  }
+
+  function formatRuleLabel(rule) {
+    if (!rule || !rule.type || !rule.pattern) return '';
+    return (rule.type === 'starts' ? 'starts: ' : 'ends: ') + rule.pattern;
+  }
+
+  function matchesRule(fileName, rule) {
+    if (!rule || !rule.type || !rule.pattern) return false;
+    // STRICTLY CASE-SENSITIVE matching
+    var raw = String(fileName || '');
+    var stem = cleanReceiptStem(raw);
+    if (rule.type === 'starts') {
+      return raw.indexOf(rule.pattern) === 0 || stem.indexOf(rule.pattern) === 0;
+    }
+    if (rule.type === 'ends') {
+      return stem.length >= rule.pattern.length &&
+        stem.slice(stem.length - rule.pattern.length) === rule.pattern;
+    }
+    return false;
+  }
+
+  function matchTemplateForFile(fileName) {
+    // 1. Check explicit filename rules first (case-sensitive)
+    for (var i = 0; i < state.templates.length; i++) {
+      var t = state.templates[i];
+      if (t.rule && matchesRule(fileName, t.rule)) {
+        return { tpl: t, reason: 'rule' };
+      }
+    }
+    // 2. Fallback to starred default template
+    var def = getDefaultTemplate();
+    if (def) return { tpl: def, reason: 'default' };
+    return null;
+  }
+
+  function updateRemoveTplBtn() {
+    if (!el.tplRemoveBtn) return;
+    var active = null;
+    if (state.activeTplId) {
+      for (var i = 0; i < state.templates.length; i++) {
+        if (state.templates[i].id === state.activeTplId) { active = state.templates[i]; break; }
+      }
+    }
+    if (active && state.doc) {
+      el.tplRemoveBtn.hidden = false;
+      if (el.tplRemoveLabel) el.tplRemoveLabel.textContent = 'Remove "' + active.name + '" (Full page)';
+    } else {
+      el.tplRemoveBtn.hidden = true;
+    }
+  }
+
+  function removeAppliedTemplate() {
+    if (!state.crops.length) return;
+    state.activeTplId = null;
+    setCrop({ x: 0, y: 0, w: 1, h: 1 }, state.cropAll, { keepTpl: true, scale: 'half' });
+    renderTemplates();
+    showAlert('Applied template removed. Back to full page (50%).', 'info');
+  }
+
+  var DEFAULT_SEED_TEMPLATES = [
+    { id: 'tpl_1798350944870_jiex', name: 'Spice', crop: { x: 0.22826700188716983, y: 0.14568359882126117, w: 0.626660858679279, h: 0.554789251514576 }, scale: 'fit', cropAll: true, rule: { type: 'ends', pattern: 'RECEIPT' } },
+    { id: 'tpl_1798350995021_vdkf', name: 'Relipay', crop: { x: 0.0533134209291494, y: 0, w: 0.8560762947999113, h: 0.6112075112407739 }, scale: 'fit', cropAll: true, rule: { type: 'starts', pattern: 'Cash Withdrawal' } },
+    { id: 'tpl_1798351965741_j1dk', name: 'Fino', crop: { x: 0.05516901809758051, y: 0.030436493234365633, w: 0.9043508104068116, h: 0.5228428595712267 }, scale: 'fit', cropAll: true, rule: { type: 'starts', pattern: 'aepscashwithdrawal' } }
+  ];
+
+  function loadTemplates() {
+    try {
+      var raw = window.localStorage.getItem(TPL_STORAGE_KEY);
+      if (!raw) {
+        state.templates = DEFAULT_SEED_TEMPLATES.slice();
+        state.defaultTplId = 'tpl_1798350944870_jiex';
+        return;
+      }
+      var parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.templates)) {
+        state.templates = parsed.templates.filter(function (t) {
+          return t && t.id && t.name && t.crop;
+        });
+        state.defaultTplId = parsed.defaultId || null;
+        var hasDef = state.templates.some(function (t) { return t.id === state.defaultTplId; });
+        if (!hasDef) state.defaultTplId = null;
+      }
+    } catch (e) {}
+  }
+
+  function syncTemplatesToServer() {
+    if (!IS_LOCAL_SERVER) return;
+    try {
+      fetch('/api/templates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ templates: state.templates, defaultId: state.defaultTplId })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function loadTemplatesFromServer() {
+    if (!IS_LOCAL_SERVER) return;
+    fetch('/api/templates').then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+      if (!data || !Array.isArray(data.templates)) return;
+      if (data.templates.length > 0 && state.templates.length === 0) {
+        state.templates = data.templates;
+        state.defaultTplId = data.defaultId || null;
+        saveTemplates(true);
+        renderTemplates();
+      } else if (state.templates.length > 0 && data.templates.length === 0) {
+        syncTemplatesToServer();
+      }
+    }).catch(function () {});
+  }
+
+  function saveTemplates(skipServer) {
+    try {
+      window.localStorage.setItem(TPL_STORAGE_KEY, JSON.stringify({
+        templates: state.templates,
+        defaultId: state.defaultTplId
+      }));
+    } catch (e) {}
+    if (!skipServer) syncTemplatesToServer();
+  }
+
+  function getDefaultTemplate() {
+    if (!state.defaultTplId) return null;
+    for (var i = 0; i < state.templates.length; i++) {
+      if (state.templates[i].id === state.defaultTplId) return state.templates[i];
+    }
+    return null;
+  }
+
+  function renderTemplates() {
+    if (!el.tplList) return;
+    el.tplList.innerHTML = '';
+    if (!state.templates.length) {
+      var empty = document.createElement('p');
+      empty.className = 'tpl-empty';
+      empty.textContent = 'No saved templates yet. Crop a receipt once and save it here for 1-click reuse.';
+      el.tplList.appendChild(empty);
+      updateRemoveTplBtn();
+      return;
+    }
+    for (var i = 0; i < state.templates.length; i++) {
+      var tpl = state.templates[i];
+      var isDef = tpl.id === state.defaultTplId;
+      var isAct = tpl.id === state.activeTplId;
+
+      var row = document.createElement('div');
+      row.className = 'tpl-item' + (isAct ? ' is-active' : '');
+      row.setAttribute('data-tpl-id', tpl.id);
+
+      var main = document.createElement('button');
+      main.type = 'button';
+      main.className = 'tpl-item__main';
+      main.setAttribute('data-action', 'apply');
+      main.title = isAct ? 'Applied — click to re-apply' : (state.doc ? 'Apply "' + tpl.name + '"' : 'Click ★ to auto-apply on upload');
+
+      var nm = document.createElement('span');
+      nm.className = 'tpl-item__name';
+      nm.textContent = tpl.name + (isAct ? ' (Applied)' : '');
+
+      var meta = document.createElement('span');
+      meta.className = 'tpl-item__meta';
+      var cw = Math.round(tpl.crop.w * 100);
+      var ch = Math.round(tpl.crop.h * 100);
+      meta.textContent = cw + '% × ' + ch + '% · ' + (tpl.scale === 'fit' ? 'Fit' : '50%') + (isDef ? ' · ★ Default' : '');
+
+      main.appendChild(nm);
+      main.appendChild(meta);
+
+      var rLabel = formatRuleLabel(tpl.rule);
+      if (rLabel) {
+        var rb = document.createElement('span');
+        rb.className = 'tpl-rule-badge';
+        rb.textContent = rLabel;
+        main.appendChild(rb);
+      }
+
+      var actions = document.createElement('div');
+      actions.className = 'tpl-actions';
+
+      var star = document.createElement('button');
+      star.type = 'button';
+      star.className = 'tpl-iconbtn' + (isDef ? ' is-default' : '');
+      star.setAttribute('data-action', 'default');
+      star.title = isDef ? 'Fallback default enabled (click to turn off)' : 'Use as fallback default on upload';
+      star.setAttribute('aria-label', star.title);
+      star.textContent = isDef ? '★' : '☆';
+
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'tpl-iconbtn tpl-iconbtn--del';
+      del.setAttribute('data-action', 'delete');
+      del.title = 'Delete template';
+      del.setAttribute('aria-label', 'Delete ' + tpl.name);
+      del.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+      actions.appendChild(star);
+      actions.appendChild(del);
+
+      row.appendChild(main);
+      row.appendChild(actions);
+      el.tplList.appendChild(row);
+    }
+    updateRemoveTplBtn();
+  }
+
+  function applyTemplate(tpl) {
+    if (!tpl || !state.crops.length) return;
+    state.activeTplId = tpl.id;
+    state.cropAll = tpl.cropAll !== false;
+    if (el.cropAll) el.cropAll.checked = state.cropAll;
+    setCrop(tpl.crop, state.cropAll, { keepTpl: true, scale: tpl.scale || 'fit' });
+    renderTemplates();
+    showAlert('Applied template "' + tpl.name + '".', 'info');
+  }
+
+  function parseSelectedRule() {
+    if (!el.tplRule) return null;
+    var val = el.tplRule.value;
+    if (!val || val === 'none') return null;
+    if (val === 'custom') {
+      var pat = el.tplCustomPattern ? el.tplCustomPattern.value : '';
+      if (!pat) return null;
+      return { type: el.tplCustomType ? el.tplCustomType.value : 'starts', pattern: pat };
+    }
+    var colon = val.indexOf(':');
+    if (colon === -1) return null;
+    return { type: val.slice(0, colon), pattern: val.slice(colon + 1) };
+  }
+
+  function saveCurrentAsTemplate() {
+    if (!state.crops.length || !el.tplName) return;
+    var name = el.tplName.value.trim();
+    if (!name) {
+      showAlert('Please enter a template name first (e.g. Fino AEPS).', 'info');
+      el.tplName.focus();
+      return;
+    }
+    var rule = parseSelectedRule();
+    if (el.tplRule && el.tplRule.value === 'custom' && !rule) {
+      showAlert('Please enter the exact text for your custom filename rule.', 'info');
+      if (el.tplCustomPattern) el.tplCustomPattern.focus();
+      return;
+    }
+    // Replace existing rule mapping on same rule so rules stay unambiguous
+    if (rule) {
+      for (var i = 0; i < state.templates.length; i++) {
+        var er = state.templates[i].rule;
+        if (er && er.type === rule.type && er.pattern === rule.pattern) {
+          state.templates[i].rule = null;
+        }
+      }
+    }
+    var c = currentCrop();
+    var tpl = {
+      id: 'tpl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      name: name,
+      crop: { x: c.x, y: c.y, w: c.w, h: c.h },
+      scale: state.scale,
+      cropAll: state.cropAll,
+      rule: rule
+    };
+    state.templates.push(tpl);
+    state.activeTplId = tpl.id;
+    if (!rule && !state.defaultTplId) state.defaultTplId = tpl.id;
+    saveTemplates();
+    el.tplName.value = '';
+    if (el.tplRule) el.tplRule.value = 'none';
+    if (el.tplCustomRow) el.tplCustomRow.hidden = true;
+    if (el.tplCustomPattern) el.tplCustomPattern.value = '';
+    renderTemplates();
+    var msg = 'Saved template "' + name + '"' +
+      (rule ? ' for rule "' + formatRuleLabel(rule) + '" (case-sensitive).' : (state.defaultTplId === tpl.id ? ' as default.' : '.'));
+    showAlert(msg, 'info');
+  }
+
+  function drawCropRect() {
+    var c = currentCrop();
+    var box = el.cropRect.style, dim = el.cropDim.style;
+    var l = (c.x * 100) + '%', t = (c.y * 100) + '%';
+    var w = (c.w * 100) + '%', h = (c.h * 100) + '%';
+    box.left = l; box.top = t; box.width = w; box.height = h;
+    dim.left = l; dim.top = t; dim.width = w; dim.height = h;
+    el.cropSize.textContent = Math.round(c.w * 100) + '% × ' + Math.round(c.h * 100) + '%';
+  }
+
+  function setScale(val) {
+    state.scale = val;
+    var btns = el.scaleSwitch.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('is-on', btns[i].getAttribute('data-scale') === val);
+    }
+  }
+
+  function setCrop(c, applyAll, opts) {
+    var x = clamp(c.x, 0, 1), y = clamp(c.y, 0, 1);
+    var w = clamp(c.w, 0.03, 1), h = clamp(c.h, 0.03, 1);
+    if (x + w > 1) w = 1 - x;
+    if (y + h > 1) h = 1 - y;
+    var norm = { x: x, y: y, w: w, h: h };
+    if (applyAll) {
+      for (var i = 0; i < state.crops.length; i++) state.crops[i] = { x: x, y: y, w: w, h: h };
+    } else if (state.crops.length) {
+      state.crops[state.pageNo - 1] = norm;
+    }
+    if (opts && opts.scale) {
+      setScale(opts.scale);
+    } else if (!isFull(norm)) {
+      setScale('fit');
+    } else {
+      setScale('half');
+    }
+    if (!(opts && opts.keepTpl) && state.activeTplId) {
+      state.activeTplId = null;
+      renderTemplates();
+    }
+    drawCropRect();
+    updateSpec();
+    scheduleRebuild();
+  }
+
+  async function ensureSrcDoc() {
+    if (state.srcDoc) return state.srcDoc;
+    if (!state.srcBytes) return null;
+    setBusy(true, 'Preparing crop view…');
+    try {
+      state.srcDoc = await window.pdfjsLib.getDocument({ data: state.srcBytes.slice(0) }).promise;
+    } finally {
+      setBusy(false);
+    }
+    return state.srcDoc;
+  }
+
+  async function renderCropView() {
+    var src = await ensureSrcDoc();
+    if (!src) return;
+    var seq = ++state.cropSeq;
+    var page;
+    try { page = await src.getPage(state.pageNo); } catch (e) { return; }
+    if (seq !== state.cropSeq) return;
+
+    var base = page.getViewport({ scale: 1 });
+    var mobile = window.innerWidth <= 940;
+    var availW = el.stageCanvas.clientWidth - (mobile ? 26 : 48);
+    var availH = mobile ? 1e5
+      : (window.innerHeight - Math.max(el.stageCanvas.getBoundingClientRect().top, 0) - 132);
+    var scale = clamp(Math.min(availW / base.width, availH / base.height), 0.1, 2.4);
+    var cssW = Math.round(base.width * scale), cssH = Math.round(base.height * scale);
+    el.cropBox.style.width = cssW + 'px';
+    el.cropBox.style.height = cssH + 'px';
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var vp = page.getViewport({ scale: scale * dpr });
+    var canvas = el.cropCanvas;
+    canvas.width = Math.round(vp.width);
+    canvas.height = Math.round(vp.height);
+    var ctx = canvas.getContext('2d', { alpha: false });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (state.cropTask) { try { state.cropTask.cancel(); } catch (e) {} }
+    state.cropTask = page.render({ canvasContext: ctx, viewport: vp });
+    try {
+      await state.cropTask.promise;
+    } catch (e) {
+      if (e && (e.name === 'RenderingCancelledException' || /cancel/i.test(String(e)))) return;
+      throw e;
+    }
+    if (seq !== state.cropSeq) return;
+    drawCropRect();
+  }
+
+  var cropDrag = null;
+
+  function cropPoint(e) {
+    var r = el.cropLayer.getBoundingClientRect();
+    return {
+      x: clamp((e.clientX - r.left) / (r.width || 1), 0, 1),
+      y: clamp((e.clientY - r.top) / (r.height || 1), 0, 1)
+    };
+  }
+
+  el.cropLayer.addEventListener('pointerdown', function (e) {
+    if (!state.crops.length) return;
+    var dir = e.target.getAttribute ? e.target.getAttribute('data-dir') : null;
+    var p = cropPoint(e);
+    var c = currentCrop();
+    var orig = { x: c.x, y: c.y, w: c.w, h: c.h };
+    var onRect = e.target === el.cropRect || el.cropRect.contains(e.target);
+    if (dir) cropDrag = { mode: 'resize', dir: dir, start: p, orig: orig, moved: false };
+    else if (onRect && !isFull(c) && !e.shiftKey && !e.altKey) cropDrag = { mode: 'move', start: p, orig: orig, moved: false };
+    else cropDrag = { mode: 'new', start: p, orig: orig, moved: false };
+    try { el.cropLayer.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+
+  el.cropLayer.addEventListener('pointermove', function (e) {
+    if (!cropDrag) return;
+    var p = cropPoint(e), o = cropDrag.orig;
+    var dx = p.x - cropDrag.start.x, dy = p.y - cropDrag.start.y;
+    if (Math.abs(dx) > 0.004 || Math.abs(dy) > 0.004) cropDrag.moved = true;
+    var n;
+    if (cropDrag.mode === 'move') {
+      n = { x: clamp(o.x + dx, 0, 1 - o.w), y: clamp(o.y + dy, 0, 1 - o.h), w: o.w, h: o.h };
+    } else if (cropDrag.mode === 'new') {
+      n = {
+        x: Math.min(cropDrag.start.x, p.x), y: Math.min(cropDrag.start.y, p.y),
+        w: Math.max(Math.abs(dx), 0.03), h: Math.max(Math.abs(dy), 0.03)
+      };
+      if (n.x + n.w > 1) n.x = 1 - n.w;
+      if (n.y + n.h > 1) n.y = 1 - n.h;
+      if (n.x < 0) { n.w += n.x; n.x = 0; }
+      if (n.y < 0) { n.h += n.y; n.y = 0; }
+    } else {
+      var d = cropDrag.dir;
+      var x0 = o.x, y0 = o.y, x1 = o.x + o.w, y1 = o.y + o.h;
+      if (d.indexOf('w') > -1) x0 = clamp(o.x + dx, 0, x1 - 0.03);
+      if (d.indexOf('e') > -1) x1 = clamp(o.x + o.w + dx, x0 + 0.03, 1);
+      if (d.indexOf('n') > -1) y0 = clamp(o.y + dy, 0, y1 - 0.03);
+      if (d.indexOf('s') > -1) y1 = clamp(o.y + o.h + dy, y0 + 0.03, 1);
+      n = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+    if (state.crops.length) state.crops[state.pageNo - 1] = n;
+    drawCropRect();
+  });
+
+  function endCropDrag(e) {
+    if (!cropDrag) return;
+    var wasNew = cropDrag.mode === 'new';
+    var moved = cropDrag.moved;
+    var orig = cropDrag.orig;
+    cropDrag = null;
+    try { el.cropLayer.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (!state.crops.length) return;
+    // a stray click should not wipe the selection
+    if (wasNew && !moved) { state.crops[state.pageNo - 1] = orig; drawCropRect(); return; }
+    setCrop(currentCrop(), state.cropAll);
+  }
+  el.cropLayer.addEventListener('pointerup', endCropDrag);
+  el.cropLayer.addEventListener('pointercancel', endCropDrag);
+
+  /* ---------- live preview sheet crop ---------- */
+  var sheetDrag = null;
+
+  function getSheetCopyBounds() {
+    if (!state.doc || !state.pages.length || !el.sheet.clientWidth) return null;
+    var info = state.pages[state.pageNo - 1];
+    if (!info) return null;
+    var s = el.sheet.clientWidth / A4.w;
+    var cw = info.copyW * s;
+    var ch = info.copyH * s;
+    var cx = (info.cx || (A4.w / 2)) * s;
+    var topCy = (A4.h * 0.25) * s;
+    var botCy = (A4.h * 0.75) * s;
+    return {
+      s: s,
+      top: { x0: cx - cw / 2, y0: topCy - ch / 2, x1: cx + cw / 2, y1: topCy + ch / 2, w: cw, h: ch },
+      bottom: { x0: cx - cw / 2, y0: botCy - ch / 2, x1: cx + cw / 2, y1: botCy + ch / 2, w: cw, h: ch }
+    };
+  }
+
+  function updateSheetMarquee(x0, y0, x1, y1) {
+    var left = Math.min(x0, x1);
+    var top = Math.min(y0, y1);
+    var width = Math.abs(x1 - x0);
+    var height = Math.abs(y1 - y0);
+    el.sheetCropMarquee.style.left = left + 'px';
+    el.sheetCropMarquee.style.top = top + 'px';
+    el.sheetCropMarquee.style.width = width + 'px';
+    el.sheetCropMarquee.style.height = height + 'px';
+
+    if (sheetDrag && sheetDrag.targetCopy) {
+      var tc = sheetDrag.targetCopy;
+      var pw = Math.round(clamp(width / tc.w, 0, 1) * 100);
+      var ph = Math.round(clamp(height / tc.h, 0, 1) * 100);
+      el.sheetCropBadge.textContent = pw + '% × ' + ph + '%';
+    }
+  }
+
+  if (el.sheetCropLayer) {
+    el.sheetCropLayer.addEventListener('pointerdown', function (e) {
+      if (!state.doc || !state.pages.length) return;
+      var r = el.sheetCropLayer.getBoundingClientRect();
+      var px = e.clientX - r.left;
+      var py = e.clientY - r.top;
+      var bounds = getSheetCopyBounds();
+      if (!bounds) return;
+
+      var isTop = py < (r.height / 2);
+      var targetCopy = isTop ? bounds.top : bounds.bottom;
+
+      sheetDrag = {
+        pointerId: e.pointerId,
+        targetCopy: targetCopy,
+        startPx: { x: px, y: py },
+        currPx: { x: px, y: py },
+        moved: false
+      };
+
+      try { el.sheetCropLayer.setPointerCapture(e.pointerId); } catch (err) {}
+      el.sheetCropMarquee.hidden = false;
+      updateSheetMarquee(px, py, px, py);
+      if (el.sheetCropHint) el.sheetCropHint.style.opacity = '0';
+      e.preventDefault();
+    });
+
+    el.sheetCropLayer.addEventListener('pointermove', function (e) {
+      if (!sheetDrag) return;
+      var r = el.sheetCropLayer.getBoundingClientRect();
+      var px = e.clientX - r.left;
+      var py = e.clientY - r.top;
+      sheetDrag.currPx = { x: px, y: py };
+      var dx = Math.abs(px - sheetDrag.startPx.x);
+      var dy = Math.abs(py - sheetDrag.startPx.y);
+      if (dx > 4 || dy > 4) sheetDrag.moved = true;
+      updateSheetMarquee(sheetDrag.startPx.x, sheetDrag.startPx.y, px, py);
+    });
+
+    function endSheetDrag(e) {
+      if (!sheetDrag) return;
+      var drag = sheetDrag;
+      sheetDrag = null;
+      el.sheetCropMarquee.hidden = true;
+      try { el.sheetCropLayer.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (el.sheetCropHint) el.sheetCropHint.style.opacity = '';
+
+      if (!drag.moved) return;
+
+      var x0 = drag.startPx.x, y0 = drag.startPx.y;
+      var x1 = drag.currPx.x, y1 = drag.currPx.y;
+      var selLeft = Math.min(x0, x1);
+      var selTop = Math.min(y0, y1);
+      var selW = Math.abs(x1 - x0);
+      var selH = Math.abs(y1 - y0);
+
+      if (selW < 12 || selH < 12) return;
+
+      var tc = drag.targetCopy;
+      var clLeft = clamp(selLeft, tc.x0, tc.x1);
+      var clTop = clamp(selTop, tc.y0, tc.y1);
+      var clRight = clamp(selLeft + selW, tc.x0, tc.x1);
+      var clBottom = clamp(selTop + selH, tc.y0, tc.y1);
+      var clW = clRight - clLeft;
+      var clH = clBottom - clTop;
+
+      if (clW < 8 || clH < 8) return;
+
+      var u0 = (clLeft - tc.x0) / tc.w;
+      var v0 = (clTop - tc.y0) / tc.h;
+      var uw = clW / tc.w;
+      var uh = clH / tc.h;
+
+      var prev = currentCrop();
+      var newCrop = {
+        x: clamp(prev.x + u0 * prev.w, 0, 0.98),
+        y: clamp(prev.y + v0 * prev.h, 0, 0.98),
+        w: clamp(uw * prev.w, 0.02, 1),
+        h: clamp(uh * prev.h, 0.02, 1)
+      };
+      if (newCrop.x + newCrop.w > 1) newCrop.w = 1 - newCrop.x;
+      if (newCrop.y + newCrop.h > 1) newCrop.h = 1 - newCrop.y;
+
+      setCrop(newCrop, state.cropAll);
+    }
+
+    el.sheetCropLayer.addEventListener('pointerup', endSheetDrag);
+    el.sheetCropLayer.addEventListener('pointercancel', endSheetDrag);
+  }
+
+  if (el.sheetCropResetBtn) {
+    el.sheetCropResetBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setCrop({ x: 0, y: 0, w: 1, h: 1 }, state.cropAll);
+    });
+  }
+
+  /* ---------- rebuild after a crop change ---------- */
+  async function rebuild() {
+    if (!state.srcBytes || !state.crops.length) return;
+    if (state.rebuilding) {
+      state.rebuildDirty = true;
+      return;
+    }
+    state.rebuilding = true;
+    state.rebuildDirty = false;
+    var loadSeqAtStart = state.loadSeq;
+    try {
+      var result = await buildDuplexPdf(state.srcBytes, state.crops, { fit: state.scale === 'fit', watermark: state.watermark });
+      if (loadSeqAtStart !== state.loadSeq) return;
+      var doc = await window.pdfjsLib.getDocument({ data: result.bytes.slice(0) }).promise;
+      if (loadSeqAtStart !== state.loadSeq) { try { await doc.destroy(); } catch (e) {} return; }
+      if (state.doc) { try { await state.doc.destroy(); } catch (e) {} }
+      state.outBytes = result.bytes;
+      state.pages = result.pages;
+      state.doc = doc;
+      if (state.pageNo > doc.numPages) state.pageNo = doc.numPages;
+      updatePager();
+      if (state.mode === 'sheet') await renderPreview();
+    } catch (err) {
+      if (loadSeqAtStart === state.loadSeq) {
+        console.error(err);
+        showAlert('That crop could not be applied. Try a smaller selection.');
+      }
+    } finally {
+      state.rebuilding = false;
+      if (state.rebuildDirty && loadSeqAtStart === state.loadSeq) {
+        state.rebuildDirty = false;
+        rebuild().catch(function () {});
+      }
+    }
+  }
+  var scheduleRebuild = debounce(function () { rebuild().catch(function () {}); }, 240);
+
+  /* ---------- mode ---------- */
+  function setMode(mode) {
+    state.mode = mode;
+    var isCrop = mode === 'crop';
+    var hasDoc = !!state.doc;
+    var btns = el.modeSwitch.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-mode') === mode;
+      btns[i].classList.toggle('is-on', on);
+      btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    el.sheetWrap.hidden = isCrop || !hasDoc;
+    el.cropWrap.hidden = !isCrop || !hasDoc;
+    el.emptyState.hidden = hasDoc;
+    el.zoomGroup.style.display = isCrop ? 'none' : '';
+    el.sheetLabel.textContent = !hasDoc ? 'A4 sheet'
+      : (isCrop ? 'Crop' : (state.doc.numPages > 1 ? 'Sheet ' + state.pageNo + ' of ' + state.doc.numPages : 'A4 sheet'));
+    updateSpec();
+    if (!hasDoc) return Promise.resolve();
+    return isCrop ? renderCropView() : renderPreview();
+  }
+
+  /* ---------- page navigation ---------- */
+  function updatePager() {
+    var total = state.doc ? state.doc.numPages : 0;
+    el.pageNav.hidden = total <= 1;
+    el.pageLabel.textContent = state.pageNo + ' / ' + total;
+    el.prevBtn.disabled = state.pageNo <= 1;
+    el.nextBtn.disabled = state.pageNo >= total;
+    el.sheetLabel.textContent = state.mode === 'crop' ? 'Crop'
+      : (total > 1 ? 'Sheet ' + state.pageNo + ' of ' + total : 'A4 sheet');
+    updateSpec();
+  }
+
+  function goToPage(n) {
+    var total = state.doc ? state.doc.numPages : 1;
+    var next = clamp(n, 1, total);
+    if (next === state.pageNo) return;
+    state.pageNo = next;
+    updatePager();
+    if (state.mode === 'crop') { drawCropRect(); renderCropView().catch(function () {}); }
+    else renderPreview().catch(function () {});
+  }
+
+  /* ---------- load pipeline ---------- */
+  async function handleFile(file) {
+    if (!file) return;
+    hideAlert();
+
+    var isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+    if (!isPdf) {
+      showAlert('That is not a PDF. Please choose a .pdf receipt file.');
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      showAlert('This file is ' + fmtBytes(file.size) + '. Please use a PDF under 30 MB.');
+      return;
+    }
+
+    var seq = ++state.loadSeq;
+    setBusy(true, 'Reading receipt…');
+    try {
+      var buf = new Uint8Array(await file.arrayBuffer());
+      if (seq !== state.loadSeq) return;
+
+      if (!window.PDFLib) throw new Error('library');
+      if (!window.pdfjsLib) throw new Error('library');
+
+      var match = matchTemplateForFile(file.name);
+      var defTpl = match ? match.tpl : null;
+      var initScale = defTpl ? (defTpl.scale || 'fit') : state.scale;
+      var defaultCrop = defTpl ? { x: defTpl.crop.x, y: defTpl.crop.y, w: defTpl.crop.w, h: defTpl.crop.h } : null;
+
+      setBusy(true, 'Building your A4 sheet…');
+      var result = await buildDuplexPdf(buf, null, { fit: initScale === 'fit', watermark: state.watermark, defaultCrop: defaultCrop });
+      if (seq !== state.loadSeq) return;
+
+      setBusy(true, 'Rendering preview…');
+      var doc = await window.pdfjsLib.getDocument({ data: result.bytes.slice(0) }).promise;
+      if (seq !== state.loadSeq) { try { await doc.destroy(); } catch (e) {} return; }
+
+      // commit state only once everything succeeded
+      if (state.doc) { try { await state.doc.destroy(); } catch (e) {} }
+      if (state.srcDoc) { try { await state.srcDoc.destroy(); } catch (e) {} }
+      state.srcDoc = null;              // created on demand, when Crop is opened
+      state.srcBytes = buf;
+      state.outBytes = result.bytes;
+      state.pages = result.pages;
+      state.doc = doc;
+      state.crops = [];
+      for (var ci = 0; ci < doc.numPages; ci++) {
+        if (defaultCrop) {
+          state.crops.push({ x: defaultCrop.x, y: defaultCrop.y, w: defaultCrop.w, h: defaultCrop.h });
+        } else {
+          state.crops.push({ x: 0, y: 0, w: 1, h: 1 });
+        }
+      }
+      if (defTpl) {
+        state.activeTplId = defTpl.id;
+        setScale(initScale);
+      } else {
+        state.activeTplId = null;
+      }
+      renderTemplates();
+      state.fileName = file.name;
+      state.pageNo = 1;
+      state.zoom = 1;
+
+      el.fileName.textContent = file.name;
+      el.fileName.title = file.name;
+      el.fileMeta.textContent = doc.numPages + (doc.numPages === 1 ? ' page' : ' pages') + ' · ' + fmtBytes(file.size);
+      el.fileCard.hidden = false;
+      el.actionStep.hidden = false;
+      el.sheetCount.textContent = doc.numPages + (doc.numPages === 1 ? ' sheet' : ' sheets');
+      el.emptyState.hidden = true;
+      el.sheetWrap.hidden = false;
+      el.sheet.classList.remove('is-empty');
+
+      updatePager();
+      await setMode('sheet');
+
+      var over = result.pages.filter(function (p) { return p.overflow; }).length;
+      if (over) {
+        showAlert('Heads up: ' + over + ' source ' + (over === 1 ? 'page is' : 'pages are') +
+          ' too tall to fit two 50% copies on one A4 sheet. The copies are still exact — they may overlap the cutting line.', 'info');
+      } else if (defTpl) {
+        showAlert('Auto-applied template "' + defTpl.name + '". Ready to print!', 'info');
+      }
+    } catch (err) {
+      console.error(err);
+      resetToEmpty();
+      var msg = String((err && err.message) || err);
+      if (/encrypt|password/i.test(msg)) {
+        showAlert('This PDF is password-protected. Remove the password in your PDF reader, then try again.');
+      } else if (/library/i.test(msg) || /PDFLib is not defined/.test(msg)) {
+        showAlert('The PDF engine could not load. Check your internet connection and reload the page.');
+      } else {
+        showAlert('That PDF could not be read. It may be damaged — try re-downloading it from the bank portal.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function resetToEmpty() {
+    if (state.doc) { try { state.doc.destroy(); } catch (e) {} }
+    if (state.srcDoc) { try { state.srcDoc.destroy(); } catch (e) {} }
+    state.srcBytes = state.outBytes = state.doc = state.srcDoc = null;
+    state.pages = [];
+    state.crops = [];
+    state.activeTplId = null;
+    state.pageNo = 1;
+    state.zoom = 1;
+    state.mode = 'sheet';
+    el.fileCard.hidden = true;
+    el.actionStep.hidden = true;
+    el.emptyState.hidden = false;
+    el.sheetWrap.hidden = true;
+    el.cropWrap.hidden = true;
+    el.sheet.classList.add('is-empty');
+    el.fileInput.value = '';
+    el.pageNav.hidden = true;
+    var btns = el.modeSwitch.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i].getAttribute('data-mode') === 'sheet';
+      btns[i].classList.toggle('is-on', on);
+      btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    el.zoomGroup.style.display = '';
+    el.sheetLabel.textContent = 'A4 sheet';
+    renderTemplates();
+    updateSpec();
+    updateZoomLabel();
+  }
+
+  /* ---------- export ---------- */
+  function downloadPdf() {
+    if (!state.outBytes) return;
+    var blob = new Blob([state.outBytes], { type: 'application/pdf' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = baseName(state.fileName) + '-duplicate-a4.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  async function printPdf() {
+    if (!state.outBytes || !state.doc) return;
+    setBusy(true, 'Preparing print dialog…');
+
+    try {
+      var numPages = state.doc.numPages;
+      var imagesHtml = '';
+      var printScale = numPages <= 6 ? 2.5 : (numPages <= 15 ? 2.0 : 1.6);
+
+      for (var i = 1; i <= numPages; i++) {
+        var page = await state.doc.getPage(i);
+        var vp = page.getViewport({ scale: printScale });
+        var cvs = document.createElement('canvas');
+        cvs.width = Math.round(vp.width);
+        cvs.height = Math.round(vp.height);
+        var ctx = cvs.getContext('2d', { alpha: false });
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cvs.width, cvs.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        var dataUrl = cvs.toDataURL('image/jpeg', 0.95);
+        cvs.width = 0; cvs.height = 0;
+        if (page && typeof page.cleanup === 'function') { try { page.cleanup(); } catch (e) {} }
+        imagesHtml += '<div class="print-page"><img src="' + dataUrl + '" alt="Receipt sheet ' + i + '"></div>';
+      }
+
+      var frame = el.printFrame;
+      var doc = frame.contentWindow ? (frame.contentWindow.document || frame.contentDocument) : null;
+      if (!doc) throw new Error('print_frame_inaccessible');
+
+      doc.open();
+      doc.write(
+        '<!DOCTYPE html>' +
+        '<html>' +
+        '<head>' +
+        '<meta charset="utf-8">' +
+        '<title>' + escHtml(baseName(state.fileName) || 'receipt') + ' - Duplicate A4 Print</title>' +
+        '<style>' +
+        '@page { size: A4 portrait; margin: 0; }' +
+        '* { box-sizing: border-box; }' +
+        'html, body { margin: 0; padding: 0; background: #fff; }' +
+        '.print-page { width: 100vw; height: 100vh; page-break-after: always; break-after: page; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0; }' +
+        '.print-page:last-child { page-break-after: auto; break-after: auto; }' +
+        'img { width: 100%; height: 100%; object-fit: contain; display: block; }' +
+        '</style>' +
+        '</head>' +
+        '<body>' +
+        imagesHtml +
+        '</body>' +
+        '</html>'
+      );
+      doc.close();
+
+      var imgs = Array.prototype.slice.call(doc.images || []);
+      await Promise.all(imgs.map(function (im) {
+        if (im.complete && im.naturalWidth > 0) return im.decode ? im.decode().catch(function () {}) : Promise.resolve();
+        return new Promise(function (resolve) {
+          im.onload = function () { if (im.decode) im.decode().catch(function () {}).finally(resolve); else resolve(); };
+          im.onerror = resolve;
+        });
+      }));
+
+      setBusy(false);
+
+      try {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      } catch (e) {
+        console.warn('Frame print failed, using fallback:', e);
+        fallbackPrint(imagesHtml);
+      }
+
+    } catch (err) {
+      console.error(err);
+      setBusy(false);
+      showAlert('Could not open direct print dialog. Downloading the A4 PDF for printing instead.', 'info');
+      downloadPdf();
+    }
+  }
+
+  function fallbackPrint(imagesHtml) {
+    var w = window.open('', '_blank');
+    if (w) {
+      w.document.open();
+      w.document.write(
+        '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Print</title>' +
+        '<style>@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0}.print-page{width:100vw;height:100vh;page-break-after:always;display:flex;align-items:center;justify-content:center}img{width:100%;height:100%;object-fit:contain}</style>' +
+        '</head><body>' + imagesHtml + '<script>window.onload=function(){window.print();};<\/script></body></html>'
+      );
+      w.document.close();
+    } else {
+      downloadPdf();
+    }
+  }
+
+  /* ---------- wiring ---------- */
+  el.dropzone.addEventListener('click', function () { el.fileInput.click(); });
+  el.dropzone.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.fileInput.click(); }
+  });
+  el.fileInput.addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    handleFile(f);
+  });
+
+  ['dragenter', 'dragover'].forEach(function (t) {
+    el.dropzone.addEventListener(t, function (e) {
+      e.preventDefault(); e.stopPropagation();
+      el.dropzone.classList.add('is-drag');
+    });
+  });
+  ['dragleave', 'dragend'].forEach(function (t) {
+    el.dropzone.addEventListener(t, function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (e.target === el.dropzone) el.dropzone.classList.remove('is-drag');
+    });
+  });
+  el.dropzone.addEventListener('drop', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    el.dropzone.classList.remove('is-drag');
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    handleFile(f);
+  });
+  // prevent the browser from opening a PDF dropped anywhere else
+  ['dragover', 'drop'].forEach(function (t) {
+    window.addEventListener(t, function (e) { e.preventDefault(); });
+  });
+
+  el.clearBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    hideAlert();
+    resetToEmpty();
+  });
+
+  el.downloadBtn.addEventListener('click', downloadPdf);
+  el.printBtn.addEventListener('click', printPdf);
+
+  el.modeSwitch.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-mode]') : null;
+    if (!b) return;
+    if (!state.doc) { showAlert('Upload a receipt first, then choose the area to keep.', 'info'); return; }
+    hideAlert();
+    setMode(b.getAttribute('data-mode')).catch(function () {});
+  });
+
+  el.cropReset.addEventListener('click', function () {
+    if (!state.crops.length) return;
+    setCrop({ x: 0, y: 0, w: 1, h: 1 }, state.cropAll);
+  });
+
+  if (el.cropDone) {
+    el.cropDone.addEventListener('click', function () {
+      setMode('sheet').catch(function () {});
+    });
+  }
+
+  el.scaleSwitch.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-scale]') : null;
+    if (!b) return;
+    var val = b.getAttribute('data-scale');
+    if (val === state.scale) return;
+    setScale(val);
+    scheduleRebuild();
+  });
+
+  el.cropAll.addEventListener('change', function () {
+    state.cropAll = el.cropAll.checked;
+    if (state.cropAll) setCrop(currentCrop(), true);
+  });
+
+  if (el.wmEnable) {
+    el.wmEnable.addEventListener('change', function () {
+      state.watermark.enabled = el.wmEnable.checked;
+      if (el.wmBody) el.wmBody.classList.toggle('is-disabled', !state.watermark.enabled);
+      scheduleRebuild();
+    });
+  }
+
+  var updateWmText = debounce(function () {
+    state.watermark.name = el.wmName.value;
+    state.watermark.phone = el.wmPhone.value;
+    state.watermark.note = el.wmNote.value;
+    scheduleRebuild();
+  }, 300);
+
+  if (el.wmName) el.wmName.addEventListener('input', updateWmText);
+  if (el.wmPhone) el.wmPhone.addEventListener('input', updateWmText);
+  if (el.wmNote) el.wmNote.addEventListener('input', updateWmText);
+
+  if (el.wmPosSwitch) {
+    el.wmPosSwitch.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-pos]') : null;
+      if (!b) return;
+      var pos = b.getAttribute('data-pos');
+      if (pos === state.watermark.pos) return;
+      state.watermark.pos = pos;
+      var btns = el.wmPosSwitch.querySelectorAll('button');
+      for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('is-on', btns[i] === b);
+      scheduleRebuild();
+    });
+  }
+
+  if (el.tplSaveBtn) {
+    el.tplSaveBtn.addEventListener('click', saveCurrentAsTemplate);
+  }
+  if (el.tplRemoveBtn) {
+    el.tplRemoveBtn.addEventListener('click', removeAppliedTemplate);
+  }
+  if (el.tplRule) {
+    el.tplRule.addEventListener('change', function () {
+      if (el.tplCustomRow) el.tplCustomRow.hidden = (el.tplRule.value !== 'custom');
+    });
+  }
+  if (el.tplName) {
+    el.tplName.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveCurrentAsTemplate();
+      }
+    });
+  }
+  if (el.tplList) {
+    el.tplList.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('button[data-action]') : null;
+      var item = e.target.closest ? e.target.closest('.tpl-item[data-tpl-id]') : null;
+      if (!btn || !item) return;
+      var id = item.getAttribute('data-tpl-id');
+      var action = btn.getAttribute('data-action');
+      var idx = -1;
+      for (var i = 0; i < state.templates.length; i++) {
+        if (state.templates[i].id === id) { idx = i; break; }
+      }
+      if (idx === -1) return;
+      var tpl = state.templates[idx];
+
+      if (action === 'apply') {
+        if (!state.doc) {
+          showAlert('Upload a receipt first, or click ★ to auto-apply "' + tpl.name + '" on upload.', 'info');
+          return;
+        }
+        applyTemplate(tpl);
+      } else if (action === 'default') {
+        state.defaultTplId = (state.defaultTplId === id) ? null : id;
+        saveTemplates();
+        renderTemplates();
+      } else if (action === 'delete') {
+        state.templates.splice(idx, 1);
+        if (state.defaultTplId === id) state.defaultTplId = null;
+        if (state.activeTplId === id) state.activeTplId = null;
+        saveTemplates();
+        renderTemplates();
+      }
+    });
+  }
+
+  /* ---------- auto-receipt print watcher (localhost SSE) ---------- */
+  var _chimeCtx = null;
+  function playChime() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!_chimeCtx || _chimeCtx.state === 'closed') _chimeCtx = new AC();
+      if (_chimeCtx.state === 'suspended' && _chimeCtx.resume) _chimeCtx.resume().catch(function () {});
+      var ac = _chimeCtx;
+      var osc = ac.createOscillator();
+      var g = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ac.currentTime);
+      osc.frequency.setValueAtTime(1174, ac.currentTime + 0.09);
+      g.gain.setValueAtTime(0.08, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.35);
+      osc.connect(g); g.connect(ac.destination);
+      osc.start(); osc.stop(ac.currentTime + 0.36);
+    } catch (e) {}
+  }
+
+  function showAutoPrintPrompt(fileName, ruleLabel) {
+    if (!el.autoPrintPrompt) return;
+    var match = matchTemplateForFile(fileName);
+    el.promptFile.textContent = fileName;
+    if (match && match.tpl) {
+      el.promptMeta.textContent = 'Applied template "' + match.tpl.name + '"' +
+        (ruleLabel ? ' (matched ' + ruleLabel + ')' : '') + '. Click Print Now to print 2 copies on A4.';
+    } else {
+      el.promptMeta.textContent = 'Matched ' + (ruleLabel || 'receipt rule') +
+        ', but no template is saved for this rule yet. Click Preview / Crop to set one and save it!';
+    }
+    el.autoPrintPrompt.hidden = false;
+    playChime();
+    try {
+      if (document.hidden && window.Notification && Notification.permission === 'granted') {
+        var n = new Notification('New Receipt Ready to Print', { body: fileName });
+        n.onclick = function () { window.focus(); n.close(); };
+      }
+    } catch (e) {}
+  }
+
+  function hideAutoPrintPrompt() {
+    if (el.autoPrintPrompt) el.autoPrintPrompt.hidden = true;
+  }
+
+  if (el.promptPrintBtn) {
+    el.promptPrintBtn.addEventListener('click', function () {
+      hideAutoPrintPrompt();
+      printPdf();
+    });
+  }
+  if (el.promptPreviewBtn) {
+    el.promptPreviewBtn.addEventListener('click', hideAutoPrintPrompt);
+  }
+  if (el.promptSkipBtn) {
+    el.promptSkipBtn.addEventListener('click', hideAutoPrintPrompt);
+  }
+
+  var _isEmbedded = false;
+  try {
+    var _sp = new URLSearchParams(window.location.search);
+    _isEmbedded = _sp.get('embedded') === '1' || _sp.get('operator_tool') === '1';
+  } catch (e) {}
+
+  function connectWatcher() {
+    if (!IS_LOCAL_SERVER || !window.EventSource || _isEmbedded) return;
+    if (el.watchChip) el.watchChip.hidden = false;
+    try {
+      if (window.Notification && Notification.permission === 'default') {
+        Notification.requestPermission().catch(function () {});
+      }
+    } catch (e) {}
+
+    var es = new EventSource('/events');
+    var closeEs = function () { try { es.close(); } catch (e) {} };
+    window.addEventListener('pagehide', closeEs);
+    window.addEventListener('beforeunload', closeEs);
+
+    es.onopen = function () {
+      if (el.watchChip) el.watchChip.classList.add('is-live');
+      if (el.watchChipText) el.watchChipText.textContent = 'Watching D:\\Downloads';
+    };
+    es.onerror = function () {
+      if (el.watchChip) el.watchChip.classList.remove('is-live');
+      if (el.watchChipText) el.watchChipText.textContent = 'Auto-Watch reconnecting…';
+    };
+    es.addEventListener('new-receipt', function (ev) {
+      var data;
+      try { data = JSON.parse(ev.data); } catch (e) { return; }
+      if (!data || !data.id || !data.name) return;
+      if (state.doc && !window.confirm('New receipt detected: "' + data.name + '".\nReplace the currently open receipt?')) {
+        return;
+      }
+      fetch('/api/receipt?id=' + encodeURIComponent(data.id))
+        .then(function (r) { if (!r.ok) throw new Error('fetch'); return r.blob(); })
+        .then(function (blob) {
+          var file = new File([blob], data.name, { type: 'application/pdf' });
+          return handleFile(file).then(function () {
+            showAutoPrintPrompt(data.name, data.ruleLabel || '');
+          });
+        })
+        .catch(function (err) { console.error('Auto-receipt load error:', err); });
+    });
+  }
+
+  el.prevBtn.addEventListener('click', function () { goToPage(state.pageNo - 1); });
+  el.nextBtn.addEventListener('click', function () { goToPage(state.pageNo + 1); });
+
+  el.zoomIn.addEventListener('click', function () {
+    state.zoom = clamp(Math.round((state.zoom + ZOOM_STEP) * 100) / 100, ZOOM_MIN, ZOOM_MAX);
+    rerender();
+  });
+  el.zoomOut.addEventListener('click', function () {
+    state.zoom = clamp(Math.round((state.zoom - ZOOM_STEP) * 100) / 100, ZOOM_MIN, ZOOM_MAX);
+    rerender();
+  });
+  el.zoomFit.addEventListener('click', function () {
+    state.zoom = 1;
+    rerender();
+  });
+
+  window.addEventListener('resize', debounce(function () {
+    if (!state.doc) return;
+    if (state.mode === 'crop') renderCropView().catch(function () {});
+    else renderPreview().catch(function () {});
+  }, 160));
+
+  document.addEventListener('keydown', function (e) {
+    if (el.autoPrintPrompt && !el.autoPrintPrompt.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); hideAutoPrintPrompt(); return; }
+      if (e.key === 'Enter' && !(e.target && /input|textarea|button/i.test(e.target.tagName))) {
+        e.preventDefault();
+        hideAutoPrintPrompt();
+        printPdf();
+        return;
+      }
+    }
+    if (!state.doc) return;
+    if (e.target && /input|textarea/i.test(e.target.tagName)) return;
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+      e.preventDefault();
+      printPdf();
+      return;
+    }
+    if (e.key === 'ArrowLeft') goToPage(state.pageNo - 1);
+    if (e.key === 'ArrowRight') goToPage(state.pageNo + 1);
+    if (e.key === 'Escape' && !isFull(currentCrop())) {
+      setCrop({ x: 0, y: 0, w: 1, h: 1 }, state.cropAll);
+    }
+  });
+
+  /* ---------- boot ---------- */
+  function loadScriptFallback(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  function configurePdfWorker() {
+    if (!window.pdfjsLib) return;
+    var localWorker = 'vendor/pdf.worker.min.js';
+    var cdnWorker = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = localWorker;
+    if (typeof window.fetch === 'function' && /^https?:$/i.test(window.location.protocol)) {
+      window.fetch(localWorker, { method: 'HEAD' }).then(function (r) {
+        if (!r || !r.ok) window.pdfjsLib.GlobalWorkerOptions.workerSrc = cdnWorker;
+      }).catch(function () {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = cdnWorker;
+      });
+    }
+  }
+
+  async function boot() {
+    if (!window.PDFLib) {
+      try { await loadScriptFallback('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'); } catch (e) {}
+    }
+    if (!window.pdfjsLib) {
+      try { await loadScriptFallback('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js'); } catch (e) {}
+    }
+    if (window.pdfjsLib) {
+      configurePdfWorker();
+    } else {
+      showAlert('The PDF preview engine could not load. Check your internet connection and reload the page.');
+    }
+    loadTemplates();
+    renderTemplates();
+    loadTemplatesFromServer();
+    connectWatcher();
+    updateZoomLabel();
+    if (!window.PDFLib) {
+      showAlert('The PDF engine could not load. Check your internet connection and reload the page.');
+    }
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

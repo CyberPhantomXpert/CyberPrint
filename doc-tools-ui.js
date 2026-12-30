@@ -46,6 +46,36 @@
     }, 1000);
   }
 
+  function releaseCanvas(c) {
+    if (E && typeof E.releaseCanvas === 'function') {
+      E.releaseCanvas(c);
+    } else if (c && typeof c === 'object') {
+      try { c.width = 0; c.height = 0; } catch (_) {}
+    }
+  }
+
+  function destroyPdfDoc(doc) {
+    if (doc && typeof doc.destroy === 'function') {
+      try {
+        var p = doc.destroy();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } catch (_) {}
+    }
+  }
+
+  function toPdfBlob(bytesOrBlob) {
+    if (!bytesOrBlob) return null;
+    if (typeof Blob === 'function' && bytesOrBlob instanceof Blob) return bytesOrBlob;
+    return new Blob([bytesOrBlob], { type: 'application/pdf' });
+  }
+
+  function setNoticeText(id, msg) {
+    var el = $(id);
+    if (!el) return;
+    if (!msg) { el.style.display = 'none'; el.textContent = ''; }
+    else { el.style.display = 'block'; el.textContent = msg; }
+  }
+
   function iconSvg(name, cls) {
     if (global.CyberIcons && typeof global.CyberIcons.svg === 'function') {
       return global.CyberIcons.svg(name, cls || 'w-4 h-4');
@@ -83,9 +113,24 @@
     confidence: 0,
     scanPreview: false,
     drag: null,
+    rafId: 0,
     onSave: null,
     title: 'बॉर्डर ठीक करें'
   };
+  var cropModalWired = false;
+  var liveScannerWired = false;
+  var uiInitialized = false;
+  var mountedRoot = null;
+  var mountedSubTools = {};
+
+  function scheduleCropModalRender() {
+    if (cropModalState.rafId) return;
+    var raf = global.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+    cropModalState.rafId = raf(function () {
+      cropModalState.rafId = 0;
+      renderCropModalCanvas();
+    });
+  }
 
   function rebuildCropRotatedCanvas() {
     if (!cropModalState.baseCanvas) { cropModalState.rotatedCanvas = null; return; }
@@ -295,6 +340,7 @@
 
     var modal = $('docCropModal');
     if (!modal) return;
+    initCropModalEvents();
     $('docCropTitle').textContent = cropModalState.title;
     hydrateCropModalControls();
     updateCropConfidenceBadge();
@@ -306,6 +352,11 @@
   }
 
   function closeCropModal() {
+    if (cropModalState.rafId) {
+      var caf = global.cancelAnimationFrame || clearTimeout;
+      caf(cropModalState.rafId);
+      cropModalState.rafId = 0;
+    }
     var modal = $('docCropModal');
     if (modal) modal.style.display = 'none';
     cropModalState.open = false;
@@ -366,10 +417,11 @@
   }
 
   function initCropModalEvents() {
+    var canvas = $('docCropCanvas');
+    if (!canvas || cropModalWired) return;
+    cropModalWired = true;
     hydrateCropModalControls();
     updateCropScanToggleBtn();
-    var canvas = $('docCropCanvas');
-    if (!canvas) return;
 
     function canvasCoords(e) {
       var rect = canvas.getBoundingClientRect();
@@ -482,12 +534,17 @@
           c[k] = [sc2[k][0] + dx2, sc2[k][1] + dy2];
         });
       }
-      renderCropModalCanvas();
+      scheduleCropModalRender();
     });
 
     function endDrag() {
       if (!cropModalState.drag) return;
       cropModalState.drag = null;
+      if (cropModalState.rafId) {
+        var caf = global.cancelAnimationFrame || clearTimeout;
+        caf(cropModalState.rafId);
+        cropModalState.rafId = 0;
+      }
       renderCropModalCanvas();
     }
     canvas.addEventListener('pointerup', endDrag);
@@ -576,7 +633,8 @@
     outputFilename: '',
     outputJpgBlob: null,
     outputJpgName: '',
-    buildPromise: null
+    buildPromise: null,
+    loadSeq: 0
   };
 
   function getScanColorModeForPrint() {
@@ -588,6 +646,10 @@
       aspectHint: page.aspectHint || 'auto'
     });
     var enhanced = E.enhanceDocument(cropped, scanState.mode);
+    if (cropped !== enhanced && cropped !== page.baseCanvas) releaseCanvas(cropped);
+    if (page.enhancedCanvas && page.enhancedCanvas !== page.baseCanvas && page.enhancedCanvas !== enhanced) {
+      releaseCanvas(page.enhancedCanvas);
+    }
     page.enhancedCanvas = enhanced;
     page.previewUrl = enhanced.toDataURL('image/jpeg', 0.88);
   }
@@ -595,15 +657,26 @@
   async function addScannerFiles(fileList) {
     var files = Array.from(fileList || []);
     if (!files.length) return;
+    var seq = ++scanState.loadSeq;
     var statusEl = $('scanLoadingBanner');
     if (statusEl) statusEl.style.display = 'flex';
+    setNoticeText('scanTruncNote', '');
     try {
       var addedCount = 0;
       var lastAddedIsPdf = false;
+      var truncMsgs = [];
       for (var i = 0; i < files.length; i++) {
         var f = files[i];
         var isPdfFile = (f.type === 'application/pdf') || /\.pdf$/i.test(f.name || '');
-        var loaded = await E.loadSourcePages(f, { maxPages: 12, maxDim: 2000, maxImageDim: 2000 });
+        var loaded = await E.loadSourcePages(f, { maxPages: 12, maxDim: 2000, maxImageDim: 2000, destroyDoc: true });
+        destroyPdfDoc(loaded.pdfDoc);
+        if (seq !== scanState.loadSeq) {
+          loaded.canvases.forEach(releaseCanvas);
+          return;
+        }
+        if (loaded.truncated) {
+          truncMsgs.push(f.name + ': पहले 12 / ' + loaded.pageCount + ' पेज लोड हुए');
+        }
         for (var p = 0; p < loaded.canvases.length; p++) {
           var c = loaded.canvases[p];
           var det = E.detectDocumentCorners(c);
@@ -625,6 +698,7 @@
           lastAddedIsPdf = isPdfFile;
         }
       }
+      if (truncMsgs.length) setNoticeText('scanTruncNote', 'नोट: ' + truncMsgs.join(' • '));
       if (scanState.pages.length > 0) {
         scanState.activeIdx = scanState.pages.length - 1;
         await rebuildScannerOutput();
@@ -674,12 +748,12 @@
       for (var i = 0; i < scanState.pages.length; i++) {
         var pg = scanState.pages[i];
         if (!pg.enhancedCanvas) processScanPagePreview(pg);
-        var bytes = await E.canvasToJpegBytes(pg.enhancedCanvas, 0.88);
+        var bytes = await E.canvasToJpegBytes(pg.enhancedCanvas, 0.91);
         pdfPages.push({ jpegBytes: bytes, imgW: pg.enhancedCanvas.width, imgH: pg.enhancedCanvas.height });
       }
       var pdfBytes = E.buildPdfFromJpegPages(pdfPages, { pageMode: 'a4', marginPt: 18 });
       var stamp = dateStamp();
-      scanState.outputBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+      scanState.outputBlob = toPdfBlob(pdfBytes);
       scanState.outputMime = 'application/pdf';
       scanState.outputFilename = 'scanned_doc_' + stamp + '.pdf';
 
@@ -771,7 +845,11 @@
       b.onclick = async function (e) {
         e.stopPropagation();
         var i = parseInt(b.dataset.idx, 10);
-        scanState.pages.splice(i, 1);
+        var removed = scanState.pages.splice(i, 1)[0];
+        if (removed) {
+          releaseCanvas(removed.baseCanvas);
+          if (removed.enhancedCanvas !== removed.baseCanvas) releaseCanvas(removed.enhancedCanvas);
+        }
         if (scanState.activeIdx >= scanState.pages.length) scanState.activeIdx = Math.max(0, scanState.pages.length - 1);
         await rebuildScannerOutput();
         renderScannerUI();
@@ -820,8 +898,23 @@
     resultJpgBlob: null,
     resultPdfBlob: null,
     resultPrintPdfBlob: null,
-    resultStamp: ''
+    resultStamp: '',
+    loadSeq: { front: 0, back: 0 }
   };
+
+  function revokeIdPreviewUrl() {
+    if (idState.resultPreviewUrl && idState.resultPreviewUrl.indexOf('blob:') === 0) {
+      try { URL.revokeObjectURL(idState.resultPreviewUrl); } catch (_) {}
+    }
+    idState.resultPreviewUrl = '';
+  }
+
+  function releaseCardSide(sideObj) {
+    if (sideObj && sideObj.baseCanvas) {
+      releaseCanvas(sideObj.baseCanvas);
+      sideObj.baseCanvas = null;
+    }
+  }
 
   function drawCardThumb(side) {
     var s = idState[side];
@@ -903,14 +996,22 @@
 
   async function loadIdCardSideFile(side, file) {
     if (!file) return;
+    var seq = ++idState.loadSeq[side];
     var loader = $('idLoadingBanner');
     if (loader) loader.style.display = 'flex';
     try {
+      var loaded = await E.loadSourcePages(file, { maxPages: 2, maxDim: 2000, maxImageDim: 2000, destroyDoc: true });
+      destroyPdfDoc(loaded.pdfDoc);
+      if (seq !== idState.loadSeq[side]) {
+        loaded.canvases.forEach(releaseCanvas);
+        return;
+      }
       if (side === 'front' && idState.back.fromFrontPdf) {
+        releaseCardSide(idState.back);
         idState.back = emptyCardSide();
         if ($('idBackAutoPdfHint')) $('idBackAutoPdfHint').style.display = 'none';
       }
-      var loaded = await E.loadSourcePages(file, { maxPages: 2, maxDim: 2000, maxImageDim: 2000 });
+      releaseCardSide(idState[side]);
       var c0 = loaded.canvases[0];
       var det0 = idState.autoCrop ? E.detectDocumentCorners(c0) : { detected: false, corners: E.cloneCorners(E.FULL_FRAME_CORNERS), confidence: 0 };
       idState[side] = {
@@ -941,16 +1042,17 @@
           fromFrontPdf: true
         };
         if ($('idBackAutoPdfHint')) $('idBackAutoPdfHint').style.display = 'inline-flex';
-      } else if (side === 'back' && $('idBackAutoPdfHint')) {
-        $('idBackAutoPdfHint').style.display = 'none';
+      } else {
+        for (var extra = 1; extra < loaded.canvases.length; extra++) releaseCanvas(loaded.canvases[extra]);
+        if (side === 'back' && $('idBackAutoPdfHint')) $('idBackAutoPdfHint').style.display = 'none';
       }
 
-      idState.resultPreviewUrl = '';
+      revokeIdPreviewUrl();
       renderIdJoinerUI();
     } catch (err) {
-      alert('कार्ड खुल नहीं पाया: ' + (err.message || err));
+      if (seq === idState.loadSeq[side]) alert('कार्ड खुल नहीं पाया: ' + (err.message || err));
     } finally {
-      if (loader) loader.style.display = 'none';
+      if (loader && seq === idState.loadSeq[side]) loader.style.display = 'none';
     }
   }
 
@@ -1012,7 +1114,7 @@
         imgH: downloadSheet.height,
         dpi: E.DPI
       }], { pageMode: 'fit', dpi: E.DPI });
-      idState.resultPdfBlob = new Blob([dlPdfBytes], { type: 'application/pdf' });
+      idState.resultPdfBlob = toPdfBlob(dlPdfBytes);
 
       if (printSheet === downloadSheet) {
         idState.resultPrintPdfBlob = idState.resultPdfBlob;
@@ -1024,10 +1126,15 @@
           imgH: printSheet.height,
           dpi: E.DPI
         }], { pageMode: 'fit', dpi: E.DPI });
-        idState.resultPrintPdfBlob = new Blob([prPdfBytes], { type: 'application/pdf' });
+        idState.resultPrintPdfBlob = toPdfBlob(prPdfBytes);
+        releaseCanvas(printSheet);
       }
+      releaseCanvas(downloadSheet);
+      if (frontCropped !== idState.front.baseCanvas) releaseCanvas(frontCropped);
+      if (backCropped && backCropped !== idState.back.baseCanvas) releaseCanvas(backCropped);
 
-      idState.resultPreviewUrl = downloadSheet.toDataURL('image/jpeg', 0.85);
+      revokeIdPreviewUrl();
+      idState.resultPreviewUrl = URL.createObjectURL(idState.resultJpgBlob);
       renderIdJoinerUI();
       var resCard = $('idResultCard');
       if (resCard) resCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1056,8 +1163,16 @@
     origBytes: 0,
     finalBytes: 0,
     dimsText: '',
-    rangeText: ''
+    rangeText: '',
+    loadSeq: 0
   };
+
+  function revokeResizerPreviewUrl() {
+    if (resizerState.resultPreviewUrl) {
+      try { URL.revokeObjectURL(resizerState.resultPreviewUrl); } catch (_) {}
+      resizerState.resultPreviewUrl = '';
+    }
+  }
 
   function toggleResizerCustomInputs() {
     var sel = $('resizerPresetSelect');
@@ -1079,10 +1194,19 @@
 
   async function loadResizerFile(file) {
     if (!file) return;
+    var seq = ++resizerState.loadSeq;
     var loader = $('resizerLoadingBanner');
     if (loader) loader.style.display = 'flex';
+    setNoticeText('resizerTruncNote', '');
     try {
-      var loaded = await E.loadSourcePages(file, { maxPages: 12, maxDim: 1800, maxImageDim: 2200 });
+      var loaded = await E.loadSourcePages(file, { maxPages: 12, maxDim: 1800, maxImageDim: 2200, destroyDoc: true });
+      destroyPdfDoc(loaded.pdfDoc);
+      if (seq !== resizerState.loadSeq) {
+        loaded.canvases.forEach(releaseCanvas);
+        return;
+      }
+      resizerState.pageCanvases.forEach(releaseCanvas);
+      revokeResizerPreviewUrl();
       resizerState.sourceFileName = file.name;
       resizerState.isInputPdf = loaded.isPdf;
       resizerState.pageCanvases = loaded.canvases;
@@ -1092,15 +1216,18 @@
       resizerState.origBytes = file.size;
       resizerState.resultBlob = null;
 
+      if (loaded.truncated) {
+        setNoticeText('resizerTruncNote', 'नोट: इस PDF के पहले 12 / ' + loaded.pageCount + ' पेज ही लोड हुए।');
+      }
       $('resizerSelectedFileBar').style.display = 'flex';
       $('resizerFileNameTxt').textContent = file.name + ' (' + formatKb(file.size) + (loaded.isPdf ? ' • ' + loaded.pageCount + ' पेज' : '') + ')';
       $('resizerCropFirstBtn').style.display = loaded.canvases.length === 1 ? 'inline-flex' : 'none';
       $('resizerCropFirstBtn').innerHTML = btnIconSpan('crop', 'w-3.5 h-3.5') + '<span>क्रॉप करें</span>';
       $('resizerResultCard').style.display = 'none';
     } catch (err) {
-      alert('फ़ाइल खुल नहीं पाई: ' + (err.message || err));
+      if (seq === resizerState.loadSeq) alert('फ़ाइल खुल नहीं पाई: ' + (err.message || err));
     } finally {
-      if (loader) loader.style.display = 'none';
+      if (loader && seq === resizerState.loadSeq) loader.style.display = 'none';
     }
   }
 
@@ -1148,13 +1275,17 @@
       }
 
       var stamp = dateStamp();
+      var croppedWorking = null;
+      if (workingPages.length === 1 && (!E.isFullFrame(resizerState.corners) || resizerState.rotation || (resizerState.aspectHint && resizerState.aspectHint !== 'auto' && resizerState.aspectHint !== 'free'))) {
+        croppedWorking = workingPages[0];
+      }
       if (expectedFmt === 'PDF') {
         var pdfOut = await E.compressToPdfKb(workingPages, {
           minKb: minKb, maxKb: maxKb, targetW: targetW, targetH: targetH
         });
-        resizerState.resultBlob = new Blob([pdfOut.bytes], { type: 'application/pdf' });
+        revokeResizerPreviewUrl();
+        resizerState.resultBlob = toPdfBlob(pdfOut.bytes);
         resizerState.resultFilename = 'resized_' + presetKey + '_' + stamp + '.pdf';
-        resizerState.resultPreviewUrl = '';
         resizerState.dimsText = pdfOut.pageCount > 1
           ? (pdfOut.pageCount + ' पेज PDF')
           : (pdfOut.width + ' × ' + pdfOut.height + ' px · PDF');
@@ -1165,10 +1296,11 @@
         resizerState.resultBlob = new Blob([imgOut.bytes], { type: 'image/jpeg' });
         resizerState.resultFilename = 'resized_' + presetKey + '_' + stamp + '.jpg';
         var prevUrl = URL.createObjectURL(resizerState.resultBlob);
-        if (resizerState.resultPreviewUrl) URL.revokeObjectURL(resizerState.resultPreviewUrl);
+        revokeResizerPreviewUrl();
         resizerState.resultPreviewUrl = prevUrl;
         resizerState.dimsText = imgOut.width + ' × ' + imgOut.height + ' px · JPEG';
       }
+      if (croppedWorking && croppedWorking !== resizerState.pageCanvases[0]) releaseCanvas(croppedWorking);
 
       resizerState.finalBytes = resizerState.resultBlob.size;
       resizerState.rangeText = minKb + ' KB – ' + maxKb + ' KB';
@@ -1216,8 +1348,24 @@
     resultPdfBlob: null,
     resultPreviewUrl: '',
     resultMeta: '',
-    resultStamp: ''
+    resultStamp: '',
+    loadSeq: 0,
+    buildSeq: 0,
+    rebuildTimer: 0
   };
+
+  function schedulePassportRebuild(delay) {
+    clearTimeout(passportState.rebuildTimer);
+    passportState.rebuildTimer = setTimeout(function () {
+      rebuildPassportSheet();
+    }, delay || 150);
+  }
+
+  function releasePassportSlot(sl) {
+    if (!sl) return;
+    if (sl.thumbUrl) { try { URL.revokeObjectURL(sl.thumbUrl); } catch (_) {} sl.thumbUrl = ''; }
+    if (sl.baseCanvas) { releaseCanvas(sl.baseCanvas); sl.baseCanvas = null; }
+  }
 
   function ppFormatTodayDdMmYyyy() {
     var d = new Date();
@@ -1235,10 +1383,9 @@
     strip.style.display = 'flex';
     strip.innerHTML = passportState.slots.map(function (sl, idx) {
       var active = idx === passportState.activeSlotIdx;
-      var thumb = E.stepResizeCanvas(sl.baseCanvas, 80, Math.max(40, Math.round(80 * (sl.baseCanvas.height / Math.max(1, sl.baseCanvas.width)))));
       return '<div class="relative shrink-0 p-1 rounded-xl border-2 ' + (active ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white') + '">' +
         '<button type="button" data-pp-slot="' + idx + '" class="block text-center">' +
-          '<img src="' + thumb.toDataURL('image/jpeg', 0.72) + '" class="w-12 h-14 object-cover rounded-lg" alt="Photo ' + (idx + 1) + '" />' +
+          '<img src="' + esc(sl.thumbUrl || '') + '" class="w-12 h-14 object-cover rounded-lg" alt="Photo ' + (idx + 1) + '" />' +
           '<span class="block text-[10px] font-bold text-slate-700 mt-0.5">' + sl.copies + 'x</span>' +
         '</button>' +
         '<button type="button" data-pp-del-slot="' + idx + '" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow" aria-label="हटाएं">×</button>' +
@@ -1256,7 +1403,8 @@
         e.stopPropagation();
         var idx = parseInt(b.dataset.ppDelSlot, 10);
         if (passportState.slots.length <= 1) return;
-        passportState.slots.splice(idx, 1);
+        var removed = passportState.slots.splice(idx, 1)[0];
+        releasePassportSlot(removed);
         passportState.activeSlotIdx = Math.max(0, Math.min(passportState.activeSlotIdx, passportState.slots.length - 1));
         rebuildPassportSheet();
       };
@@ -1264,13 +1412,29 @@
   }
 
   async function addPassportPhotoFile(file, asExtraSlot) {
+    var seq = ++passportState.loadSeq;
     var loader = $('ppLoadingBanner');
     if (loader) loader.style.display = 'flex';
     try {
-      var loaded = await E.loadSourcePages(file);
+      var loaded = await E.loadSourcePages(file, { maxPages: 1, destroyDoc: true });
+      destroyPdfDoc(loaded.pdfDoc);
+      if (seq !== passportState.loadSeq) {
+        loaded.canvases.forEach(releaseCanvas);
+        return;
+      }
       var canvas = loaded.canvases[0];
+      var th = E.stepResizeCanvas(canvas, 80, Math.max(40, Math.round(80 * (canvas.height / Math.max(1, canvas.width)))));
+      var thBlob = await E.canvasToBlob(th, 'image/jpeg', 0.72);
+      releaseCanvas(th);
+      var thumbUrl = URL.createObjectURL(thBlob);
+      if (seq !== passportState.loadSeq) {
+        URL.revokeObjectURL(thumbUrl);
+        releaseCanvas(canvas);
+        return;
+      }
       var slot = {
         baseCanvas: canvas,
+        thumbUrl: thumbUrl,
         corners: E.cloneCorners(E.FULL_FRAME_CORNERS),
         rotation: 0,
         aspectHint: passportState.sizeKey === '50x50' ? '1:1' : 'free',
@@ -1280,6 +1444,7 @@
         passportState.slots.push(slot);
         passportState.activeSlotIdx = passportState.slots.length - 1;
       } else {
+        passportState.slots.forEach(releasePassportSlot);
         passportState.slots = [slot];
         passportState.activeSlotIdx = 0;
       }
@@ -1287,16 +1452,20 @@
       if ($('ppWorkspace')) $('ppWorkspace').style.display = 'block';
       await rebuildPassportSheet();
     } catch (err) {
-      alert('फ़ोटो लोड नहीं हो सकी: ' + (err.message || err));
+      if (seq === passportState.loadSeq) alert('फ़ोटो लोड नहीं हो सकी: ' + (err.message || err));
     } finally {
-      if (loader) loader.style.display = 'none';
+      if (loader && seq === passportState.loadSeq) loader.style.display = 'none';
     }
   }
 
   async function rebuildPassportSheet() {
     if (!passportState.slots.length) return;
+    var seq = ++passportState.buildSeq;
     var cap = E.getPassportCapacity(passportState.sizeKey, passportState.paper);
     var range = $('ppCountRange');
+    if (passportState.slots.length > passportState.totalCount) {
+      passportState.totalCount = Math.min(cap.max, passportState.slots.length);
+    }
     if (range) {
       range.max = String(cap.max);
       if (passportState.totalCount > cap.max) passportState.totalCount = cap.max;
@@ -1313,20 +1482,20 @@
         : 'py-2.5 px-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition tap-tactile';
     }
 
-    if (passportState.slots.length === 1) {
-      passportState.slots[0].copies = Math.min(cap.max, Math.max(1, passportState.totalCount));
+    var activeSlots = passportState.slots.slice(0, cap.max);
+    if (activeSlots.length === 1) {
+      activeSlots[0].copies = Math.min(cap.max, Math.max(1, passportState.totalCount));
     } else {
-      // Split copies cleanly across slots up to cap.max when multi-photo is used
-      var each = Math.max(1, Math.floor(passportState.totalCount / passportState.slots.length));
-      passportState.slots.forEach(function (sl, i) {
-        sl.copies = (i === 0)
-          ? Math.max(1, passportState.totalCount - each * (passportState.slots.length - 1))
-          : each;
+      var targetTotal = Math.min(cap.max, Math.max(activeSlots.length, passportState.totalCount));
+      var baseEach = Math.floor(targetTotal / activeSlots.length);
+      var rem = targetTotal - baseEach * activeSlots.length;
+      activeSlots.forEach(function (sl, i) {
+        sl.copies = baseEach + (i < rem ? 1 : 0);
       });
     }
     renderPassportSlotsStrip();
 
-    var prepared = passportState.slots.map(function (sl) {
+    var prepared = activeSlots.map(function (sl) {
       var cropped = E.applyCropAndRotate(sl.baseCanvas, sl.corners, sl.rotation, { aspectHint: sl.aspectHint || 'free' });
       var tile = E.renderPassportTile(cropped, {
         sizeKey: passportState.sizeKey,
@@ -1336,6 +1505,7 @@
         contrast: passportState.contrast,
         border: passportState.border
       });
+      if (cropped !== sl.baseCanvas) releaseCanvas(cropped);
       return { tileCanvas: tile, copies: sl.copies };
     });
 
@@ -1343,23 +1513,30 @@
       sizeKey: passportState.sizeKey,
       paper: passportState.paper
     });
+    prepared.forEach(function (p) { releaseCanvas(p.tileCanvas); });
 
     var stamp = dateStamp();
-    passportState.resultStamp = stamp;
-    passportState.resultJpgBlob = await E.canvasToBlob(composed.sheetCanvas, 'image/jpeg', 0.94);
-
+    var jpgBlob = await E.canvasToBlob(composed.sheetCanvas, 'image/jpeg', 0.94);
     var pdfSource = passportState.paper === 'a4' ? composed.sheetCanvas : E.rotateCanvasClockwise(composed.sheetCanvas, 90);
+    var pdfW = pdfSource.width, pdfH = pdfSource.height;
     var jpgBytes = await E.canvasToJpegBytes(pdfSource, 0.94);
+    if (pdfSource !== composed.sheetCanvas) releaseCanvas(pdfSource);
+    releaseCanvas(composed.sheetCanvas);
+    if (seq !== passportState.buildSeq) return;
+
     var pageWpt = passportState.paper === 'a4' ? 595.28 : 288.0;
     var pageHpt = passportState.paper === 'a4' ? 841.89 : 432.0;
     var pdfBytes = E.buildPdfFromJpegPages([{
       jpegBytes: jpgBytes,
-      imgW: pdfSource.width,
-      imgH: pdfSource.height,
+      imgW: pdfW,
+      imgH: pdfH,
       pageWpt: pageWpt,
       pageHpt: pageHpt
     }], { pageMode: 'fit' });
-    passportState.resultPdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+
+    passportState.resultStamp = stamp;
+    passportState.resultJpgBlob = jpgBlob;
+    passportState.resultPdfBlob = toPdfBlob(pdfBytes);
 
     if (passportState.resultPreviewUrl) URL.revokeObjectURL(passportState.resultPreviewUrl);
     passportState.resultPreviewUrl = URL.createObjectURL(passportState.resultJpgBlob);
@@ -1389,8 +1566,28 @@
     resultJpgBlob: null,
     resultPdfBlob: null,
     resultPreviewUrl: '',
-    resultStamp: ''
+    resultStamp: '',
+    sigVersion: 0,
+    cleanedSigCache: { key: '', canvas: null },
+    loadSeq: 0,
+    sigLoadSeq: 0,
+    buildSeq: 0,
+    rebuildTimer: 0
   };
+
+  function scheduleSaRebuild(delay) {
+    clearTimeout(selfAttestState.rebuildTimer);
+    selfAttestState.rebuildTimer = setTimeout(function () {
+      renderSelfAttestedPreview();
+    }, delay || 150);
+  }
+
+  function clearSaCleanedSigCache() {
+    if (selfAttestState.cleanedSigCache.canvas) {
+      releaseCanvas(selfAttestState.cleanedSigCache.canvas);
+    }
+    selfAttestState.cleanedSigCache = { key: '', canvas: null };
+  }
 
   function hasDrawnInk(padCanvas) {
     if (!padCanvas || !selfAttestState.hasDrawnStroke) return false;
@@ -1403,6 +1600,8 @@
     var ctx = c.getContext('2d');
     ctx.clearRect(0, 0, c.width, c.height);
     selfAttestState.hasDrawnStroke = false;
+    selfAttestState.sigVersion++;
+    clearSaCleanedSigCache();
     renderSelfAttestedPreview();
   }
 
@@ -1445,6 +1644,8 @@
     var endStroke = function () {
       if (!drawing) return;
       drawing = false;
+      selfAttestState.sigVersion++;
+      clearSaCleanedSigCache();
       renderSelfAttestedPreview();
     };
     c.addEventListener('pointerup', endStroke);
@@ -1452,8 +1653,15 @@
   }
 
   async function loadSaPhotoFile(file) {
+    var seq = ++selfAttestState.loadSeq;
     try {
-      var loaded = await E.loadSourcePages(file);
+      var loaded = await E.loadSourcePages(file, { maxPages: 1, destroyDoc: true });
+      destroyPdfDoc(loaded.pdfDoc);
+      if (seq !== selfAttestState.loadSeq) {
+        loaded.canvases.forEach(releaseCanvas);
+        return;
+      }
+      if (selfAttestState.baseCanvas) releaseCanvas(selfAttestState.baseCanvas);
       selfAttestState.baseCanvas = loaded.canvases[0];
       selfAttestState.corners = E.cloneCorners(E.FULL_FRAME_CORNERS);
       selfAttestState.rotation = 0;
@@ -1462,27 +1670,37 @@
       if ($('saEmptyState')) $('saEmptyState').style.display = 'none';
       await renderSelfAttestedPreview();
     } catch (err) {
-      alert('फ़ोटो लोड नहीं हुई: ' + (err.message || err));
+      if (seq === selfAttestState.loadSeq) alert('फ़ोटो लोड नहीं हुई: ' + (err.message || err));
     }
   }
 
   async function loadSaSigImageFile(file) {
+    var seq = ++selfAttestState.sigLoadSeq;
     try {
-      var loaded = await E.loadSourcePages(file);
+      var loaded = await E.loadSourcePages(file, { maxPages: 1, destroyDoc: true });
+      destroyPdfDoc(loaded.pdfDoc);
+      if (seq !== selfAttestState.sigLoadSeq) {
+        loaded.canvases.forEach(releaseCanvas);
+        return;
+      }
+      if (selfAttestState.uploadedSigCanvas) releaseCanvas(selfAttestState.uploadedSigCanvas);
       selfAttestState.uploadedSigCanvas = loaded.canvases[0];
       selfAttestState.sigMode = 'upload';
+      selfAttestState.sigVersion++;
+      clearSaCleanedSigCache();
       if ($('saSigStatusBadge')) {
         $('saSigStatusBadge').textContent = 'साइन फोटो सेट: ' + file.name;
         $('saSigStatusBadge').style.display = 'inline-flex';
       }
       await renderSelfAttestedPreview();
     } catch (err) {
-      alert('सिग्नेचर फोटो लोड नहीं हुई: ' + (err.message || err));
+      if (seq === selfAttestState.sigLoadSeq) alert('सिग्नेचर फोटो लोड नहीं हुई: ' + (err.message || err));
     }
   }
 
   async function renderSelfAttestedPreview() {
     if (!selfAttestState.baseCanvas) return;
+    var seq = ++selfAttestState.buildSeq;
     var cropped = E.applyCropAndRotate(
       selfAttestState.baseCanvas,
       selfAttestState.corners,
@@ -1491,10 +1709,26 @@
     );
 
     var sigSrc = null;
+    var cleanSigBg = false;
     if (selfAttestState.sigMode === 'upload' && selfAttestState.uploadedSigCanvas) {
       sigSrc = selfAttestState.uploadedSigCanvas;
+      cleanSigBg = true;
     } else if (hasDrawnInk($('saSigCanvas'))) {
       sigSrc = $('saSigCanvas');
+      cleanSigBg = false;
+    }
+    var cleanedSig = null;
+    if (sigSrc && typeof E.cleanSignatureCanvas === 'function') {
+      var ck = selfAttestState.sigMode + ':' + selfAttestState.sigVersion + ':' + selfAttestState.inkColor;
+      if (selfAttestState.cleanedSigCache.key === ck && selfAttestState.cleanedSigCache.canvas) {
+        cleanedSig = selfAttestState.cleanedSigCache.canvas;
+      } else {
+        cleanedSig = E.cleanSignatureCanvas(sigSrc, { removeBg: cleanSigBg, inkColor: selfAttestState.inkColor });
+        clearSaCleanedSigCache();
+        selfAttestState.cleanedSigCache = { key: ck, canvas: cleanedSig };
+      }
+      sigSrc = cleanedSig;
+      cleanSigBg = false;
     }
 
     var outCanvas = E.composeSelfAttestedPhoto(cropped, {
@@ -1504,18 +1738,28 @@
       labelText: selfAttestState.labelText,
       dateText: selfAttestState.dateText,
       sigCanvas: sigSrc,
-      cleanSigBg: selfAttestState.sigMode === 'upload',
+      cleanSigBg: cleanSigBg,
       border: true
     });
+    if (cropped !== selfAttestState.baseCanvas) releaseCanvas(cropped);
 
     var stamp = dateStamp();
-    selfAttestState.resultStamp = stamp;
-    selfAttestState.resultJpgBlob = await E.canvasToBlob(outCanvas, 'image/jpeg', 0.94);
+    var jpgBlob = await E.canvasToBlob(outCanvas, 'image/jpeg', 0.94);
     var jpgBytes = await E.canvasToJpegBytes(outCanvas, 0.94);
+    if (seq !== selfAttestState.buildSeq) {
+      releaseCanvas(outCanvas);
+      return;
+    }
     var pdfBytes = E.buildPdfFromJpegPages([{
       jpegBytes: jpgBytes, imgW: outCanvas.width, imgH: outCanvas.height, dpi: 300
     }], { pageMode: 'a4', marginPt: 36 });
-    selfAttestState.resultPdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+
+    if (selfAttestState.lastOutCanvas && selfAttestState.lastOutCanvas !== outCanvas) {
+      releaseCanvas(selfAttestState.lastOutCanvas);
+    }
+    selfAttestState.resultStamp = stamp;
+    selfAttestState.resultJpgBlob = jpgBlob;
+    selfAttestState.resultPdfBlob = toPdfBlob(pdfBytes);
     selfAttestState.lastOutCanvas = outCanvas;
 
     if (selfAttestState.resultPreviewUrl) URL.revokeObjectURL(selfAttestState.resultPreviewUrl);
@@ -1523,6 +1767,396 @@
     if ($('saPreviewImg')) $('saPreviewImg').src = selfAttestState.resultPreviewUrl;
     if ($('saDimsBadge')) $('saDimsBadge').textContent = outCanvas.width + ' × ' + outCanvas.height + ' px · ' + formatKb(selfAttestState.resultJpgBlob.size);
     if ($('saResultCard')) $('saResultCard').style.display = 'block';
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. PDF TO JPG / PNG CONVERTER STATE & LOGIC
+  // ---------------------------------------------------------------------------
+  var p2iState = {
+    file: null,
+    name: '',
+    pdfDoc: null,
+    format: 'jpeg', // 'jpeg' | 'png'
+    scale: 2.0833,  // 2.0833 = 150 DPI, 2.7778 = 200 DPI, 4.1667 = 300 DPI
+    needsPassword: false,
+    results: [],    // { pageNum, blob, url, filename, size }
+    loadSeq: 0,
+    runSeq: 0,
+    downloadTimers: []
+  };
+
+  function clearP2iDownloadTimers() {
+    if (p2iState.downloadTimers && p2iState.downloadTimers.length) {
+      p2iState.downloadTimers.forEach(function (t) { clearTimeout(t); });
+      p2iState.downloadTimers = [];
+    }
+  }
+
+  function revokeP2iUrls() {
+    clearP2iDownloadTimers();
+    p2iState.results.forEach(function (r) {
+      if (r.url) { try { URL.revokeObjectURL(r.url); } catch (_) {} }
+    });
+    p2iState.results = [];
+  }
+
+  function resetP2iTool() {
+    p2iState.loadSeq++;
+    p2iState.runSeq++;
+    revokeP2iUrls();
+    destroyPdfDoc(p2iState.pdfDoc);
+    p2iState = { file: null, name: '', pdfDoc: null, format: 'jpeg', scale: 2.0833, needsPassword: false, results: [], loadSeq: p2iState.loadSeq, runSeq: p2iState.runSeq, downloadTimers: [] };
+    if ($('p2iFileInput')) $('p2iFileInput').value = '';
+    if ($('p2iEmptyState')) $('p2iEmptyState').style.display = 'block';
+    if ($('p2iWorkspace')) $('p2iWorkspace').style.display = 'none';
+    if ($('p2iPwdBox')) $('p2iPwdBox').style.display = 'none';
+    if ($('p2iPwdInput')) { $('p2iPwdInput').value = ''; $('p2iPwdInput').type = 'password'; }
+    if ($('p2iPwdToggleBtn')) $('p2iPwdToggleBtn').textContent = 'देखें';
+    if ($('p2iErrorBox')) $('p2iErrorBox').style.display = 'none';
+    if ($('p2iProgressBox')) $('p2iProgressBox').style.display = 'none';
+    if ($('p2iResultsCard')) $('p2iResultsCard').style.display = 'none';
+    if ($('p2iResultsGrid')) $('p2iResultsGrid').innerHTML = '';
+    setNoticeText('p2iTruncNote', '');
+    if ($('p2iConvertBtn')) $('p2iConvertBtn').disabled = false;
+  }
+
+  async function loadP2iPdfFile(file) {
+    if (!file) return;
+    var seq = ++p2iState.loadSeq;
+    p2iState.runSeq++;
+    revokeP2iUrls();
+    destroyPdfDoc(p2iState.pdfDoc);
+    p2iState.pdfDoc = null;
+    if ($('p2iErrorBox')) $('p2iErrorBox').style.display = 'none';
+    if ($('p2iResultsCard')) $('p2iResultsCard').style.display = 'none';
+    if ($('p2iProgressBox')) $('p2iProgressBox').style.display = 'none';
+    setNoticeText('p2iTruncNote', '');
+    try {
+      p2iState.file = file;
+      p2iState.name = file.name || 'document.pdf';
+      p2iState.needsPassword = false;
+      if ($('p2iEmptyState')) $('p2iEmptyState').style.display = 'none';
+      if ($('p2iWorkspace')) $('p2iWorkspace').style.display = 'block';
+      if ($('p2iFileNameTxt')) $('p2iFileNameTxt').textContent = p2iState.name + ' (' + formatKb(file.size) + ')';
+
+      if (global.pdfjsLib) {
+        var buf = await file.arrayBuffer();
+        if (seq !== p2iState.loadSeq) return;
+        try {
+          var doc = await global.pdfjsLib.getDocument({ data: buf }).promise;
+          if (seq !== p2iState.loadSeq) { destroyPdfDoc(doc); return; }
+          p2iState.pdfDoc = doc;
+          if ($('p2iPwdBox')) $('p2iPwdBox').style.display = 'none';
+          var nPages = doc.numPages || 1;
+          if ($('p2iPageInfoTxt')) $('p2iPageInfoTxt').textContent = nPages + ' पेज मिले — Format चुनकर बदलें';
+          if (nPages > 50) setNoticeText('p2iTruncNote', 'नोट: पहले 50 / ' + nPages + ' पेज ही JPG/PNG में बदले जाएंगे।');
+        } catch (probeErr) {
+          if (seq !== p2iState.loadSeq) return;
+          if (probeErr && probeErr.name === 'PasswordException') {
+            p2iState.needsPassword = true;
+            if ($('p2iPwdBox')) $('p2iPwdBox').style.display = 'block';
+            if ($('p2iPageInfoTxt')) $('p2iPageInfoTxt').textContent = 'यह PDF पासवर्ड से लॉक है — नीचे पासवर्ड लिखें';
+          } else {
+            throw probeErr;
+          }
+        }
+      }
+    } catch (err) {
+      if (seq === p2iState.loadSeq && $('p2iErrorBox')) {
+        $('p2iErrorBox').style.display = 'block';
+        $('p2iErrorBox').textContent = 'PDF खुल नहीं पाई। कृपया सही PDF चुनें।';
+      }
+    }
+  }
+
+  function renderP2iResults() {
+    var grid = $('p2iResultsGrid');
+    if (!grid) return;
+    var extLbl = (p2iState.format === 'png') ? 'PNG' : 'JPG';
+    if ($('p2iResultsSummary')) {
+      $('p2iResultsSummary').textContent = p2iState.results.length + ' पेज ' + extLbl + ' में तैयार ✓';
+    }
+    var html = p2iState.results.map(function (r, idx) {
+      return '<div class="bg-white border border-slate-200 rounded-xl p-2 space-y-2 shadow-2xs">' +
+        '<div class="bg-slate-100 rounded-lg overflow-hidden flex items-center justify-center h-36 p-1">' +
+          '<img src="' + r.url + '" alt="Page ' + r.pageNum + '" class="max-h-full max-w-full object-contain rounded" />' +
+        '</div>' +
+        '<div class="flex items-center justify-between text-[11px]">' +
+          '<span class="font-black text-slate-800">पेज ' + r.pageNum + '</span>' +
+          '<span class="font-mono text-slate-500">' + formatKb(r.size) + '</span>' +
+        '</div>' +
+        '<div class="grid grid-cols-3 gap-1">' +
+          '<button type="button" data-p2i-dl="' + idx + '" class="py-1.5 px-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black rounded-lg transition">Save</button>' +
+          '<button type="button" data-p2i-print="' + idx + '" class="py-1.5 px-1 bg-brand-600 hover:bg-brand-500 text-white text-[10px] font-black rounded-lg transition">Print</button>' +
+          '<button type="button" data-p2i-drop="' + idx + '" class="py-1.5 px-1 bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-black rounded-lg transition">PC</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    grid.innerHTML = html;
+
+    grid.querySelectorAll('[data-p2i-dl]').forEach(function (b) {
+      b.onclick = function () {
+        var item = p2iState.results[parseInt(b.dataset.p2iDl, 10)];
+        if (item) triggerBlobDownload(item.blob, item.filename);
+      };
+    });
+    grid.querySelectorAll('[data-p2i-print]').forEach(function (b) {
+      b.onclick = function () {
+        var item = p2iState.results[parseInt(b.dataset.p2iPrint, 10)];
+        if (!item || !global.cyberprintQueueFile) return;
+        var mime = (p2iState.format === 'png') ? 'image/png' : 'image/jpeg';
+        global.cyberprintQueueFile(new File([item.blob], item.filename, { type: mime }), { paper: 'A4' });
+      };
+    });
+    grid.querySelectorAll('[data-p2i-drop]').forEach(function (b) {
+      b.onclick = function () {
+        var item = p2iState.results[parseInt(b.dataset.p2iDrop, 10)];
+        if (!item || !global.cyberprintDropFile) return;
+        var mime = (p2iState.format === 'png') ? 'image/png' : 'image/jpeg';
+        global.cyberprintDropFile(new File([item.blob], item.filename, { type: mime }));
+      };
+    });
+    if ($('p2iResultsCard')) $('p2iResultsCard').style.display = 'block';
+  }
+
+  async function runP2iConvert() {
+    if (!p2iState.file) return;
+    var seq = ++p2iState.runSeq;
+    var errBox = $('p2iErrorBox');
+    var progBox = $('p2iProgressBox');
+    var progTxt = $('p2iProgressTxt');
+    var runBtn = $('p2iConvertBtn');
+    var fmt = $('p2iFormatSelect') ? $('p2iFormatSelect').value : 'jpeg';
+    var scale = $('p2iDpiSelect') ? parseFloat($('p2iDpiSelect').value || '2.0833') : 2.0833;
+    var pwd = $('p2iPwdInput') ? $('p2iPwdInput').value : '';
+    p2iState.format = (fmt === 'png') ? 'png' : 'jpeg';
+    p2iState.scale = scale;
+
+    revokeP2iUrls();
+    setNoticeText('p2iTruncNote', '');
+    if (errBox) errBox.style.display = 'none';
+    if ($('p2iResultsCard')) $('p2iResultsCard').style.display = 'none';
+    if (progBox) progBox.style.display = 'flex';
+    if (progTxt) progTxt.textContent = 'PDF लोड हो रही है...';
+    if (runBtn) runBtn.disabled = true;
+
+    try {
+      if (!global.pdfjsLib) throw new Error('PDF engine not loaded');
+      var doc = p2iState.pdfDoc;
+      if (!doc || p2iState.needsPassword) {
+        var buf = await p2iState.file.arrayBuffer();
+        if (seq !== p2iState.runSeq) return;
+        var opts = { data: buf };
+        if (pwd) opts.password = pwd;
+        var nextDoc = await global.pdfjsLib.getDocument(opts).promise;
+        if (seq !== p2iState.runSeq) { destroyPdfDoc(nextDoc); return; }
+        if (doc && doc !== nextDoc) destroyPdfDoc(doc);
+        doc = nextDoc;
+        p2iState.pdfDoc = doc;
+      }
+      p2iState.needsPassword = false;
+      if ($('p2iPwdBox')) $('p2iPwdBox').style.display = 'none';
+
+      var numPages = doc.numPages || 1;
+      var total = Math.min(50, numPages);
+      if (numPages > 50) setNoticeText('p2iTruncNote', 'नोट: पहले 50 / ' + numPages + ' पेज ही बदले जाएंगे।');
+      var maxDim = 3200;
+      var mime = (p2iState.format === 'png') ? 'image/png' : 'image/jpeg';
+      var ext = (p2iState.format === 'png') ? '.png' : '.jpg';
+      var stem = String(p2iState.name || 'document').replace(/\.pdf$/i, '');
+
+      for (var p = 1; p <= total; p++) {
+        if (seq !== p2iState.runSeq) return;
+        if (progTxt) progTxt.textContent = 'पेज ' + p + '/' + total + ' बदला जा रहा है...';
+        var page = await doc.getPage(p);
+        var canvas = null;
+        try {
+          var baseVp = page.getViewport({ scale: 1 });
+          var clampedScale = Math.max(0.5, Math.min(scale, maxDim / Math.max(1, baseVp.width, baseVp.height)));
+          var vp = page.getViewport({ scale: clampedScale });
+          canvas = E.createCanvas(Math.max(1, Math.round(vp.width)), Math.max(1, Math.round(vp.height)));
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: ctx, viewport: vp }).promise;
+          var blob = await E.canvasToBlob(canvas, mime, 0.92);
+          if (seq !== p2iState.runSeq) return;
+          p2iState.results.push({
+            pageNum: p,
+            blob: blob,
+            url: URL.createObjectURL(blob),
+            filename: stem + '_page' + p + ext,
+            size: blob.size
+          });
+        } finally {
+          if (canvas) releaseCanvas(canvas);
+          if (page && typeof page.cleanup === 'function') { try { page.cleanup(); } catch (_) {} }
+        }
+      }
+      if (progBox) progBox.style.display = 'none';
+      if (runBtn) runBtn.disabled = false;
+      renderP2iResults();
+    } catch (err) {
+      if (seq !== p2iState.runSeq) return;
+      if (progBox) progBox.style.display = 'none';
+      if (runBtn) runBtn.disabled = false;
+      if (errBox) {
+        errBox.style.display = 'block';
+        if (err && err.name === 'PasswordException') {
+          p2iState.needsPassword = true;
+          if ($('p2iPwdBox')) $('p2iPwdBox').style.display = 'block';
+          errBox.textContent = pwd ? 'गलत पासवर्ड! सही पासवर्ड डालें।' : 'यह PDF पासवर्ड से लॉक है। ऊपर पासवर्ड लिखें।';
+        } else {
+          errBox.textContent = 'Convert नहीं हो सका: ' + (err && err.message ? err.message : err);
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. PDF PASSWORD UNLOCK STATE & LOGIC
+  // ---------------------------------------------------------------------------
+  var unlockState = {
+    file: null,
+    name: '',
+    resultBlob: null,
+    resultFile: null,
+    resultFilename: '',
+    pageCount: 0,
+    loadSeq: 0,
+    runSeq: 0
+  };
+
+  function resetUnlockTool() {
+    unlockState.loadSeq++;
+    unlockState.runSeq++;
+    unlockState = { file: null, name: '', resultBlob: null, resultFile: null, resultFilename: '', pageCount: 0, loadSeq: unlockState.loadSeq, runSeq: unlockState.runSeq };
+    if ($('unlockFileInput')) $('unlockFileInput').value = '';
+    if ($('unlockEmptyState')) $('unlockEmptyState').style.display = 'block';
+    if ($('unlockWorkspace')) $('unlockWorkspace').style.display = 'none';
+    if ($('unlockResultCard')) $('unlockResultCard').style.display = 'none';
+    if ($('unlockErrorBox')) $('unlockErrorBox').style.display = 'none';
+    if ($('unlockProgressBox')) $('unlockProgressBox').style.display = 'none';
+    if ($('unlockPasswordInput')) {
+      $('unlockPasswordInput').value = '';
+      $('unlockPasswordInput').type = 'password';
+    }
+    if ($('unlockTogglePwdBtn')) $('unlockTogglePwdBtn').textContent = 'देखें';
+    if ($('unlockRunBtn')) $('unlockRunBtn').disabled = false;
+  }
+
+  async function loadUnlockPdfFile(file) {
+    if (!file) return;
+    var seq = ++unlockState.loadSeq;
+    unlockState.runSeq++;
+    if ($('unlockErrorBox')) $('unlockErrorBox').style.display = 'none';
+    if ($('unlockResultCard')) $('unlockResultCard').style.display = 'none';
+    if ($('unlockProgressBox')) $('unlockProgressBox').style.display = 'none';
+    try {
+      unlockState.file = file;
+      unlockState.name = file.name || 'document.pdf';
+      unlockState.resultBlob = null;
+      unlockState.resultFile = null;
+      if ($('unlockEmptyState')) $('unlockEmptyState').style.display = 'none';
+      if ($('unlockWorkspace')) $('unlockWorkspace').style.display = 'block';
+      if ($('unlockFileNameTxt')) $('unlockFileNameTxt').textContent = unlockState.name + ' (' + formatKb(file.size) + ')';
+      if ($('unlockStatusHint')) $('unlockStatusHint').textContent = 'PDF जांची जा रही है...';
+
+      // Quick probe whether the PDF actually requires a password
+      if (global.pdfjsLib) {
+        var buf = await file.arrayBuffer();
+        if (seq !== unlockState.loadSeq) return;
+        var probeDoc = null;
+        try {
+          probeDoc = await global.pdfjsLib.getDocument({ data: buf }).promise;
+          if (seq !== unlockState.loadSeq) return;
+          if ($('unlockStatusHint')) $('unlockStatusHint').textContent = 'यह PDF पहले से अनलॉक है (' + (probeDoc.numPages || 1) + ' पेज) — आप चाहें तो फिर भी नई कॉपी बना सकते हैं';
+        } catch (probeErr) {
+          if (seq !== unlockState.loadSeq) return;
+          if (probeErr && probeErr.name === 'PasswordException') {
+            if ($('unlockStatusHint')) $('unlockStatusHint').textContent = 'यह PDF पासवर्ड से लॉक है — अनलॉक करने के लिए नीचे पासवर्ड लिखें';
+          } else {
+            if ($('unlockStatusHint')) $('unlockStatusHint').textContent = 'PDF पढ़ने में दिक्कत आई — फ़ाइल सही होने की जांच करें';
+            if ($('unlockErrorBox')) {
+              $('unlockErrorBox').style.display = 'block';
+              $('unlockErrorBox').textContent = 'यह PDF खुल नहीं सकी: ' + (probeErr && probeErr.message ? probeErr.message : 'कृपया दूसरी PDF चुनें।');
+            }
+          }
+        } finally {
+          destroyPdfDoc(probeDoc);
+        }
+      }
+      if ($('unlockPasswordInput')) {
+        $('unlockPasswordInput').value = '';
+        try { $('unlockPasswordInput').focus(); } catch (_) {}
+      }
+    } catch (err) {
+      if (seq === unlockState.loadSeq && $('unlockErrorBox')) {
+        $('unlockErrorBox').style.display = 'block';
+        $('unlockErrorBox').textContent = 'PDF फ़ाइल खुल नहीं पाई। कृपया सही PDF चुनें।';
+      }
+    }
+  }
+
+  async function runUnlockPdfTool() {
+    if (!unlockState.file) return;
+    var seq = ++unlockState.runSeq;
+    var pwd = $('unlockPasswordInput') ? $('unlockPasswordInput').value : '';
+    var errBox = $('unlockErrorBox');
+    var progBox = $('unlockProgressBox');
+    var progTxt = $('unlockProgressTxt');
+    var runBtn = $('unlockRunBtn');
+    if (errBox) errBox.style.display = 'none';
+    if ($('unlockResultCard')) $('unlockResultCard').style.display = 'none';
+    if (progBox) progBox.style.display = 'flex';
+    if (progTxt) progTxt.textContent = 'पासवर्ड जांचा जा रहा है...';
+    if (runBtn) runBtn.disabled = true;
+
+    var unlockedDoc = null;
+    try {
+      if (!global.pdfjsLib) throw new Error('PDF engine not loaded');
+      var buf = await unlockState.file.arrayBuffer();
+      if (seq !== unlockState.runSeq) return;
+      var opts = { data: buf };
+      if (pwd) opts.password = pwd;
+      unlockedDoc = await global.pdfjsLib.getDocument(opts).promise;
+      if (seq !== unlockState.runSeq) return;
+      var rebuilt = await E.rebuildUnlockedPdfFromDoc(unlockedDoc, unlockState.name, {
+        destroyDoc: true,
+        onProgress: function (p, total) {
+          if (progTxt) progTxt.textContent = 'पेज अनलॉक हो रहा है (' + p + '/' + total + ')...';
+        }
+      });
+      unlockedDoc = null;
+      if (seq !== unlockState.runSeq) return;
+      unlockState.resultBlob = rebuilt.blob;
+      unlockState.resultFile = rebuilt.file;
+      unlockState.resultFilename = rebuilt.name;
+      unlockState.pageCount = rebuilt.pageCount;
+
+      if (progBox) progBox.style.display = 'none';
+      if (runBtn) runBtn.disabled = false;
+      if ($('unlockResultMeta')) {
+        var meta = rebuilt.pageCount + ' पेज • ' + formatKb(rebuilt.size) + ' • इमेज PDF (टेक्स्ट कॉपी योग्य नहीं)';
+        if (rebuilt.truncated) meta += ' • पहले ' + rebuilt.pageCount + '/' + rebuilt.totalPages + ' पेज';
+        $('unlockResultMeta').textContent = meta;
+      }
+      if ($('unlockResultCard')) $('unlockResultCard').style.display = 'block';
+    } catch (err) {
+      if (seq !== unlockState.runSeq) return;
+      if (progBox) progBox.style.display = 'none';
+      if (runBtn) runBtn.disabled = false;
+      if (errBox) {
+        errBox.style.display = 'block';
+        if (err && err.name === 'PasswordException') {
+          errBox.textContent = pwd ? 'गलत पासवर्ड! कृपया सही पासवर्ड डालकर दोबारा कोशिश करें।' : 'यह PDF पासवर्ड से लॉक है। कृपया ऊपर पासवर्ड लिखें।';
+        } else {
+          errBox.textContent = 'PDF अनलॉक नहीं हो सकी: ' + (err && err.message ? err.message : err);
+        }
+      }
+    } finally {
+      destroyPdfDoc(unlockedDoc);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1534,7 +2168,8 @@
     pageMode: 'fit', // 'fit' | 'a4'
     resultBlob: null,
     resultFilename: '',
-    resultMeta: ''
+    resultMeta: '',
+    loadSeq: 0
   };
 
   function renderPdfToolsList() {
@@ -1570,79 +2205,46 @@
         '</div>' +
       '</div>';
     }).join('');
-
-    listEl.querySelectorAll('[data-pdf-sel]').forEach(function (chk) {
-      chk.onchange = function () {
-        var i = parseInt(chk.dataset.pdfSel, 10);
-        if (pdfToolsState.pages[i]) pdfToolsState.pages[i].selected = chk.checked;
-        if ($('pdfToolsResultCard')) $('pdfToolsResultCard').style.display = 'none';
-        renderPdfToolsList();
-      };
-    });
-    listEl.querySelectorAll('[data-pdf-up]').forEach(function (b) {
-      b.onclick = function () {
-        var i = parseInt(b.dataset.pdfUp, 10);
-        if (i <= 0) return;
-        var t = pdfToolsState.pages[i - 1];
-        pdfToolsState.pages[i - 1] = pdfToolsState.pages[i];
-        pdfToolsState.pages[i] = t;
-        renderPdfToolsList();
-      };
-    });
-    listEl.querySelectorAll('[data-pdf-dn]').forEach(function (b) {
-      b.onclick = function () {
-        var i = parseInt(b.dataset.pdfDn, 10);
-        if (i >= pdfToolsState.pages.length - 1) return;
-        var t = pdfToolsState.pages[i + 1];
-        pdfToolsState.pages[i + 1] = pdfToolsState.pages[i];
-        pdfToolsState.pages[i] = t;
-        renderPdfToolsList();
-      };
-    });
-    listEl.querySelectorAll('[data-pdf-rot]').forEach(function (b) {
-      b.onclick = function () {
-        var i = parseInt(b.dataset.pdfRot, 10);
-        if (pdfToolsState.pages[i]) {
-          pdfToolsState.pages[i].rotationDeg = (pdfToolsState.pages[i].rotationDeg + 90) % 360;
-        }
-        renderPdfToolsList();
-      };
-    });
-    listEl.querySelectorAll('[data-pdf-del]').forEach(function (b) {
-      b.onclick = function () {
-        var i = parseInt(b.dataset.pdfDel, 10);
-        pdfToolsState.pages.splice(i, 1);
-        renderPdfToolsList();
-      };
-    });
   }
 
   async function addPdfToolsFiles(fileList) {
+    var seq = ++pdfToolsState.loadSeq;
     var loader = $('pdfToolsLoadingBanner');
     if (loader) loader.style.display = 'flex';
+    setNoticeText('pdfToolsTruncNote', '');
     try {
       var files = Array.prototype.slice.call(fileList || []);
+      var truncMsgs = [];
       for (var i = 0; i < files.length; i++) {
         var f = files[i];
-        var loaded = await E.loadSourcePages(f);
+        var loaded = await E.loadSourcePages(f, { maxPages: 25, destroyDoc: true });
+        destroyPdfDoc(loaded.pdfDoc);
+        if (seq !== pdfToolsState.loadSeq) {
+          loaded.canvases.forEach(releaseCanvas);
+          return;
+        }
+        if (loaded.truncated) truncMsgs.push(f.name + ': पहले 25 / ' + loaded.pageCount + ' पेज');
         loaded.canvases.forEach(function (c, idx) {
           var th = E.stepResizeCanvas(c, 96, Math.max(48, Math.round(96 * (c.height / Math.max(1, c.width)))));
+          var thumbUrl = th.toDataURL('image/jpeg', 0.72);
+          releaseCanvas(th);
           pdfToolsState.pages.push({
             sourceName: f.name,
             pageNum: idx + 1,
             canvas: c,
-            thumbUrl: th.toDataURL('image/jpeg', 0.72),
+            thumbUrl: thumbUrl,
             rotationDeg: 0,
             selected: true
           });
         });
       }
+      if (truncMsgs.length) setNoticeText('pdfToolsTruncNote', 'नोट: ' + truncMsgs.join(' • '));
       if ($('pdfToolsResultCard')) $('pdfToolsResultCard').style.display = 'none';
       renderPdfToolsList();
     } catch (err) {
-      alert('फ़ाइल लोड नहीं हो सकी: ' + (err.message || err));
+      if (seq === pdfToolsState.loadSeq) alert('फ़ाइल लोड नहीं हो सकी: ' + (err.message || err));
     } finally {
-      if (loader) loader.style.display = 'none';
+      if (loader && seq === pdfToolsState.loadSeq) loader.style.display = 'none';
     }
   }
 
@@ -1657,7 +2259,7 @@
         targetMaxKb: pdfToolsState.targetMaxKb,
         pageMode: pdfToolsState.pageMode
       });
-      pdfToolsState.resultBlob = new Blob([res.bytes], { type: 'application/pdf' });
+      pdfToolsState.resultBlob = toPdfBlob(res.bytes);
       pdfToolsState.resultFilename = 'merged_' + dateStamp() + '.pdf';
       pdfToolsState.resultMeta = res.pageCount + ' पेज PDF · ' + formatKb(pdfToolsState.resultBlob.size);
       if ($('pdfToolsResultMeta')) $('pdfToolsResultMeta').textContent = pdfToolsState.resultMeta;
@@ -1673,20 +2275,58 @@
   // ---------------------------------------------------------------------------
   // SUB-TOOL NAVIGATION & HTML TEMPLATE INJECTION
   // ---------------------------------------------------------------------------
+  function syncEasyBridgeUi() {
+    var active = !!(easyBridge && easyBridge.active);
+    if ($('toolsEasyReturnBar')) $('toolsEasyReturnBar').style.display = active ? 'flex' : 'none';
+    if ($('toolsSubNavStrip')) {
+      $('toolsSubNavStrip').style.display = (!active && activeSubTool !== 'hub') ? 'flex' : 'none';
+    }
+    ['scanEasyDoneBtn', 'idEasyDoneBtn', 'resizerEasyDoneBtn', 'pdfToolsEasyDoneBtn', 'ppEasyDoneBtn', 'saEasyDoneBtn', 'unlockEasyDoneBtn'].forEach(function (btnId) {
+      var b = $(btnId);
+      if (b) b.style.display = active ? 'flex' : 'none';
+    });
+    ['scanEasyHideActions', 'idEasyHideActions', 'resizerEasyHideActions', 'pdfToolsEasyHideActions', 'ppEasyHideActions', 'saEasyHideActions', 'unlockEasyHideActions'].forEach(function (wrapId) {
+      var w = $(wrapId);
+      if (w) w.style.display = active ? 'none' : 'grid';
+    });
+  }
+
+  function finishEasyBridge(file) {
+    var cb = easyBridge.onDone;
+    easyBridge.active = false;
+    easyBridge.onDone = null;
+    syncEasyBridgeUi();
+    if (typeof cb === 'function') cb(file || null);
+    else if (typeof global.cyberprintReturnEditedFile === 'function') global.cyberprintReturnEditedFile(file || null);
+  }
+
+  var _switchingForLive = false;
   function switchSubTool(sub) {
     if (sub === 'live-scanner' || sub === 'live-id' || sub === 'live-single') {
       var launchMode = sub === 'live-id' ? 'id_dual' : (sub === 'live-single' ? 'single_card' : 'doc_a4');
       var targetSub = sub === 'live-scanner' ? 'scanner' : 'id-joiner';
       if (sub === 'live-id') idState.sideMode = 'dual';
       if (sub === 'live-single') idState.sideMode = 'single';
-      switchSubTool(targetSub);
+      _switchingForLive = true;
+      try {
+        switchSubTool(targetSub);
+      } finally {
+        _switchingForLive = false;
+      }
       if (sub === 'live-id' || sub === 'live-single') renderIdJoinerUI();
       openLiveScanner({ mode: launchMode, sourceTool: targetSub });
       return;
     }
 
+    if (!_switchingForLive && liveState.open) {
+      stopLiveScanner();
+    }
+
     activeSubTool = sub || 'hub';
-    var views = ['Hub', 'Scanner', 'Id', 'Resizer', 'Passport', 'SelfAttest', 'Pdf'];
+    if (activeSubTool !== 'hub') {
+      ensureSubToolMounted(activeSubTool);
+    }
+    var views = ['Hub', 'Scanner', 'Id', 'Resizer', 'Passport', 'SelfAttest', 'Pdf', 'Unlock', 'PdfToImg'];
     var map = {
       'hub': 'Hub',
       'scanner': 'Scanner',
@@ -1694,7 +2334,9 @@
       'resizer': 'Resizer',
       'passport': 'Passport',
       'self-attested': 'SelfAttest',
-      'pdf-tools': 'Pdf'
+      'pdf-tools': 'Pdf',
+      'unlock': 'Unlock',
+      'pdf-to-img': 'PdfToImg'
     };
     var targetKey = map[activeSubTool] || 'Hub';
 
@@ -1703,8 +2345,7 @@
       if (el) el.style.display = (k === targetKey) ? 'block' : 'none';
     });
 
-    var navStrip = $('toolsSubNavStrip');
-    if (navStrip) navStrip.style.display = (targetKey === 'Hub') ? 'none' : 'flex';
+    syncEasyBridgeUi();
 
     document.querySelectorAll('[data-subtool]').forEach(function (b) {
       var isAct = b.dataset.subtool === activeSubTool;
@@ -1713,13 +2354,20 @@
         : 'shrink-0 py-1.5 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 transition tap-tactile whitespace-nowrap inline-flex items-center justify-center gap-1';
     });
 
-    try {
-      var url = new URL(window.location);
-      if (activeSubTool === 'hub') url.searchParams.set('tool', 'tools');
-      else url.searchParams.set('tool', activeSubTool);
-      window.history.replaceState({}, '', url);
-    } catch (e) {}
+    if (!easyBridge.active) {
+      try {
+        var url = new URL(window.location);
+        if (activeSubTool === 'hub') url.searchParams.set('tool', 'tools');
+        else url.searchParams.set('tool', activeSubTool);
+        window.history.replaceState({}, '', url);
+      } catch (e) {}
+    }
   }
+
+  var easyBridge = {
+    active: false,
+    onDone: null
+  };
 
   // ---------------------------------------------------------------------------
   // WEB-BASED LIVE PREVIEW SCANNER (ID Card Dual, Single Card, Document A4)
@@ -1741,6 +2389,7 @@
     docPages: [],           // [{ canvas, corners, autoDetected, confidence }]
     stream: null,
     track: null,
+    streamSeq: 0,
     torchSupported: false,
     torchOn: false,
     detectTimer: null,
@@ -1752,7 +2401,8 @@
     stableCount: 0,
     lastAutoCapAt: 0,
     capturing: false,
-    fallbackActive: false
+    fallbackActive: false,
+    onCaptureToEasyFlow: null
   };
 
   function liveModeTitle(mode) {
@@ -1761,11 +2411,14 @@
     return 'Document (Multi-Page)';
   }
 
+  var _snapAudioCtx = null;
   function playSnapBeep() {
     try {
       var Ctx = global.AudioContext || global.webkitAudioContext;
       if (Ctx) {
-        var ac = new Ctx();
+        if (!_snapAudioCtx || _snapAudioCtx.state === 'closed') _snapAudioCtx = new Ctx();
+        if (_snapAudioCtx.state === 'suspended' && _snapAudioCtx.resume) _snapAudioCtx.resume().catch(function () {});
+        var ac = _snapAudioCtx;
         var osc = ac.createOscillator();
         var g = ac.createGain();
         osc.type = 'sine';
@@ -2013,7 +2666,8 @@
   }
 
   function stopLiveCameraStream() {
-    if (liveState.detectTimer) { clearInterval(liveState.detectTimer); liveState.detectTimer = null; }
+    liveState.streamSeq++;
+    if (liveState.detectTimer) { clearTimeout(liveState.detectTimer); clearInterval(liveState.detectTimer); liveState.detectTimer = null; }
     if (liveState.rafId && typeof global.cancelAnimationFrame === 'function') {
       global.cancelAnimationFrame(liveState.rafId);
       liveState.rafId = null;
@@ -2038,24 +2692,38 @@
   function stopLiveScanner() {
     liveState.open = false;
     liveState.capturing = false;
+    liveState.onCaptureToEasyFlow = null;
     stopLiveCameraStream();
     var modal = $('liveScannerModal');
     if (modal) modal.style.display = 'none';
   }
 
+  function scheduleNextLiveDetect(delayMs) {
+    if (liveState.detectTimer) clearTimeout(liveState.detectTimer);
+    if (!liveState.open || liveState.fallbackActive) { liveState.detectTimer = null; return; }
+    liveState.detectTimer = setTimeout(detectLiveEdgesTick, delayMs);
+  }
+
   function detectLiveEdgesTick() {
-    if (!liveState.open || liveState.capturing || liveState.fallbackActive) return;
+    liveState.detectTimer = null;
+    if (!liveState.open || liveState.fallbackActive) return;
+    if (liveState.capturing) { scheduleNextLiveDetect(220); return; }
     var video = $('liveScanVideo');
-    if (!video || !video.videoWidth || !video.videoHeight || (video.readyState || 0) < 2) return;
+    if (!video || !video.videoWidth || !video.videoHeight || (video.readyState || 0) < 2) {
+      scheduleNextLiveDetect(200);
+      return;
+    }
 
     if (!liveScanPrefs.edgeOverlay && !liveScanPrefs.autoCapture) {
       liveState.smoothedCorners = null;
       liveState.lastConf = 0;
       liveState.stableCount = 0;
       renderLiveOverlay();
+      scheduleNextLiveDetect(450);
       return;
     }
 
+    var t0 = (global.performance && performance.now) ? performance.now() : Date.now();
     var maxDim = 360;
     var sc = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
     var pw = Math.max(64, Math.round(video.videoWidth * sc));
@@ -2097,10 +2765,13 @@
       liveState.lastAutoCapAt = Date.now() + 1400;
       captureLiveFrame();
     }
+    var elapsed = ((global.performance && performance.now) ? performance.now() : Date.now()) - t0;
+    scheduleNextLiveDetect(Math.max(180, Math.min(900, Math.round(elapsed * 1.5))));
   }
 
   async function startLiveCameraStream() {
     stopLiveCameraStream();
+    var mySeq = liveState.streamSeq;
     liveState.fallbackActive = false;
     var fbBox = $('liveScanFallbackBox');
     var fbReason = $('liveScanFallbackReason');
@@ -2127,7 +2798,7 @@
           height: { ideal: 1080 }
         }
       });
-      if (!liveState.open) {
+      if (!liveState.open || mySeq !== liveState.streamSeq) {
         if (stream && typeof stream.getTracks === 'function') {
           stream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
         }
@@ -2152,9 +2823,11 @@
         if (typeof video.play === 'function') await video.play().catch(function () {});
       }
 
+      if (!liveState.open || mySeq !== liveState.streamSeq) return;
       renderLiveOverlay();
-      liveState.detectTimer = setInterval(detectLiveEdgesTick, 220);
+      scheduleNextLiveDetect(220);
     } catch (err) {
+      if (mySeq !== liveState.streamSeq) return;
       liveState.fallbackActive = true;
       if (fbReason) {
         fbReason.textContent = 'Camera access denied or busy (' + (err && err.name ? err.name : 'Error') + '). Use your phone camera app instead.';
@@ -2171,7 +2844,26 @@
   }
 
   async function finalizeLiveIdDual(frontCap, backCap) {
+    var easyCb = liveState.onCaptureToEasyFlow;
     stopLiveScanner();
+    if (typeof easyCb === 'function') {
+      var fCrop = E.applyCropAndRotate(frontCap.canvas, frontCap.corners, 0, { aspectHint: 'id_card' });
+      var bCrop = backCap ? E.applyCropAndRotate(backCap.canvas, backCap.corners, 0, { aspectHint: 'id_card' }) : null;
+      var sheet = E.composeIdCardSheet({
+        frontCanvas: fCrop,
+        backCanvas: bCrop,
+        layout: 'a4_stacked',
+        mode: 'magic_color',
+        sideMode: bCrop ? 'dual' : 'single',
+        preserveAspect: true,
+        forPrint: true
+      });
+      var jb = await E.canvasToJpegBytes(sheet, 0.93);
+      var pdfBytes = E.buildPdfFromJpegPages([{ jpegBytes: jb, imgW: sheet.width, imgH: sheet.height, dpi: E.DPI }], { pageMode: 'fit', dpi: E.DPI });
+      easyCb([new File([pdfBytes], 'id_card_' + dateStamp() + '.pdf', { type: 'application/pdf' })]);
+      return;
+    }
+
     idState.sideMode = backCap ? 'dual' : 'single';
     idState.front = {
       name: 'live_id_front.jpg',
@@ -2207,7 +2899,28 @@
   }
 
   function finalizeLiveSingleCard(cardCap) {
+    var easyCb = liveState.onCaptureToEasyFlow;
     stopLiveScanner();
+    if (typeof easyCb === 'function') {
+      openCropModal({
+        title: 'Single Card — बॉर्डर सेट करें',
+        baseCanvas: cardCap.canvas,
+        corners: cardCap.corners,
+        rotation: 0,
+        enhanceMode: 'magic_color',
+        aspectHint: 'id_card',
+        autoDetected: cardCap.autoDetected,
+        confidence: cardCap.confidence || 0,
+        onSave: async function (newCorners, newRot, newAspect) {
+          var cropped = E.applyCropAndRotate(cardCap.canvas, newCorners, newRot, { aspectHint: newAspect || 'id_card' });
+          var enhanced = E.enhanceDocument(cropped, 'magic_color');
+          var blob = await E.canvasToBlob(enhanced, 'image/jpeg', 0.92);
+          easyCb([new File([blob], 'card_scan_' + dateStamp() + '.jpg', { type: 'image/jpeg' })]);
+        }
+      });
+      return;
+    }
+
     idState.sideMode = 'single';
     idState.front = {
       name: 'live_single_card.jpg',
@@ -2246,10 +2959,44 @@
   }
 
   async function finalizeLiveDocPages() {
+    var easyCb = liveState.onCaptureToEasyFlow;
     var captured = liveState.docPages.slice();
     stopLiveScanner();
     if (!captured.length) return;
-    captured.forEach(function (item, i) {
+    if (typeof easyCb === 'function') {
+      if (captured.length === 1) {
+        var firstCap = captured[0];
+        openCropModal({
+          title: 'बॉर्डर ठीक करें',
+          baseCanvas: firstCap.canvas,
+          corners: firstCap.corners,
+          rotation: 0,
+          enhanceMode: 'magic_color',
+          aspectHint: 'auto',
+          autoDetected: firstCap.autoDetected,
+          confidence: firstCap.confidence || 0,
+          onSave: async function (newCorners, newRot, newAspect) {
+            var c = E.applyCropAndRotate(firstCap.canvas, newCorners, newRot, { aspectHint: newAspect || 'auto' });
+            var enh = E.enhanceDocument(c, 'magic_color');
+            var blob = await E.canvasToBlob(enh, 'image/jpeg', 0.92);
+            easyCb([new File([blob], 'doc_scan_' + dateStamp() + '.jpg', { type: 'image/jpeg' })]);
+          }
+        });
+        return;
+      }
+      var pdfPages = [];
+      for (var k = 0; k < captured.length; k++) {
+        var cr = E.applyCropAndRotate(captured[k].canvas, captured[k].corners, 0, { aspectHint: 'auto' });
+        var en = E.enhanceDocument(cr, 'magic_color');
+        var jb = await E.canvasToJpegBytes(en, 0.91);
+        pdfPages.push({ jpegBytes: jb, imgW: en.width, imgH: en.height });
+      }
+      var pdfBytes = E.buildPdfFromJpegPages(pdfPages, { pageMode: 'a4', marginPt: 18 });
+      easyCb([new File([pdfBytes], 'scanned_doc_' + dateStamp() + '.pdf', { type: 'application/pdf' })]);
+      return;
+    }
+
+    captured.forEach(function (item) {
       var pg = {
         id: Math.random().toString(36).slice(2, 9),
         name: 'live_scan_' + (scanState.pages.length + 1) + '.jpg',
@@ -2360,7 +3107,9 @@
     opts = opts || {};
     var modal = $('liveScannerModal');
     if (!modal) return;
+    initLiveScannerEvents();
     liveState.open = true;
+    liveState.onCaptureToEasyFlow = typeof opts.onCaptureToEasyFlow === 'function' ? opts.onCaptureToEasyFlow : null;
     liveState.sourceTool = opts.sourceTool || (activeSubTool === 'id-joiner' ? 'id-joiner' : 'scanner');
     setLiveScannerMode(opts.mode || liveScanPrefs.modes[liveState.sourceTool === 'id-joiner' ? 'id' : 'scan'] || 'doc_a4');
     syncLivePrefsUi();
@@ -2412,55 +3161,40 @@
     '</div>';
   }
 
+  function easyDoneBtnHtml(id) {
+    return '<button type="button" id="' + id + '" style="display:none" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black rounded-xl shadow-md flex items-center justify-center gap-2 tap-tactile">' +
+      btnIconSpan('checkCircle', 'w-4 h-4') +
+      '<span>हो गया · आगे बढ़ें ✓</span>' +
+    '</button>';
+  }
+
+  var SUBTOOL_VIEW_ID = {
+    'scanner': 'toolsSubScanner',
+    'id-joiner': 'toolsSubId',
+    'resizer': 'toolsSubResizer',
+    'passport': 'toolsSubPassport',
+    'self-attested': 'toolsSubSelfAttest',
+    'pdf-tools': 'toolsSubPdf',
+    'unlock': 'toolsSubUnlock',
+    'pdf-to-img': 'toolsSubPdfToImg'
+  };
+
   function buildToolsMarkup() {
-    var presetOptionsHtml =
-      '<optgroup label="मनपसंद साइज़">' +
-        '<option value="custom">कस्टम साइज़ — अपना KB व पिक्सेल चुनें</option>' +
-      '</optgroup>' +
-      '<optgroup label="SSC फ़ॉर्म">' +
-        '<option value="ssc_photo" selected>SSC — पासपोर्ट Photo (20–50 KB)</option>' +
-        '<option value="ssc_sign">SSC — सिग्नेचर (10–20 KB)</option>' +
-      '</optgroup>' +
-      '<optgroup label="UPSC फ़ॉर्म">' +
-        '<option value="upsc_photo">UPSC — Photo (20–300 KB)</option>' +
-        '<option value="upsc_sign">UPSC — सिग्नेचर (20–300 KB)</option>' +
-      '</optgroup>' +
-      '<optgroup label="रेलवे (RRB)">' +
-        '<option value="rrb_photo">रेलवे — Photo (20–50 KB)</option>' +
-        '<option value="rrb_sign">रेलवे — सिग्नेचर (10–20 KB)</option>' +
-      '</optgroup>' +
-      '<optgroup label="पुलिस भर्ती">' +
-        '<option value="police_photo">पुलिस भर्ती — Photo (20–50 KB)</option>' +
-        '<option value="police_sign">पुलिस भर्ती — सिग्नेचर (10–20 KB)</option>' +
-      '</optgroup>' +
-      '<optgroup label="NTA (NEET / JEE / CUET)">' +
-        '<option value="nta_photo">NTA — Photo (10–200 KB)</option>' +
-        '<option value="nta_sign">NTA — सिग्नेचर (4–30 KB)</option>' +
-      '</optgroup>' +
-      '<optgroup label="सर्टिफ़िकेट व PDF">' +
-        '<option value="doc_pdf_100kb">जाति / निवास / आय प्रमाण पत्र (PDF &lt; 100 KB)</option>' +
-        '<option value="doc_pdf_200kb">मार्कशीट / डॉक्यूमेंट (PDF &lt; 200 KB)</option>' +
-      '</optgroup>';
-
-    var filterCardsHtml = function (attrName) {
-      return SCAN_MODE_OPTIONS.map(function (m) {
-        return '<button type="button" ' + attrName + '="' + m.key + '" class="p-2.5 rounded-xl border border-slate-200 bg-white text-left transition tap-tactile flex items-center gap-2">' +
-          '<span class="w-7 h-7 rounded-lg border ' + m.iconCls + ' inline-flex items-center justify-center shrink-0">' + iconSvg(m.iconKey, 'w-4 h-4') + '</span>' +
-          '<span class="min-w-0">' +
-            '<span class="block text-xs font-extrabold text-slate-900 leading-tight">' + esc(m.title) + '</span>' +
-            '<span class="block text-[10px] text-slate-500 mt-0.5 leading-tight">' + esc(m.desc) + '</span>' +
-          '</span>' +
-        '</button>';
-      }).join('');
-    };
-
     return '' +
+      '<!-- Easy Mode Edit Return Header (visible only when launched from Step 2 Edit) -->' +
+      '<div id="toolsEasyReturnBar" style="display:none" class="bg-indigo-50 border border-indigo-200 rounded-2xl p-2.5 items-center justify-between gap-2 shadow-2xs">' +
+        '<button type="button" id="toolsEasyBackBtn" class="px-3 py-1.5 bg-white hover:bg-slate-50 border border-indigo-200 text-indigo-700 text-xs font-black rounded-xl inline-flex items-center gap-1.5 tap-tactile">' + btnIconSpan('arrowLeft', 'w-3.5 h-3.5', '←') + '<span>वापस जाएं</span></button>' +
+        '<span class="text-xs font-bold text-indigo-950 truncate">एडिट पूरा करके आगे बढ़ें</span>' +
+      '</div>' +
+
       '<!-- Sticky Sub-Tool Pill Switcher (shown inside active tool) -->' +
       '<div id="toolsSubNavStrip" style="display:none" class="bg-white border border-slate-200 rounded-2xl p-1.5 flex items-center gap-1 shadow-xs overflow-x-auto no-scrollbar">' +
         '<button type="button" id="toolsBackHubBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 hover:bg-slate-100 shrink-0 inline-flex items-center justify-center" aria-label="पीछे जाएं">' + btnIconSpan('arrowLeft', 'w-4 h-4', '←') + '</button>' +
         '<button type="button" data-subtool="passport">' + btnIconSpan('passport', 'w-3.5 h-3.5') + '<span>पासपोर्ट</span></button>' +
         '<button type="button" data-subtool="self-attested">' + btnIconSpan('selfAttest', 'w-3.5 h-3.5') + '<span>Self Attest</span></button>' +
         '<button type="button" data-subtool="pdf-tools">' + btnIconSpan('mergePdf', 'w-3.5 h-3.5') + '<span>PDF टूल्स</span></button>' +
+        '<button type="button" data-subtool="unlock">' + btnIconSpan('shieldLock', 'w-3.5 h-3.5') + '<span>अनलॉक</span></button>' +
+        '<button type="button" data-subtool="pdf-to-img">' + btnIconSpan('fileImage', 'w-3.5 h-3.5') + '<span>PDF→JPG</span></button>' +
         '<button type="button" data-subtool="scanner">' + btnIconSpan('docScan', 'w-3.5 h-3.5') + '<span>स्कैनर</span></button>' +
         '<button type="button" data-subtool="id-joiner">' + btnIconSpan('idCardPair', 'w-3.5 h-3.5') + '<span>ID Card</span></button>' +
         '<button type="button" data-subtool="resizer">' + btnIconSpan('resizer', 'w-3.5 h-3.5') + '<span>KB साइज़</span></button>' +
@@ -2508,6 +3242,28 @@
             '<span class="text-rose-600 shrink-0 inline-flex items-center">' + btnIconSpan('arrowRight', 'w-4 h-4', '→') + '</span>' +
           '</button>' +
 
+          '<button type="button" data-open-sub="unlock" class="w-full bg-white hover:border-amber-400 border-2 border-slate-200 rounded-2xl p-4 text-left shadow-xs flex items-center justify-between gap-3 transition tap-tactile">' +
+            '<div class="flex items-center gap-3">' +
+              '<div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">' + iconSvg('shieldLock', 'w-6 h-6') + '</div>' +
+              '<div>' +
+                '<div class="text-sm font-black text-slate-900">PDF पासवर्ड हटाएं (Unlock PDF)</div>' +
+                '<div class="text-xs text-slate-500 mt-0.5">आधार, बैंक स्टेटमेंट या लॉक PDF का पासवर्ड हमेशा के लिए हटाएं</div>' +
+              '</div>' +
+            '</div>' +
+            '<span class="text-amber-600 shrink-0 inline-flex items-center">' + btnIconSpan('arrowRight', 'w-4 h-4', '→') + '</span>' +
+          '</button>' +
+
+          '<button type="button" data-open-sub="pdf-to-img" class="w-full bg-white hover:border-teal-400 border-2 border-slate-200 rounded-2xl p-4 text-left shadow-xs flex items-center justify-between gap-3 transition tap-tactile">' +
+            '<div class="flex items-center gap-3">' +
+              '<div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center shrink-0">' + iconSvg('fileImage', 'w-6 h-6') + '</div>' +
+              '<div>' +
+                '<div class="text-sm font-black text-slate-900">PDF से JPG / PNG बनाएं</div>' +
+                '<div class="text-xs text-slate-500 mt-0.5">PDF के हर पेज को हाई-क्वालिटी JPG या PNG इमेज में बदलें</div>' +
+              '</div>' +
+            '</div>' +
+            '<span class="text-teal-600 shrink-0 inline-flex items-center">' + btnIconSpan('arrowRight', 'w-4 h-4', '→') + '</span>' +
+          '</button>' +
+
           '<button type="button" data-open-sub="scanner" class="w-full bg-white hover:border-indigo-400 border-2 border-slate-200 rounded-2xl p-4 text-left shadow-xs flex items-center justify-between gap-3 transition tap-tactile">' +
             '<div class="flex items-center gap-3">' +
               '<div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">' + iconSvg('docScan', 'w-6 h-6') + '</div>' +
@@ -2547,11 +3303,65 @@
         '</div>' +
       '</div>' +
 
-      '<!-- SUB-TOOL 1: DOCUMENT SCANNER -->' +
-      '<div id="toolsSubScanner" style="display:none" class="space-y-3.5 step-enter">' +
-        '<div id="scanLoadingBanner" style="display:none" class="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
+      '<!-- Lazy Sub-Tool Containers (populated & wired on first open) -->' +
+      '<div id="toolsSubScanner" style="display:none" class="space-y-3.5 step-enter"></div>' +
+      '<div id="toolsSubId" style="display:none" class="space-y-3.5 step-enter"></div>' +
+      '<div id="toolsSubResizer" style="display:none" class="space-y-3.5 step-enter"></div>' +
+      '<div id="toolsSubPassport" style="display:none" class="space-y-3.5 step-enter"></div>' +
+      '<div id="toolsSubSelfAttest" style="display:none" class="space-y-3.5 step-enter"></div>' +
+      '<div id="toolsSubPdf" style="display:none" class="space-y-3.5 step-enter"></div>' +
+      '<div id="toolsSubUnlock" style="display:none" class="space-y-3.5 step-enter"></div>' +
+      '<div id="toolsSubPdfToImg" style="display:none" class="space-y-3.5 step-enter"></div>';
+  }
+
+  function _filterCardsHtml(attrName) {
+    return SCAN_MODE_OPTIONS.map(function (m) {
+      return '<button type="button" ' + attrName + '="' + m.key + '" class="p-2.5 rounded-xl border border-slate-200 bg-white text-left transition tap-tactile flex items-center gap-2">' +
+        '<span class="w-7 h-7 rounded-lg border ' + m.iconCls + ' inline-flex items-center justify-center shrink-0">' + iconSvg(m.iconKey, 'w-4 h-4') + '</span>' +
+        '<span class="min-w-0">' +
+          '<span class="block text-xs font-extrabold text-slate-900 leading-tight">' + esc(m.title) + '</span>' +
+          '<span class="block text-[10px] text-slate-500 mt-0.5 leading-tight">' + esc(m.desc) + '</span>' +
+        '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function _presetOptionsHtml() {
+    return '<optgroup label="मनपसंद साइज़">' +
+        '<option value="custom">कस्टम साइज़ — अपना KB व पिक्सेल चुनें</option>' +
+      '</optgroup>' +
+      '<optgroup label="SSC फ़ॉर्म">' +
+        '<option value="ssc_photo" selected>SSC — पासपोर्ट Photo (20–50 KB)</option>' +
+        '<option value="ssc_sign">SSC — सिग्नेचर (10–20 KB)</option>' +
+      '</optgroup>' +
+      '<optgroup label="UPSC फ़ॉर्म">' +
+        '<option value="upsc_photo">UPSC — Photo (20–300 KB)</option>' +
+        '<option value="upsc_sign">UPSC — सिग्नेचर (20–300 KB)</option>' +
+      '</optgroup>' +
+      '<optgroup label="रेलवे (RRB)">' +
+        '<option value="rrb_photo">रेलवे — Photo (20–50 KB)</option>' +
+        '<option value="rrb_sign">रेलवे — सिग्नेचर (10–20 KB)</option>' +
+      '</optgroup>' +
+      '<optgroup label="पुलिस भर्ती">' +
+        '<option value="police_photo">पुलिस भर्ती — Photo (20–50 KB)</option>' +
+        '<option value="police_sign">पुलिस भर्ती — सिग्नेचर (10–20 KB)</option>' +
+      '</optgroup>' +
+      '<optgroup label="NTA (NEET / JEE / CUET)">' +
+        '<option value="nta_photo">NTA — Photo (10–200 KB)</option>' +
+        '<option value="nta_sign">NTA — सिग्नेचर (4–30 KB)</option>' +
+      '</optgroup>' +
+      '<optgroup label="सर्टिफ़िकेट व PDF">' +
+        '<option value="doc_pdf_100kb">जाति / निवास / आय प्रमाण पत्र (PDF &lt; 100 KB)</option>' +
+        '<option value="doc_pdf_200kb">मार्कशीट / डॉक्यूमेंट (PDF &lt; 200 KB)</option>' +
+      '</optgroup>';
+  }
+
+  var SUBTOOL_BUILDERS = {
+    'scanner': function () {
+      return '<div id="scanLoadingBanner" style="display:none" class="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
           '<span class="spin border-indigo-400 border-t-indigo-700"></span><span>पेज साफ़ और सीधा हो रहा है...</span>' +
         '</div>' +
+        '<div id="scanTruncNote" style="display:none" class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3 py-2 text-[11px] font-bold"></div>' +
 
         '<div id="scanEmptyState" class="bg-white border-2 border-dashed border-indigo-300 rounded-2xl p-6 text-center space-y-3 shadow-xs">' +
           '<div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center mx-auto">' + iconSvg('docScan', 'w-7 h-7') + '</div>' +
@@ -2585,7 +3395,7 @@
 
           '<div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-xs space-y-2">' +
             '<div class="text-xs font-bold text-slate-700 uppercase tracking-wider">स्कैन कैसा दिखे</div>' +
-            '<div id="scanFilterGroup" class="grid grid-cols-2 gap-2">' + filterCardsHtml('data-scan-mode') + '</div>' +
+            '<div id="scanFilterGroup" class="grid grid-cols-2 gap-2">' + _filterCardsHtml('data-scan-mode') + '</div>' +
           '</div>' +
 
           '<div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 space-y-2.5 shadow-xs">' +
@@ -2597,18 +3407,18 @@
               '<button type="button" id="scanDownloadPdfBtn" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('download', 'w-4 h-4') + '<span>PDF डाउनलोड</span></button>' +
               '<button type="button" id="scanDownloadJpgBtn" class="py-2.5 px-3 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('fileGeneric', 'w-4 h-4') + '<span>JPEG डाउनलोड</span></button>' +
             '</div>' +
-            '<div class="grid grid-cols-2 gap-2">' +
+            '<div id="scanEasyHideActions" class="grid grid-cols-2 gap-2">' +
               '<button type="button" id="scanSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('print', 'w-4 h-4') + '<span>प्रिंट भेजें</span></button>' +
               '<button type="button" id="scanSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
             '</div>' +
+            easyDoneBtnHtml('scanEasyDoneBtn') +
           '</div>' +
         '</div>' +
-        advancedSettingsHtml('scan', 'doc_a4') +
-      '</div>' +
+        advancedSettingsHtml('scan', 'doc_a4');
+    },
 
-      '<!-- SUB-TOOL 2: ID CARD JOINER -->' +
-      '<div id="toolsSubId" style="display:none" class="space-y-3.5 step-enter">' +
-        '<div id="idLoadingBanner" style="display:none" class="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
+    'id-joiner': function () {
+      return '<div id="idLoadingBanner" style="display:none" class="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
           '<span class="spin border-indigo-400 border-t-indigo-700"></span><span>ID Card तैयार हो रहा है...</span>' +
         '</div>' +
 
@@ -2700,7 +3510,7 @@
 
           '<div>' +
             '<label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">कार्ड कैसा दिखे</label>' +
-            '<div id="idFilterGroup" class="grid grid-cols-2 gap-2">' + filterCardsHtml('data-id-mode') + '</div>' +
+            '<div id="idFilterGroup" class="grid grid-cols-2 gap-2">' + _filterCardsHtml('data-id-mode') + '</div>' +
           '</div>' +
 
           '<button type="button" id="idJoinBtn" class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black rounded-2xl shadow-md transition flex items-center justify-center gap-2 tap-tactile">' +
@@ -2719,25 +3529,26 @@
             '<button type="button" id="idDownloadJpgBtn" class="py-2.5 px-3 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('fileGeneric', 'w-4 h-4') + '<span>JPEG डाउनलोड</span></button>' +
             '<button type="button" id="idDownloadPdfBtn" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('download', 'w-4 h-4') + '<span>PDF डाउनलोड</span></button>' +
           '</div>' +
-          '<div class="grid grid-cols-2 gap-2">' +
+          '<div id="idEasyHideActions" class="grid grid-cols-2 gap-2">' +
             '<button type="button" id="idSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('print', 'w-4 h-4') + '<span>प्रिंट भेजें</span></button>' +
             '<button type="button" id="idSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
           '</div>' +
-        '</div>' +
-      '</div>' +
+          easyDoneBtnHtml('idEasyDoneBtn') +
+        '</div>';
+    },
 
-      '<!-- SUB-TOOL 3: GOVT EXAM & CUSTOM KB RESIZER -->' +
-      '<div id="toolsSubResizer" style="display:none" class="space-y-3.5 step-enter">' +
-        '<div id="resizerLoadingBanner" style="display:none" class="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
+    'resizer': function () {
+      return '<div id="resizerLoadingBanner" style="display:none" class="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
           '<span class="spin border-indigo-400 border-t-indigo-700"></span><span>फ़ाइल खुल रही है...</span>' +
         '</div>' +
+        '<div id="resizerTruncNote" style="display:none" class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3 py-2 text-[11px] font-bold"></div>' +
 
         '<div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">' +
           '<div class="flex items-center justify-between">' +
             '<span class="text-xs font-bold text-slate-700 uppercase tracking-wider">1. फ़ॉर्म या साइज़ चुनें</span>' +
             '<button type="button" id="resizerCustomToggleBtn" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1">' + btnIconSpan('sliders', 'w-3.5 h-3.5') + '<span>कस्टम साइज़</span></button>' +
           '</div>' +
-          '<select id="resizerPresetSelect" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800">' + presetOptionsHtml + '</select>' +
+          '<select id="resizerPresetSelect" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800">' + _presetOptionsHtml() + '</select>' +
 
           '<div id="resizerCustomBox" style="display:none" class="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl space-y-2.5 text-xs">' +
             '<div class="flex flex-wrap gap-1">' +
@@ -2798,16 +3609,16 @@
             '</div>' +
           '</div>' +
           '<button type="button" id="resizerDownloadBtn" class="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('download', 'w-4 h-4') + '<span>फ़ोन में सेव करें</span></button>' +
-          '<div class="grid grid-cols-2 gap-2">' +
+          '<div id="resizerEasyHideActions" class="grid grid-cols-2 gap-2">' +
             '<button type="button" id="resizerSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('print', 'w-4 h-4') + '<span>प्रिंट भेजें</span></button>' +
             '<button type="button" id="resizerSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
           '</div>' +
-        '</div>' +
-      '</div>' +
+          easyDoneBtnHtml('resizerEasyDoneBtn') +
+        '</div>';
+    },
 
-      '<!-- SUB-TOOL 4: PASSPORT & STAMP PHOTO STUDIO -->' +
-      '<div id="toolsSubPassport" style="display:none" class="space-y-3.5 step-enter">' +
-        '<div id="ppLoadingBanner" style="display:none" class="bg-sky-50 border border-sky-200 text-sky-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
+    'passport': function () {
+      return '<div id="ppLoadingBanner" style="display:none" class="bg-sky-50 border border-sky-200 text-sky-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
           '<span class="spin border-sky-400 border-t-sky-700"></span><span>पासपोर्ट फोटो शीट बन रही है...</span>' +
         '</div>' +
 
@@ -2918,12 +3729,11 @@
               '<button type="button" id="ppSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
             '</div>' +
           '</div>' +
-        '</div>' +
-      '</div>' +
+        '</div>';
+    },
 
-      '<!-- SUB-TOOL 5: SELF-ATTESTED PHOTO MAKER -->' +
-      '<div id="toolsSubSelfAttest" style="display:none" class="space-y-3.5 step-enter">' +
-        '<div id="saEmptyState" class="bg-white border-2 border-dashed border-violet-300 rounded-2xl p-6 text-center space-y-3 shadow-xs">' +
+    'self-attested': function () {
+      return '<div id="saEmptyState" class="bg-white border-2 border-dashed border-violet-300 rounded-2xl p-6 text-center space-y-3 shadow-xs">' +
           '<div class="w-14 h-14 rounded-2xl bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center mx-auto">' + iconSvg('selfAttest', 'w-7 h-7') + '</div>' +
           '<div>' +
             '<h3 class="text-base font-black text-slate-900">Self-Attested फोटो मेकर</h3>' +
@@ -3003,14 +3813,14 @@
               '<button type="button" id="saSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
             '</div>' +
           '</div>' +
-        '</div>' +
-      '</div>' +
+        '</div>';
+    },
 
-      '<!-- SUB-TOOL 6: PDF MERGE, REORDER & EXTRACT -->' +
-      '<div id="toolsSubPdf" style="display:none" class="space-y-3.5 step-enter">' +
-        '<div id="pdfToolsLoadingBanner" style="display:none" class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
+    'pdf-tools': function () {
+      return '<div id="pdfToolsLoadingBanner" style="display:none" class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-3 text-xs font-bold items-center gap-2">' +
           '<span class="spin border-rose-400 border-t-rose-700"></span><span>पेज लोड हो रहे हैं...</span>' +
         '</div>' +
+        '<div id="pdfToolsTruncNote" style="display:none" class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3 py-2 text-[11px] font-bold"></div>' +
 
         '<div id="pdfToolsEmptyState" class="bg-white border-2 border-dashed border-rose-300 rounded-2xl p-6 text-center space-y-3 shadow-xs">' +
           '<div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center mx-auto">' + iconSvg('mergePdf', 'w-7 h-7') + '</div>' +
@@ -3059,16 +3869,134 @@
               '<span id="pdfToolsResultMeta" class="text-[11px] font-bold bg-white text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full"></span>' +
             '</div>' +
             '<button type="button" id="pdfToolsDownloadBtn" class="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('download', 'w-4 h-4') + '<span>PDF डाउनलोड करें</span></button>' +
-            '<div class="grid grid-cols-2 gap-2">' +
+            '<div id="pdfToolsEasyHideActions" class="grid grid-cols-2 gap-2">' +
               '<button type="button" id="pdfToolsSendPrintBtn" class="py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('print', 'w-4 h-4') + '<span>प्रिंट भेजें</span></button>' +
               '<button type="button" id="pdfToolsSendDropBtn" class="py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
             '</div>' +
+            easyDoneBtnHtml('pdfToolsEasyDoneBtn') +
           '</div>' +
+        '</div>';
+    },
+
+    'unlock': function () {
+      return '<div id="unlockEmptyState" class="bg-white border-2 border-dashed border-amber-300 rounded-2xl p-6 text-center space-y-3 shadow-xs">' +
+          '<div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center mx-auto">' + iconSvg('shieldLock', 'w-7 h-7') + '</div>' +
+          '<div>' +
+            '<h3 class="text-base font-black text-slate-900">PDF का पासवर्ड हटाएं</h3>' +
+            '<p class="text-xs text-slate-500 mt-0.5">आधार कार्ड, e-PAN, बैंक स्टेटमेंट या किसी भी लॉक PDF को अनलॉक कर सेव या प्रिंट करें</p>' +
+          '</div>' +
+          '<button type="button" id="unlockPickBtn" class="w-full min-h-[48px] py-3 px-4 bg-amber-600 hover:bg-amber-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-2 tap-tactile">' + btnIconSpan('folderOpen', 'w-4 h-4') + '<span>लॉक PDF चुनें</span></button>' +
         '</div>' +
-      '</div>';
-  }
+        '<input id="unlockFileInput" type="file" accept="application/pdf" class="hidden" />' +
+
+        '<div id="unlockWorkspace" style="display:none" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">' +
+          '<div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">' +
+            '<div class="min-w-0">' +
+              '<div id="unlockFileNameTxt" class="text-xs font-black text-slate-800 truncate"></div>' +
+              '<div id="unlockStatusHint" class="text-[11px] text-slate-500 mt-0.5">पासवर्ड लिखकर अनलॉक करें</div>' +
+            '</div>' +
+            '<button type="button" id="unlockResetBtn" class="shrink-0 px-2.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-bold rounded-lg">बदलें</button>' +
+          '</div>' +
+
+          '<div class="relative">' +
+            '<input id="unlockPasswordInput" type="password" autocomplete="off" placeholder="PDF का पासवर्ड यहाँ लिखें..." class="w-full min-h-[48px] bg-slate-50 border-2 border-slate-200 focus:border-amber-500 focus:bg-white rounded-xl pl-3.5 pr-16 text-sm font-bold text-slate-900 focus:outline-none transition" />' +
+            '<button type="button" id="unlockTogglePwdBtn" class="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-200/80 hover:bg-slate-200 text-[10px] font-extrabold text-slate-700">देखें</button>' +
+          '</div>' +
+
+          '<div id="unlockErrorBox" style="display:none" class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3 py-2 text-xs font-bold"></div>' +
+
+          '<div id="unlockProgressBox" style="display:none" class="bg-blue-50 border border-blue-200 text-brand-900 rounded-xl px-3 py-2 text-xs font-bold items-center gap-2">' +
+            '<span class="spin border-blue-300 border-t-brand-600 shrink-0"></span>' +
+            '<span id="unlockProgressTxt">अनलॉक हो रहा है...</span>' +
+          '</div>' +
+
+          '<button type="button" id="unlockRunBtn" class="w-full min-h-[48px] py-3 px-4 bg-amber-600 hover:bg-amber-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-2 tap-tactile">' +
+            btnIconSpan('shieldLock', 'w-4 h-4') + '<span>पासवर्ड हटाएं (Unlock PDF)</span>' +
+          '</button>' +
+        '</div>' +
+
+        '<div id="unlockResultCard" style="display:none" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 space-y-2.5 shadow-xs">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div class="text-sm font-black text-emerald-900">PDF अनलॉक हो गई!</div>' +
+            '<div id="unlockResultMeta" class="text-[11px] font-bold text-emerald-700"></div>' +
+          '</div>' +
+          '<button type="button" id="unlockDownloadBtn" class="w-full min-h-[46px] py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('download', 'w-4 h-4') + '<span>अनलॉक PDF डाउनलोड करें</span></button>' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<button type="button" id="unlockSendPrintBtn" class="min-h-[46px] py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('print', 'w-4 h-4') + '<span>प्रिंट भेजें</span></button>' +
+            '<button type="button" id="unlockSendDropBtn" class="min-h-[46px] py-2.5 px-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-black rounded-xl shadow-xs flex items-center justify-center gap-1.5 tap-tactile">' + btnIconSpan('sendPc', 'w-4 h-4') + '<span>PC में भेजें</span></button>' +
+          '</div>' +
+        '</div>';
+    },
+
+    'pdf-to-img': function () {
+      return '<div id="p2iEmptyState" class="bg-white border-2 border-dashed border-teal-300 rounded-2xl p-6 text-center space-y-3 shadow-xs">' +
+          '<div class="w-14 h-14 rounded-2xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center mx-auto">' + iconSvg('fileImage', 'w-7 h-7') + '</div>' +
+          '<div>' +
+            '<h3 class="text-base font-black text-slate-900">PDF से JPG / PNG बनाएं</h3>' +
+            '<p class="text-xs text-slate-500 mt-0.5">किसी भी PDF (लॉक PDF भी) के पेज साफ JPG या PNG फोटो में बदलें</p>' +
+          '</div>' +
+          '<button type="button" id="p2iPickBtn" class="w-full min-h-[48px] py-3 px-4 bg-teal-600 hover:bg-teal-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-2 tap-tactile">' + btnIconSpan('folderOpen', 'w-4 h-4') + '<span>PDF फाइल चुनें</span></button>' +
+        '</div>' +
+        '<input id="p2iFileInput" type="file" accept="application/pdf" class="hidden" />' +
+
+        '<div id="p2iWorkspace" style="display:none" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">' +
+          '<div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">' +
+            '<div class="min-w-0">' +
+              '<div id="p2iFileNameTxt" class="text-xs font-black text-slate-800 truncate"></div>' +
+              '<div id="p2iPageInfoTxt" class="text-[11px] text-slate-500 mt-0.5">Format चुनकर कन्वर्ट करें</div>' +
+            '</div>' +
+            '<button type="button" id="p2iResetBtn" class="shrink-0 px-2.5 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-bold rounded-lg">बदलें</button>' +
+          '</div>' +
+
+          '<div id="p2iPwdBox" style="display:none" class="relative">' +
+            '<input id="p2iPwdInput" type="password" autocomplete="off" placeholder="PDF का पासवर्ड यहाँ लिखें..." class="w-full min-h-[46px] bg-amber-50 border-2 border-amber-300 focus:border-amber-500 rounded-xl pl-3.5 pr-16 text-sm font-bold text-slate-900 focus:outline-none transition" />' +
+            '<button type="button" id="p2iPwdToggleBtn" class="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-amber-200/80 hover:bg-amber-200 text-[10px] font-extrabold text-amber-900">देखें</button>' +
+          '</div>' +
+
+          '<div class="grid grid-cols-2 gap-2.5">' +
+            '<div>' +
+              '<label class="block text-[11px] font-bold text-slate-600 mb-1">फोटो फॉर्मेट</label>' +
+              '<select id="p2iFormatSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800">' +
+                '<option value="jpeg" selected>JPG (छोटा साइज़)</option>' +
+                '<option value="png">PNG (साफ़ क्वालिटी)</option>' +
+              '</select>' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-[11px] font-bold text-slate-600 mb-1">क्वालिटी (DPI)</label>' +
+              '<select id="p2iDpiSelect" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800">' +
+                '<option value="2.0833" selected>सामान्य (150 DPI)</option>' +
+                '<option value="2.7778">अच्छी (200 DPI)</option>' +
+                '<option value="4.1667">HD (300 DPI)</option>' +
+              '</select>' +
+            '</div>' +
+          '</div>' +
+
+          '<div id="p2iTruncNote" style="display:none" class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3 py-2 text-[11px] font-bold"></div>' +
+          '<div id="p2iErrorBox" style="display:none" class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3 py-2 text-xs font-bold"></div>' +
+
+          '<div id="p2iProgressBox" style="display:none" class="bg-teal-50 border border-teal-200 text-teal-900 rounded-xl px-3 py-2 text-xs font-bold items-center gap-2">' +
+            '<span class="spin border-teal-300 border-t-teal-600 shrink-0"></span>' +
+            '<span id="p2iProgressTxt">पेज बदले जा रहे हैं...</span>' +
+          '</div>' +
+
+          '<button type="button" id="p2iConvertBtn" class="w-full min-h-[48px] py-3 px-4 bg-teal-600 hover:bg-teal-700 text-white text-xs font-black rounded-xl shadow-sm flex items-center justify-center gap-2 tap-tactile">' +
+            btnIconSpan('fileImage', 'w-4 h-4') + '<span>JPG / PNG में बदलें</span>' +
+          '</button>' +
+        '</div>' +
+
+        '<div id="p2iResultsCard" style="display:none" class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-3.5 space-y-3 shadow-xs">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div id="p2iResultsSummary" class="text-xs font-black text-emerald-900"></div>' +
+            '<button type="button" id="p2iDownloadAllBtn" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black rounded-lg shadow-xs">सभी डाउनलोड करें</button>' +
+          '</div>' +
+          '<div id="p2iResultsGrid" class="grid grid-cols-2 gap-2.5"></div>' +
+        '</div>';
+    }
+  };
 
   function initLiveScannerEvents() {
+    if (liveScannerWired) return;
+    liveScannerWired = true;
     if ($('liveScanCloseBtn')) $('liveScanCloseBtn').onclick = stopLiveScanner;
     if ($('liveScanShutterBtn')) $('liveScanShutterBtn').onclick = captureLiveFrame;
     if ($('liveScanFlipBtn')) {
@@ -3132,6 +4060,7 @@
     }
     if (typeof global.addEventListener === 'function') {
       global.addEventListener('resize', renderLiveOverlay);
+      global.addEventListener('pagehide', stopLiveScanner);
     }
   }
 
@@ -3188,11 +4117,644 @@
     }
   }
 
+  function ensureSubToolMounted(sub) {
+    if (!sub || sub === 'hub' || mountedSubTools[sub]) return;
+    var viewId = SUBTOOL_VIEW_ID[sub];
+    var builder = SUBTOOL_BUILDERS[sub];
+    var wirer = SUBTOOL_WIRERS[sub];
+    if (!viewId || typeof builder !== 'function') return;
+    var container = $(viewId);
+    if (!container) return;
+    container.innerHTML = builder();
+    mountedSubTools[sub] = true;
+    if (typeof wirer === 'function') wirer();
+    syncEasyBridgeUi();
+  }
+
+  var SUBTOOL_WIRERS = {
+    'scanner': function () {
+      wireAdvancedSettingsPanel('scan', 'scanner');
+      $('scanCameraBtn').onclick = function () { $('scanCameraInput').click(); };
+      $('scanGalleryBtn').onclick = function () { $('scanFileInput').click(); };
+      $('scanAddCamBtn').onclick = function () { $('scanCameraInput').click(); };
+      $('scanAddFileBtn').onclick = function () { $('scanFileInput').click(); };
+      $('scanCameraInput').onchange = function (e) { if (e.target.files.length) addScannerFiles(e.target.files); e.target.value = ''; };
+      $('scanFileInput').onchange = function (e) { if (e.target.files.length) addScannerFiles(e.target.files); e.target.value = ''; };
+
+      $('scanCropActiveBtn').onclick = function () {
+        var pg = scanState.pages[scanState.activeIdx];
+        if (!pg) return;
+        openCropModal({
+          title: 'पेज ' + (scanState.activeIdx + 1) + ' — बॉर्डर ठीक करें',
+          baseCanvas: pg.baseCanvas,
+          corners: pg.corners,
+          rotation: pg.rotation,
+          enhanceMode: scanState.mode,
+          aspectHint: pg.aspectHint || 'auto',
+          autoDetected: pg.autoDetected,
+          confidence: pg.confidence || 0,
+          onSave: async function (newCorners, newRot, newAspect) {
+            pg.corners = newCorners;
+            pg.rotation = newRot;
+            pg.aspectHint = newAspect || 'auto';
+            processScanPagePreview(pg);
+            await rebuildScannerOutput();
+            renderScannerUI();
+          }
+        });
+      };
+
+      $('scanFilterGroup').querySelectorAll('[data-scan-mode]').forEach(function (b) {
+        b.onclick = async function () {
+          scanState.mode = b.dataset.scanMode;
+          scanState.pages.forEach(processScanPagePreview);
+          await rebuildScannerOutput();
+          renderScannerUI();
+        };
+      });
+
+      $('scanDownloadPdfBtn').onclick = async function () {
+        if (scanState.buildPromise) await scanState.buildPromise;
+        if (scanState.outputBlob) triggerBlobDownload(scanState.outputBlob, scanState.outputFilename);
+      };
+      $('scanDownloadJpgBtn').onclick = async function () {
+        if (scanState.buildPromise) await scanState.buildPromise;
+        if (scanState.outputJpgBlob) triggerBlobDownload(scanState.outputJpgBlob, scanState.outputJpgName);
+      };
+      $('scanSendPrintBtn').onclick = async function () {
+        if (scanState.buildPromise) await scanState.buildPromise;
+        if (!scanState.outputBlob || !global.cyberprintQueueFile) return;
+        var file = new File([scanState.outputBlob], scanState.outputFilename, { type: 'application/pdf' });
+        global.cyberprintQueueFile(file, { colorMode: getScanColorModeForPrint(), paper: 'A4' });
+      };
+      $('scanSendDropBtn').onclick = async function () {
+        if (scanState.buildPromise) await scanState.buildPromise;
+        if (!scanState.outputBlob || !global.cyberprintDropFile) return;
+        var file = new File([scanState.outputBlob], scanState.outputFilename, { type: 'application/pdf' });
+        global.cyberprintDropFile(file);
+      };
+      if ($('scanEasyDoneBtn')) $('scanEasyDoneBtn').onclick = async function () {
+        if (scanState.buildPromise) await scanState.buildPromise;
+        if (!scanState.outputBlob) return;
+        finishEasyBridge(new File([scanState.outputBlob], scanState.outputFilename || ('scan_' + dateStamp() + '.pdf'), { type: 'application/pdf' }));
+      };
+      syncLivePrefsUi();
+      renderScannerUI();
+    },
+
+    'id-joiner': function () {
+      wireAdvancedSettingsPanel('id', 'id-joiner');
+      $('idModeDualBtn').onclick = function () {
+        idState.sideMode = 'dual';
+        liveScanPrefs.modes.id = 'id_dual';
+        syncLivePrefsUi();
+        renderIdJoinerUI();
+      };
+      $('idModeSingleBtn').onclick = function () {
+        idState.sideMode = 'single';
+        liveScanPrefs.modes.id = 'single_card';
+        syncLivePrefsUi();
+        renderIdJoinerUI();
+      };
+      $('idAutoCropCheck').onchange = function () { idState.autoCrop = $('idAutoCropCheck').checked; };
+      $('idLayoutSelect').onchange = function () { idState.layout = $('idLayoutSelect').value; };
+
+      $('idFrontCamBtn').onclick = function () { $('idFrontCamInput').click(); };
+      $('idFrontFileBtn').onclick = function () { $('idFrontFileInput').click(); };
+      $('idBackCamBtn').onclick = function () { $('idBackCamInput').click(); };
+      $('idBackFileBtn').onclick = function () { $('idBackFileInput').click(); };
+
+      $('idFrontCamInput').onchange = function (e) { if (e.target.files.length) loadIdCardSideFile('front', e.target.files[0]); e.target.value = ''; };
+      $('idFrontFileInput').onchange = function (e) { if (e.target.files.length) loadIdCardSideFile('front', e.target.files[0]); e.target.value = ''; };
+      $('idBackCamInput').onchange = function (e) { if (e.target.files.length) loadIdCardSideFile('back', e.target.files[0]); e.target.value = ''; };
+      $('idBackFileInput').onchange = function (e) { if (e.target.files.length) loadIdCardSideFile('back', e.target.files[0]); e.target.value = ''; };
+
+      ['front', 'back'].forEach(function (side) {
+        var cap = side === 'front' ? 'Front' : 'Back';
+        $('id' + cap + 'ClearBtn').onclick = function () {
+          releaseCardSide(idState[side]);
+          idState[side] = emptyCardSide();
+          if (side === 'back' && $('idBackAutoPdfHint')) $('idBackAutoPdfHint').style.display = 'none';
+          revokeIdPreviewUrl();
+          renderIdJoinerUI();
+        };
+        $('id' + cap + 'CropBtn').onclick = function () {
+          var s = idState[side];
+          if (!s.baseCanvas) return;
+          openCropModal({
+            title: (side === 'front' ? 'सामने का हिस्सा' : 'पीछे का हिस्सा') + ' — बॉर्डर ठीक करें',
+            baseCanvas: s.baseCanvas,
+            corners: s.corners,
+            rotation: s.rotation,
+            enhanceMode: idState.mode,
+            aspectHint: s.aspectHint || 'auto',
+            autoDetected: s.autoDetected,
+            confidence: s.confidence || 0,
+            onSave: function (newCorners, newRot, newAspect) {
+              s.corners = newCorners;
+              s.rotation = newRot;
+              s.aspectHint = newAspect || 'auto';
+              s.cropStatus = E.isFullFrame(newCorners) ? 'full' : 'manual';
+              revokeIdPreviewUrl();
+              renderIdJoinerUI();
+            }
+          });
+        };
+      });
+
+      $('idFilterGroup').querySelectorAll('[data-id-mode]').forEach(function (b) {
+        b.onclick = function () { idState.mode = b.dataset.idMode; renderIdJoinerUI(); };
+      });
+      $('idJoinBtn').onclick = generateIdCardOutput;
+
+      $('idDownloadJpgBtn').onclick = function () {
+        if (idState.resultJpgBlob) triggerBlobDownload(idState.resultJpgBlob, 'id_card_' + idState.layout + '_' + idState.resultStamp + '.jpg');
+      };
+      $('idDownloadPdfBtn').onclick = function () {
+        if (idState.resultPdfBlob) triggerBlobDownload(idState.resultPdfBlob, 'id_card_' + idState.layout + '_' + idState.resultStamp + '.pdf');
+      };
+      $('idSendPrintBtn').onclick = function () {
+        if (!idState.resultPrintPdfBlob || !global.cyberprintQueueFile) return;
+        var fname = 'id_card_' + idState.layout + '_' + idState.resultStamp + '.pdf';
+        var file = new File([idState.resultPrintPdfBlob], fname, { type: 'application/pdf' });
+        var cMode = (idState.mode === 'bw_xerox' || idState.mode === 'bw_text') ? 'bw' : 'color';
+        global.cyberprintQueueFile(file, { colorMode: cMode, paper: 'A4' });
+      };
+      $('idSendDropBtn').onclick = function () {
+        if (!idState.resultPdfBlob || !global.cyberprintDropFile) return;
+        var fname = 'id_card_' + idState.layout + '_' + idState.resultStamp + '.pdf';
+        var file = new File([idState.resultPdfBlob], fname, { type: 'application/pdf' });
+        global.cyberprintDropFile(file);
+      };
+      if ($('idEasyDoneBtn')) $('idEasyDoneBtn').onclick = function () {
+        var blob = idState.resultPrintPdfBlob || idState.resultPdfBlob;
+        if (!blob) return;
+        finishEasyBridge(new File([blob], 'id_card_' + (idState.resultStamp || dateStamp()) + '.pdf', { type: 'application/pdf' }));
+      };
+      syncLivePrefsUi();
+      renderIdJoinerUI();
+    },
+
+    'resizer': function () {
+      $('resizerPresetSelect').onchange = toggleResizerCustomInputs;
+      $('resizerCustomToggleBtn').onclick = function () {
+        var sel = $('resizerPresetSelect');
+        sel.value = (sel.value === 'custom') ? 'ssc_photo' : 'custom';
+        toggleResizerCustomInputs();
+      };
+      document.querySelectorAll('.resizer-kb-chip').forEach(function (chip) {
+        chip.onclick = function () {
+          $('resizerCustomMinKb').value = chip.dataset.min;
+          $('resizerCustomMaxKb').value = chip.dataset.max;
+        };
+      });
+      $('resizerCamBtn').onclick = function () { $('resizerCamInput').click(); };
+      $('resizerFileBtn').onclick = function () { $('resizerFileInput').click(); };
+      $('resizerCamInput').onchange = function (e) { if (e.target.files.length) loadResizerFile(e.target.files[0]); e.target.value = ''; };
+      $('resizerFileInput').onchange = function (e) { if (e.target.files.length) loadResizerFile(e.target.files[0]); e.target.value = ''; };
+
+      $('resizerCropFirstBtn').onclick = function () {
+        if (!resizerState.pageCanvases.length) return;
+        openCropModal({
+          title: 'बॉर्डर ठीक करें',
+          baseCanvas: resizerState.pageCanvases[0],
+          corners: resizerState.corners,
+          rotation: resizerState.rotation,
+          enhanceMode: 'color',
+          aspectHint: resizerState.aspectHint || 'auto',
+          autoDetected: false,
+          confidence: 0,
+          onSave: function (newCorners, newRot, newAspect) {
+            resizerState.corners = newCorners;
+            resizerState.rotation = newRot;
+            resizerState.aspectHint = newAspect || 'auto';
+            var btn = $('resizerCropFirstBtn');
+            var isCropped = !E.isFullFrame(newCorners) || newRot || (resizerState.aspectHint !== 'auto' && resizerState.aspectHint !== 'free');
+            if (btn) {
+              btn.innerHTML = isCropped
+                ? (btnIconSpan('checkCircle', 'w-3.5 h-3.5 text-emerald-600') + '<span>क्रॉप हो गया</span>')
+                : (btnIconSpan('crop', 'w-3.5 h-3.5') + '<span>क्रॉप करें</span>');
+            }
+            $('resizerResultCard').style.display = 'none';
+          }
+        });
+      };
+
+      $('resizerCompressBtn').onclick = runResizerCompress;
+      $('resizerDownloadBtn').onclick = function () {
+        if (resizerState.resultBlob) triggerBlobDownload(resizerState.resultBlob, resizerState.resultFilename);
+      };
+      $('resizerSendPrintBtn').onclick = function () {
+        if (!resizerState.resultBlob || !global.cyberprintQueueFile) return;
+        var file = new File([resizerState.resultBlob], resizerState.resultFilename, { type: resizerState.resultBlob.type });
+        global.cyberprintQueueFile(file, { colorMode: 'color', paper: 'A4' });
+      };
+      $('resizerSendDropBtn').onclick = function () {
+        if (!resizerState.resultBlob || !global.cyberprintDropFile) return;
+        var file = new File([resizerState.resultBlob], resizerState.resultFilename, { type: resizerState.resultBlob.type });
+        global.cyberprintDropFile(file);
+      };
+      if ($('resizerEasyDoneBtn')) $('resizerEasyDoneBtn').onclick = function () {
+        if (!resizerState.resultBlob) return;
+        var mime = resizerState.resultBlob.type || 'image/jpeg';
+        finishEasyBridge(new File([resizerState.resultBlob], resizerState.resultFilename || ('resized_' + dateStamp() + '.jpg'), { type: mime }));
+      };
+    },
+
+    'passport': function () {
+      $('ppCamBtn').onclick = function () { $('ppCamInput').click(); };
+      $('ppGalleryBtn').onclick = function () { $('ppFileInput').click(); };
+      $('ppReplacePhotoBtn').onclick = function () { $('ppFileInput').click(); };
+      $('ppAddSlotBtn').onclick = function () { $('ppExtraFileInput').click(); };
+      $('ppCamInput').onchange = function (e) { if (e.target.files.length) addPassportPhotoFile(e.target.files[0], false); e.target.value = ''; };
+      $('ppFileInput').onchange = function (e) { if (e.target.files.length) addPassportPhotoFile(e.target.files[0], false); e.target.value = ''; };
+      $('ppExtraFileInput').onchange = function (e) { if (e.target.files.length) addPassportPhotoFile(e.target.files[0], true); e.target.value = ''; };
+
+      $('ppPaper4x6Btn').onclick = function () {
+        passportState.paper = '4x6';
+        var cap = E.getPassportCapacity(passportState.sizeKey, '4x6');
+        if (passportState.totalCount > cap.max) passportState.totalCount = cap.max;
+        rebuildPassportSheet();
+      };
+      $('ppPaperA4Btn').onclick = function () {
+        passportState.paper = 'a4';
+        var cap = E.getPassportCapacity(passportState.sizeKey, 'a4');
+        if (passportState.totalCount < 12 && cap.max >= 12) passportState.totalCount = 12;
+        rebuildPassportSheet();
+      };
+      $('ppCountRange').oninput = function () {
+        passportState.totalCount = parseInt($('ppCountRange').value || '1', 10);
+        if ($('ppCountValLabel')) {
+          var cap = E.getPassportCapacity(passportState.sizeKey, passportState.paper);
+          $('ppCountValLabel').textContent = passportState.totalCount + ' फोटो (Max ' + cap.max + ')';
+        }
+        schedulePassportRebuild(150);
+      };
+      document.querySelectorAll('[data-pp-qty]').forEach(function (b) {
+        b.onclick = function () {
+          var q = parseInt(b.dataset.ppQty, 10) || 4;
+          if (q > 8 && passportState.paper === '4x6') {
+            var capCheck = E.getPassportCapacity(passportState.sizeKey, '4x6');
+            if (q > capCheck.max) passportState.paper = 'a4';
+          }
+          passportState.totalCount = q;
+          rebuildPassportSheet();
+        };
+      });
+
+      $('ppAdditionalToggleBtn').onclick = function () {
+        passportState.additionalOpen = !passportState.additionalOpen;
+        $('ppAdditionalPanel').style.display = passportState.additionalOpen ? 'block' : 'none';
+        $('ppAdditionalToggleBtn').setAttribute('aria-expanded', passportState.additionalOpen ? 'true' : 'false');
+        if ($('ppAdditionalChevron')) {
+          $('ppAdditionalChevron').style.transform = passportState.additionalOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+      };
+
+      $('ppSizeSelect').onchange = function () {
+        passportState.sizeKey = $('ppSizeSelect').value || '35x45';
+        rebuildPassportSheet();
+      };
+      $('ppNameInput').oninput = function () {
+        passportState.nameText = $('ppNameInput').value;
+        schedulePassportRebuild(160);
+      };
+      $('ppDateInput').oninput = function () {
+        passportState.dateText = $('ppDateInput').value;
+        schedulePassportRebuild(160);
+      };
+      $('ppTodayBtn').onclick = function () {
+        var dStr = ppFormatTodayDdMmYyyy();
+        $('ppDateInput').value = dStr;
+        passportState.dateText = dStr;
+        rebuildPassportSheet();
+      };
+      $('ppBrightRange').oninput = function () {
+        passportState.brightness = parseInt($('ppBrightRange').value || '0', 10);
+        if ($('ppBrightVal')) $('ppBrightVal').textContent = String(passportState.brightness);
+        schedulePassportRebuild(150);
+      };
+      $('ppContrastRange').oninput = function () {
+        passportState.contrast = parseInt($('ppContrastRange').value || '0', 10);
+        if ($('ppContrastVal')) $('ppContrastVal').textContent = String(passportState.contrast);
+        schedulePassportRebuild(150);
+      };
+      $('ppBorderCheck').onchange = function () {
+        passportState.border = $('ppBorderCheck').checked;
+        rebuildPassportSheet();
+      };
+      $('ppCropBtn').onclick = function () {
+        var sl = passportState.slots[passportState.activeSlotIdx];
+        if (!sl) return;
+        openCropModal({
+          title: 'पासपोर्ट फोटो क्रॉप करें',
+          baseCanvas: sl.baseCanvas,
+          corners: sl.corners,
+          rotation: sl.rotation,
+          enhanceMode: 'color',
+          aspectHint: sl.aspectHint || 'free',
+          autoDetected: false,
+          confidence: 0,
+          onSave: function (newCorners, newRot, newAspect) {
+            sl.corners = newCorners;
+            sl.rotation = newRot;
+            sl.aspectHint = newAspect || 'free';
+            rebuildPassportSheet();
+          }
+        });
+      };
+      $('ppDownloadJpgBtn').onclick = function () {
+        if (passportState.resultJpgBlob) triggerBlobDownload(passportState.resultJpgBlob, 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.jpg');
+      };
+      $('ppDownloadPdfBtn').onclick = function () {
+        if (passportState.resultPdfBlob) triggerBlobDownload(passportState.resultPdfBlob, 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.pdf');
+      };
+      $('ppSendPrintBtn').onclick = function () {
+        if (!passportState.resultPdfBlob || !global.cyberprintQueueFile) return;
+        var fname = 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.pdf';
+        var file = new File([passportState.resultPdfBlob], fname, { type: 'application/pdf' });
+        global.cyberprintQueueFile(file, { colorMode: 'color', paper: passportState.paper === 'a4' ? 'A4' : '4x6' });
+      };
+      $('ppSendDropBtn').onclick = function () {
+        if (!passportState.resultPdfBlob || !global.cyberprintDropFile) return;
+        var fname = 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.pdf';
+        var file = new File([passportState.resultPdfBlob], fname, { type: 'application/pdf' });
+        global.cyberprintDropFile(file);
+      };
+    },
+
+    'self-attested': function () {
+      initSaSignaturePad();
+      if ($('saDateInput')) $('saDateInput').value = selfAttestState.dateText;
+      $('saCamBtn').onclick = function () { $('saCamInput').click(); };
+      $('saGalleryBtn').onclick = function () { $('saPhotoInput').click(); };
+      $('saChangePhotoBtn').onclick = function () { $('saPhotoInput').click(); };
+      $('saCamInput').onchange = function (e) { if (e.target.files.length) loadSaPhotoFile(e.target.files[0]); e.target.value = ''; };
+      $('saPhotoInput').onchange = function (e) { if (e.target.files.length) loadSaPhotoFile(e.target.files[0]); e.target.value = ''; };
+      $('saUploadSigBtn').onclick = function () { $('saSigFileInput').click(); };
+      $('saSigFileInput').onchange = function (e) { if (e.target.files.length) loadSaSigImageFile(e.target.files[0]); e.target.value = ''; };
+      $('saClearSigBtn').onclick = clearSaSignaturePad;
+
+      $('saModeDrawBtn').onclick = function () {
+        selfAttestState.sigMode = 'draw';
+        $('saDrawBox').style.display = 'block';
+        $('saUploadBox').style.display = 'none';
+        $('saModeDrawBtn').className = 'py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 shadow-xs';
+        $('saModeUploadBtn').className = 'py-1.5 rounded-lg text-xs font-bold text-slate-600';
+        renderSelfAttestedPreview();
+      };
+      $('saModeUploadBtn').onclick = function () {
+        selfAttestState.sigMode = 'upload';
+        $('saDrawBox').style.display = 'none';
+        $('saUploadBox').style.display = 'block';
+        $('saModeUploadBtn').className = 'py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 shadow-xs';
+        $('saModeDrawBtn').className = 'py-1.5 rounded-lg text-xs font-bold text-slate-600';
+        renderSelfAttestedPreview();
+      };
+      $('saCropPhotoBtn').onclick = function () {
+        if (!selfAttestState.baseCanvas) return;
+        openCropModal({
+          title: 'फोटो क्रॉप करें',
+          baseCanvas: selfAttestState.baseCanvas,
+          corners: selfAttestState.corners,
+          rotation: selfAttestState.rotation,
+          enhanceMode: 'color',
+          aspectHint: selfAttestState.aspectHint || 'free',
+          autoDetected: false,
+          confidence: 0,
+          onSave: function (c, rot, asp) {
+            selfAttestState.corners = c;
+            selfAttestState.rotation = rot;
+            selfAttestState.aspectHint = asp || 'free';
+            renderSelfAttestedPreview();
+          }
+        });
+      };
+      $('saLabelInput').oninput = function () { selfAttestState.labelText = $('saLabelInput').value; scheduleSaRebuild(150); };
+      $('saDateInput').oninput = function () { selfAttestState.dateText = $('saDateInput').value; scheduleSaRebuild(150); };
+      $('saTodayBtn').onclick = function () {
+        var dStr = ppFormatTodayDdMmYyyy();
+        $('saDateInput').value = dStr;
+        selfAttestState.dateText = dStr;
+        renderSelfAttestedPreview();
+      };
+      $('saInkBlueBtn').onclick = function () {
+        selfAttestState.inkColor = 'blue';
+        $('saInkBlueBtn').className = 'py-2 rounded-xl font-black bg-blue-600 text-white';
+        $('saInkBlackBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
+        var pad = $('saSigCanvas');
+        if (pad) pad.getContext('2d').strokeStyle = '#1d4ed8';
+        renderSelfAttestedPreview();
+      };
+      $('saInkBlackBtn').onclick = function () {
+        selfAttestState.inkColor = 'black';
+        $('saInkBlackBtn').className = 'py-2 rounded-xl font-black bg-slate-900 text-white';
+        $('saInkBlueBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
+        var pad = $('saSigCanvas');
+        if (pad) pad.getContext('2d').strokeStyle = '#0f172a';
+        renderSelfAttestedPreview();
+      };
+      $('saSizeToggleBtn').onclick = function () {
+        selfAttestState.sizeKey = (selfAttestState.sizeKey === '35x45') ? 'original' : '35x45';
+        $('saSizeToggleBtn').textContent = (selfAttestState.sizeKey === '35x45') ? '35×45 mm' : 'Original साइज़';
+        renderSelfAttestedPreview();
+      };
+      $('saPlaceOverlayBtn').onclick = function () {
+        selfAttestState.placement = 'overlay';
+        $('saPlaceOverlayBtn').className = 'py-2 rounded-xl font-black bg-violet-600 text-white';
+        $('saPlaceBandBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
+        renderSelfAttestedPreview();
+      };
+      $('saPlaceBandBtn').onclick = function () {
+        selfAttestState.placement = 'white_band';
+        $('saPlaceBandBtn').className = 'py-2 rounded-xl font-black bg-violet-600 text-white';
+        $('saPlaceOverlayBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
+        renderSelfAttestedPreview();
+      };
+      $('saDownloadJpgBtn').onclick = function () {
+        if (selfAttestState.resultJpgBlob) triggerBlobDownload(selfAttestState.resultJpgBlob, 'self_attested_' + selfAttestState.resultStamp + '.jpg');
+      };
+      $('saDownload2050Btn').onclick = async function () {
+        if (!selfAttestState.lastOutCanvas) return;
+        var b20 = $('saDownload2050Btn');
+        var orig = b20 ? b20.innerHTML : '';
+        if (b20) { b20.disabled = true; b20.innerHTML = '<span>बन रहा...</span>'; }
+        try {
+          var out = await E.compressImageToKb(selfAttestState.lastOutCanvas, { minKb: 20, maxKb: 50, targetW: 350, targetH: 450 });
+          var blob = new Blob([out.bytes], { type: 'image/jpeg' });
+          triggerBlobDownload(blob, 'self_attested_20_50kb_' + (selfAttestState.resultStamp || dateStamp()) + '.jpg');
+        } catch (err) {
+          alert('20-50 KB फ़ोटो बन नहीं सकी: ' + (err && err.message ? err.message : err));
+        } finally {
+          if (b20) { b20.disabled = false; b20.innerHTML = orig; }
+        }
+      };
+      $('saDownloadPdfBtn').onclick = function () {
+        if (selfAttestState.resultPdfBlob) triggerBlobDownload(selfAttestState.resultPdfBlob, 'self_attested_' + selfAttestState.resultStamp + '.pdf');
+      };
+      $('saSendPrintBtn').onclick = function () {
+        if (!selfAttestState.resultPdfBlob || !global.cyberprintQueueFile) return;
+        var file = new File([selfAttestState.resultPdfBlob], 'self_attested_' + selfAttestState.resultStamp + '.pdf', { type: 'application/pdf' });
+        global.cyberprintQueueFile(file, { colorMode: 'color', paper: 'A4' });
+      };
+      $('saSendDropBtn').onclick = function () {
+        if (!selfAttestState.resultJpgBlob || !global.cyberprintDropFile) return;
+        var file = new File([selfAttestState.resultJpgBlob], 'self_attested_' + selfAttestState.resultStamp + '.jpg', { type: 'image/jpeg' });
+        global.cyberprintDropFile(file);
+      };
+    },
+
+    'pdf-tools': function () {
+      $('pdfToolsPickBtn').onclick = function () { $('pdfToolsFileInput').click(); };
+      $('pdfToolsAddMoreBtn').onclick = function () { $('pdfToolsFileInput').click(); };
+      $('pdfToolsFileInput').onchange = function (e) { if (e.target.files.length) addPdfToolsFiles(e.target.files); e.target.value = ''; };
+      $('pdfToolsSelAllBtn').onclick = function () {
+        pdfToolsState.pages.forEach(function (p) { p.selected = true; });
+        renderPdfToolsList();
+      };
+      $('pdfToolsSelNoneBtn').onclick = function () {
+        pdfToolsState.pages.forEach(function (p) { p.selected = false; });
+        renderPdfToolsList();
+      };
+      $('pdfToolsTargetKbSelect').onchange = function () {
+        pdfToolsState.targetMaxKb = parseInt($('pdfToolsTargetKbSelect').value || '0', 10) || 0;
+      };
+      $('pdfToolsPageModeSelect').onchange = function () {
+        pdfToolsState.pageMode = $('pdfToolsPageModeSelect').value || 'fit';
+      };
+      $('pdfToolsBuildBtn').onclick = buildMergedPdfOutput;
+      $('pdfToolsDownloadBtn').onclick = function () {
+        if (pdfToolsState.resultBlob) triggerBlobDownload(pdfToolsState.resultBlob, pdfToolsState.resultFilename);
+      };
+      $('pdfToolsSendPrintBtn').onclick = function () {
+        if (!pdfToolsState.resultBlob || !global.cyberprintQueueFile) return;
+        var file = new File([pdfToolsState.resultBlob], pdfToolsState.resultFilename, { type: 'application/pdf' });
+        global.cyberprintQueueFile(file, { colorMode: 'color', paper: 'A4' });
+      };
+      $('pdfToolsSendDropBtn').onclick = function () {
+        if (!pdfToolsState.resultBlob || !global.cyberprintDropFile) return;
+        var file = new File([pdfToolsState.resultBlob], pdfToolsState.resultFilename, { type: 'application/pdf' });
+        global.cyberprintDropFile(file);
+      };
+      if ($('pdfToolsEasyDoneBtn')) $('pdfToolsEasyDoneBtn').onclick = function () {
+        if (!pdfToolsState.resultBlob) return;
+        finishEasyBridge(new File([pdfToolsState.resultBlob], pdfToolsState.resultFilename || ('merged_' + dateStamp() + '.pdf'), { type: 'application/pdf' }));
+      };
+
+      // Delegated list events (single listener avoids per-render re-binding)
+      var listEl = $('pdfToolsList');
+      if (listEl) {
+        listEl.addEventListener('change', function (e) {
+          var chk = e.target.closest ? e.target.closest('[data-pdf-sel]') : null;
+          if (!chk) return;
+          var i = parseInt(chk.dataset.pdfSel, 10);
+          if (pdfToolsState.pages[i]) pdfToolsState.pages[i].selected = chk.checked;
+          if ($('pdfToolsResultCard')) $('pdfToolsResultCard').style.display = 'none';
+          renderPdfToolsList();
+        });
+        listEl.addEventListener('click', function (e) {
+          var up = e.target.closest ? e.target.closest('[data-pdf-up]') : null;
+          if (up) {
+            var iu = parseInt(up.dataset.pdfUp, 10);
+            if (iu > 0) {
+              var tu = pdfToolsState.pages[iu - 1];
+              pdfToolsState.pages[iu - 1] = pdfToolsState.pages[iu];
+              pdfToolsState.pages[iu] = tu;
+              renderPdfToolsList();
+            }
+            return;
+          }
+          var dn = e.target.closest ? e.target.closest('[data-pdf-dn]') : null;
+          if (dn) {
+            var idn = parseInt(dn.dataset.pdfDn, 10);
+            if (idn < pdfToolsState.pages.length - 1) {
+              var td = pdfToolsState.pages[idn + 1];
+              pdfToolsState.pages[idn + 1] = pdfToolsState.pages[idn];
+              pdfToolsState.pages[idn] = td;
+              renderPdfToolsList();
+            }
+            return;
+          }
+          var rot = e.target.closest ? e.target.closest('[data-pdf-rot]') : null;
+          if (rot) {
+            var ir = parseInt(rot.dataset.pdfRot, 10);
+            if (pdfToolsState.pages[ir]) pdfToolsState.pages[ir].rotationDeg = (pdfToolsState.pages[ir].rotationDeg + 90) % 360;
+            renderPdfToolsList();
+            return;
+          }
+          var del = e.target.closest ? e.target.closest('[data-pdf-del]') : null;
+          if (del) {
+            var idl = parseInt(del.dataset.pdfDel, 10);
+            var rem = pdfToolsState.pages.splice(idl, 1)[0];
+            if (rem) releaseCanvas(rem.canvas);
+            renderPdfToolsList();
+          }
+        });
+      }
+    },
+
+    'unlock': function () {
+      if ($('unlockPickBtn')) $('unlockPickBtn').onclick = function () { $('unlockFileInput').click(); };
+      if ($('unlockFileInput')) $('unlockFileInput').onchange = function (e) {
+        if (e.target.files && e.target.files[0]) loadUnlockPdfFile(e.target.files[0]);
+        e.target.value = '';
+      };
+      if ($('unlockResetBtn')) $('unlockResetBtn').onclick = resetUnlockTool;
+      if ($('unlockTogglePwdBtn')) $('unlockTogglePwdBtn').onclick = function () {
+        var inp = $('unlockPasswordInput');
+        if (!inp) return;
+        var showing = (inp.type === 'text');
+        inp.type = showing ? 'password' : 'text';
+        $('unlockTogglePwdBtn').textContent = showing ? 'देखें' : 'छुपाएं';
+      };
+      if ($('unlockPasswordInput')) $('unlockPasswordInput').onkeydown = function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); runUnlockPdfTool(); }
+      };
+      if ($('unlockRunBtn')) $('unlockRunBtn').onclick = runUnlockPdfTool;
+      if ($('unlockDownloadBtn')) $('unlockDownloadBtn').onclick = function () {
+        if (unlockState.resultBlob) triggerBlobDownload(unlockState.resultBlob, unlockState.resultFilename);
+      };
+      if ($('unlockSendPrintBtn')) $('unlockSendPrintBtn').onclick = function () {
+        if (!unlockState.resultFile || !global.cyberprintQueueFile) return;
+        global.cyberprintQueueFile(unlockState.resultFile, { paper: 'A4' });
+      };
+      if ($('unlockSendDropBtn')) $('unlockSendDropBtn').onclick = function () {
+        if (!unlockState.resultFile || !global.cyberprintDropFile) return;
+        global.cyberprintDropFile(unlockState.resultFile);
+      };
+    },
+
+    'pdf-to-img': function () {
+      if ($('p2iPickBtn')) $('p2iPickBtn').onclick = function () { $('p2iFileInput').click(); };
+      if ($('p2iFileInput')) $('p2iFileInput').onchange = function (e) {
+        if (e.target.files && e.target.files[0]) loadP2iPdfFile(e.target.files[0]);
+        e.target.value = '';
+      };
+      if ($('p2iResetBtn')) $('p2iResetBtn').onclick = resetP2iTool;
+      if ($('p2iPwdToggleBtn')) $('p2iPwdToggleBtn').onclick = function () {
+        var inp = $('p2iPwdInput');
+        if (!inp) return;
+        var showing = (inp.type === 'text');
+        inp.type = showing ? 'password' : 'text';
+        $('p2iPwdToggleBtn').textContent = showing ? 'देखें' : 'छुपाएं';
+      };
+      if ($('p2iConvertBtn')) $('p2iConvertBtn').onclick = runP2iConvert;
+      if ($('p2iDownloadAllBtn')) $('p2iDownloadAllBtn').onclick = function () {
+        clearP2iDownloadTimers();
+        var snap = p2iState.results.slice();
+        snap.forEach(function (item, idx) {
+          var t = setTimeout(function () {
+            triggerBlobDownload(item.blob, item.filename);
+          }, idx * 250);
+          p2iState.downloadTimers.push(t);
+        });
+      };
+    }
+  };
+
   function wireEvents() {
     initCropModalEvents();
     initLiveScannerEvents();
-    wireAdvancedSettingsPanel('scan', 'scanner');
-    wireAdvancedSettingsPanel('id', 'id-joiner');
 
     // Sub-tool navigation
     if ($('toolsBackHubBtn')) $('toolsBackHubBtn').onclick = function () { switchSubTool('hub'); };
@@ -3202,481 +4764,93 @@
     document.querySelectorAll('[data-open-sub]').forEach(function (b) {
       b.onclick = function () { switchSubTool(b.dataset.openSub); };
     });
+    if ($('toolsEasyBackBtn')) $('toolsEasyBackBtn').onclick = function () { finishEasyBridge(null); };
 
-    // Scanner events
-    $('scanCameraBtn').onclick = function () { $('scanCameraInput').click(); };
-    $('scanGalleryBtn').onclick = function () { $('scanFileInput').click(); };
-    $('scanAddCamBtn').onclick = function () { $('scanCameraInput').click(); };
-    $('scanAddFileBtn').onclick = function () { $('scanFileInput').click(); };
-    $('scanCameraInput').onchange = function (e) { if (e.target.files.length) addScannerFiles(e.target.files); e.target.value = ''; };
-    $('scanFileInput').onchange = function (e) { if (e.target.files.length) addScannerFiles(e.target.files); e.target.value = ''; };
-
-    $('scanCropActiveBtn').onclick = function () {
-      var pg = scanState.pages[scanState.activeIdx];
-      if (!pg) return;
-      openCropModal({
-        title: 'पेज ' + (scanState.activeIdx + 1) + ' — बॉर्डर ठीक करें',
-        baseCanvas: pg.baseCanvas,
-        corners: pg.corners,
-        rotation: pg.rotation,
-        enhanceMode: scanState.mode,
-        aspectHint: pg.aspectHint || 'auto',
-        autoDetected: pg.autoDetected,
-        confidence: pg.confidence || 0,
-        onSave: async function (newCorners, newRot, newAspect) {
-          pg.corners = newCorners;
-          pg.rotation = newRot;
-          pg.aspectHint = newAspect || 'auto';
-          processScanPagePreview(pg);
-          await rebuildScannerOutput();
-          renderScannerUI();
-        }
-      });
-    };
-
-    $('scanFilterGroup').querySelectorAll('[data-scan-mode]').forEach(function (b) {
-      b.onclick = async function () {
-        scanState.mode = b.dataset.scanMode;
-        scanState.pages.forEach(processScanPagePreview);
-        await rebuildScannerOutput();
-        renderScannerUI();
-      };
-    });
-
-    $('scanDownloadPdfBtn').onclick = async function () {
-      if (scanState.buildPromise) await scanState.buildPromise;
-      if (scanState.outputBlob) triggerBlobDownload(scanState.outputBlob, scanState.outputFilename);
-    };
-    $('scanDownloadJpgBtn').onclick = async function () {
-      if (scanState.buildPromise) await scanState.buildPromise;
-      if (scanState.outputJpgBlob) triggerBlobDownload(scanState.outputJpgBlob, scanState.outputJpgName);
-    };
-    $('scanSendPrintBtn').onclick = async function () {
-      if (scanState.buildPromise) await scanState.buildPromise;
-      if (!scanState.outputBlob || !global.cyberprintQueueFile) return;
-      var file = new File([scanState.outputBlob], scanState.outputFilename, { type: 'application/pdf' });
-      global.cyberprintQueueFile(file, { colorMode: getScanColorModeForPrint(), paper: 'A4' });
-    };
-    $('scanSendDropBtn').onclick = async function () {
-      if (scanState.buildPromise) await scanState.buildPromise;
-      if (!scanState.outputBlob || !global.cyberprintDropFile) return;
-      var file = new File([scanState.outputBlob], scanState.outputFilename, { type: 'application/pdf' });
-      global.cyberprintDropFile(file);
-    };
-
-    // ID Card Joiner events
-    $('idModeDualBtn').onclick = function () {
-      idState.sideMode = 'dual';
-      liveScanPrefs.modes.id = 'id_dual';
-      syncLivePrefsUi();
-      renderIdJoinerUI();
-    };
-    $('idModeSingleBtn').onclick = function () {
-      idState.sideMode = 'single';
-      liveScanPrefs.modes.id = 'single_card';
-      syncLivePrefsUi();
-      renderIdJoinerUI();
-    };
-    $('idAutoCropCheck').onchange = function () { idState.autoCrop = $('idAutoCropCheck').checked; };
-    $('idLayoutSelect').onchange = function () { idState.layout = $('idLayoutSelect').value; };
-
-    $('idFrontCamBtn').onclick = function () { $('idFrontCamInput').click(); };
-    $('idFrontFileBtn').onclick = function () { $('idFrontFileInput').click(); };
-    $('idBackCamBtn').onclick = function () { $('idBackCamInput').click(); };
-    $('idBackFileBtn').onclick = function () { $('idBackFileInput').click(); };
-
-    $('idFrontCamInput').onchange = function (e) { if (e.target.files.length) loadIdCardSideFile('front', e.target.files[0]); e.target.value = ''; };
-    $('idFrontFileInput').onchange = function (e) { if (e.target.files.length) loadIdCardSideFile('front', e.target.files[0]); e.target.value = ''; };
-    $('idBackCamInput').onchange = function (e) { if (e.target.files.length) loadIdCardSideFile('back', e.target.files[0]); e.target.value = ''; };
-    $('idBackFileInput').onchange = function (e) { if (e.target.files.length) loadIdCardSideFile('back', e.target.files[0]); e.target.value = ''; };
-
-    ['front', 'back'].forEach(function (side) {
-      var cap = side === 'front' ? 'Front' : 'Back';
-      $('id' + cap + 'ClearBtn').onclick = function () {
-        idState[side] = emptyCardSide();
-        if (side === 'back' && $('idBackAutoPdfHint')) $('idBackAutoPdfHint').style.display = 'none';
-        idState.resultPreviewUrl = '';
-        renderIdJoinerUI();
-      };
-      $('id' + cap + 'CropBtn').onclick = function () {
-        var s = idState[side];
-        if (!s.baseCanvas) return;
-        openCropModal({
-          title: (side === 'front' ? 'सामने का हिस्सा' : 'पीछे का हिस्सा') + ' — बॉर्डर ठीक करें',
-          baseCanvas: s.baseCanvas,
-          corners: s.corners,
-          rotation: s.rotation,
-          enhanceMode: idState.mode,
-          aspectHint: s.aspectHint || 'auto',
-          autoDetected: s.autoDetected,
-          confidence: s.confidence || 0,
-          onSave: function (newCorners, newRot, newAspect) {
-            s.corners = newCorners;
-            s.rotation = newRot;
-            s.aspectHint = newAspect || 'auto';
-            s.cropStatus = E.isFullFrame(newCorners) ? 'full' : 'manual';
-            idState.resultPreviewUrl = '';
-            renderIdJoinerUI();
-          }
-        });
-      };
-    });
-
-    $('idFilterGroup').querySelectorAll('[data-id-mode]').forEach(function (b) {
-      b.onclick = function () { idState.mode = b.dataset.idMode; renderIdJoinerUI(); };
-    });
-    $('idJoinBtn').onclick = generateIdCardOutput;
-
-    $('idDownloadJpgBtn').onclick = function () {
-      if (idState.resultJpgBlob) triggerBlobDownload(idState.resultJpgBlob, 'id_card_' + idState.layout + '_' + idState.resultStamp + '.jpg');
-    };
-    $('idDownloadPdfBtn').onclick = function () {
-      if (idState.resultPdfBlob) triggerBlobDownload(idState.resultPdfBlob, 'id_card_' + idState.layout + '_' + idState.resultStamp + '.pdf');
-    };
-    $('idSendPrintBtn').onclick = function () {
-      if (!idState.resultPrintPdfBlob || !global.cyberprintQueueFile) return;
-      var fname = 'id_card_' + idState.layout + '_' + idState.resultStamp + '.pdf';
-      var file = new File([idState.resultPrintPdfBlob], fname, { type: 'application/pdf' });
-      var cMode = (idState.mode === 'bw_xerox' || idState.mode === 'bw_text') ? 'bw' : 'color';
-      global.cyberprintQueueFile(file, { colorMode: cMode, paper: 'A4' });
-    };
-    $('idSendDropBtn').onclick = function () {
-      if (!idState.resultPdfBlob || !global.cyberprintDropFile) return;
-      var fname = 'id_card_' + idState.layout + '_' + idState.resultStamp + '.pdf';
-      var file = new File([idState.resultPdfBlob], fname, { type: 'application/pdf' });
-      global.cyberprintDropFile(file);
-    };
-
-    // Resizer events
-    $('resizerPresetSelect').onchange = toggleResizerCustomInputs;
-    $('resizerCustomToggleBtn').onclick = function () {
-      var sel = $('resizerPresetSelect');
-      sel.value = (sel.value === 'custom') ? 'ssc_photo' : 'custom';
-      toggleResizerCustomInputs();
-    };
-    document.querySelectorAll('.resizer-kb-chip').forEach(function (chip) {
-      chip.onclick = function () {
-        $('resizerCustomMinKb').value = chip.dataset.min;
-        $('resizerCustomMaxKb').value = chip.dataset.max;
-      };
-    });
-    $('resizerCamBtn').onclick = function () { $('resizerCamInput').click(); };
-    $('resizerFileBtn').onclick = function () { $('resizerFileInput').click(); };
-    $('resizerCamInput').onchange = function (e) { if (e.target.files.length) loadResizerFile(e.target.files[0]); e.target.value = ''; };
-    $('resizerFileInput').onchange = function (e) { if (e.target.files.length) loadResizerFile(e.target.files[0]); e.target.value = ''; };
-
-    $('resizerCropFirstBtn').onclick = function () {
-      if (!resizerState.pageCanvases.length) return;
-      openCropModal({
-        title: 'बॉर्डर ठीक करें',
-        baseCanvas: resizerState.pageCanvases[0],
-        corners: resizerState.corners,
-        rotation: resizerState.rotation,
-        enhanceMode: 'color',
-        aspectHint: resizerState.aspectHint || 'auto',
-        autoDetected: false,
-        confidence: 0,
-        onSave: function (newCorners, newRot, newAspect) {
-          resizerState.corners = newCorners;
-          resizerState.rotation = newRot;
-          resizerState.aspectHint = newAspect || 'auto';
-          var btn = $('resizerCropFirstBtn');
-          var isCropped = !E.isFullFrame(newCorners) || newRot || (resizerState.aspectHint !== 'auto' && resizerState.aspectHint !== 'free');
-          if (btn) {
-            btn.innerHTML = isCropped
-              ? (btnIconSpan('checkCircle', 'w-3.5 h-3.5 text-emerald-600') + '<span>क्रॉप हो गया</span>')
-              : (btnIconSpan('crop', 'w-3.5 h-3.5') + '<span>क्रॉप करें</span>');
-          }
-          $('resizerResultCard').style.display = 'none';
-        }
-      });
-    };
-
-    $('resizerCompressBtn').onclick = runResizerCompress;
-    $('resizerDownloadBtn').onclick = function () {
-      if (resizerState.resultBlob) triggerBlobDownload(resizerState.resultBlob, resizerState.resultFilename);
-    };
-    $('resizerSendPrintBtn').onclick = function () {
-      if (!resizerState.resultBlob || !global.cyberprintQueueFile) return;
-      var file = new File([resizerState.resultBlob], resizerState.resultFilename, { type: resizerState.resultBlob.type });
-      global.cyberprintQueueFile(file, { colorMode: 'color', paper: 'A4' });
-    };
-    $('resizerSendDropBtn').onclick = function () {
-      if (!resizerState.resultBlob || !global.cyberprintDropFile) return;
-      var file = new File([resizerState.resultBlob], resizerState.resultFilename, { type: resizerState.resultBlob.type });
-      global.cyberprintDropFile(file);
-    };
-
-    // Passport Photo Studio events
-    $('ppCamBtn').onclick = function () { $('ppCamInput').click(); };
-    $('ppGalleryBtn').onclick = function () { $('ppFileInput').click(); };
-    $('ppReplacePhotoBtn').onclick = function () { $('ppFileInput').click(); };
-    $('ppAddSlotBtn').onclick = function () { $('ppExtraFileInput').click(); };
-    $('ppCamInput').onchange = function (e) { if (e.target.files.length) addPassportPhotoFile(e.target.files[0], false); e.target.value = ''; };
-    $('ppFileInput').onchange = function (e) { if (e.target.files.length) addPassportPhotoFile(e.target.files[0], false); e.target.value = ''; };
-    $('ppExtraFileInput').onchange = function (e) { if (e.target.files.length) addPassportPhotoFile(e.target.files[0], true); e.target.value = ''; };
-
-    $('ppPaper4x6Btn').onclick = function () {
-      passportState.paper = '4x6';
-      var cap = E.getPassportCapacity(passportState.sizeKey, '4x6');
-      if (passportState.totalCount > cap.max) passportState.totalCount = cap.max;
-      rebuildPassportSheet();
-    };
-    $('ppPaperA4Btn').onclick = function () {
-      passportState.paper = 'a4';
-      var cap = E.getPassportCapacity(passportState.sizeKey, 'a4');
-      if (passportState.totalCount < 12 && cap.max >= 12) passportState.totalCount = 12;
-      rebuildPassportSheet();
-    };
-    $('ppCountRange').oninput = function () {
-      passportState.totalCount = parseInt($('ppCountRange').value || '1', 10);
-      rebuildPassportSheet();
-    };
-    document.querySelectorAll('[data-pp-qty]').forEach(function (b) {
-      b.onclick = function () {
-        var q = parseInt(b.dataset.ppQty, 10) || 4;
-        if (q > 8 && passportState.paper === '4x6') {
-          var capCheck = E.getPassportCapacity(passportState.sizeKey, '4x6');
-          if (q > capCheck.max) passportState.paper = 'a4';
-        }
-        passportState.totalCount = q;
-        rebuildPassportSheet();
-      };
-    });
-
-    $('ppAdditionalToggleBtn').onclick = function () {
-      passportState.additionalOpen = !passportState.additionalOpen;
-      $('ppAdditionalPanel').style.display = passportState.additionalOpen ? 'block' : 'none';
-      $('ppAdditionalToggleBtn').setAttribute('aria-expanded', passportState.additionalOpen ? 'true' : 'false');
-      if ($('ppAdditionalChevron')) {
-        $('ppAdditionalChevron').style.transform = passportState.additionalOpen ? 'rotate(180deg)' : 'rotate(0deg)';
-      }
-    };
-
-    $('ppSizeSelect').onchange = function () {
-      passportState.sizeKey = $('ppSizeSelect').value || '35x45';
-      rebuildPassportSheet();
-    };
-    $('ppNameInput').oninput = function () {
-      passportState.nameText = $('ppNameInput').value;
-      rebuildPassportSheet();
-    };
-    $('ppDateInput').oninput = function () {
-      passportState.dateText = $('ppDateInput').value;
-      rebuildPassportSheet();
-    };
-    $('ppTodayBtn').onclick = function () {
-      var dStr = ppFormatTodayDdMmYyyy();
-      $('ppDateInput').value = dStr;
-      passportState.dateText = dStr;
-      rebuildPassportSheet();
-    };
-    $('ppBrightRange').oninput = function () {
-      passportState.brightness = parseInt($('ppBrightRange').value || '0', 10);
-      if ($('ppBrightVal')) $('ppBrightVal').textContent = String(passportState.brightness);
-      rebuildPassportSheet();
-    };
-    $('ppContrastRange').oninput = function () {
-      passportState.contrast = parseInt($('ppContrastRange').value || '0', 10);
-      if ($('ppContrastVal')) $('ppContrastVal').textContent = String(passportState.contrast);
-      rebuildPassportSheet();
-    };
-    $('ppBorderCheck').onchange = function () {
-      passportState.border = $('ppBorderCheck').checked;
-      rebuildPassportSheet();
-    };
-    $('ppCropBtn').onclick = function () {
-      var sl = passportState.slots[passportState.activeSlotIdx];
-      if (!sl) return;
-      openCropModal({
-        title: 'पासपोर्ट फोटो क्रॉप करें',
-        baseCanvas: sl.baseCanvas,
-        corners: sl.corners,
-        rotation: sl.rotation,
-        enhanceMode: 'color',
-        aspectHint: sl.aspectHint || 'free',
-        autoDetected: false,
-        confidence: 0,
-        onSave: function (newCorners, newRot, newAspect) {
-          sl.corners = newCorners;
-          sl.rotation = newRot;
-          sl.aspectHint = newAspect || 'free';
-          rebuildPassportSheet();
-        }
-      });
-    };
-    $('ppDownloadJpgBtn').onclick = function () {
-      if (passportState.resultJpgBlob) triggerBlobDownload(passportState.resultJpgBlob, 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.jpg');
-    };
-    $('ppDownloadPdfBtn').onclick = function () {
-      if (passportState.resultPdfBlob) triggerBlobDownload(passportState.resultPdfBlob, 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.pdf');
-    };
-    $('ppSendPrintBtn').onclick = function () {
-      if (!passportState.resultPdfBlob || !global.cyberprintQueueFile) return;
-      var fname = 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.pdf';
-      var file = new File([passportState.resultPdfBlob], fname, { type: 'application/pdf' });
-      global.cyberprintQueueFile(file, { colorMode: 'color', paper: passportState.paper === 'a4' ? 'A4' : '4x6' });
-    };
-    $('ppSendDropBtn').onclick = function () {
-      if (!passportState.resultPdfBlob || !global.cyberprintDropFile) return;
-      var fname = 'passport_' + passportState.paper + '_' + passportState.resultStamp + '.pdf';
-      var file = new File([passportState.resultPdfBlob], fname, { type: 'application/pdf' });
-      global.cyberprintDropFile(file);
-    };
-
-    // Self-Attested Photo Maker events
-    initSaSignaturePad();
-    if ($('saDateInput')) $('saDateInput').value = selfAttestState.dateText;
-    $('saCamBtn').onclick = function () { $('saCamInput').click(); };
-    $('saGalleryBtn').onclick = function () { $('saPhotoInput').click(); };
-    $('saChangePhotoBtn').onclick = function () { $('saPhotoInput').click(); };
-    $('saCamInput').onchange = function (e) { if (e.target.files.length) loadSaPhotoFile(e.target.files[0]); e.target.value = ''; };
-    $('saPhotoInput').onchange = function (e) { if (e.target.files.length) loadSaPhotoFile(e.target.files[0]); e.target.value = ''; };
-    $('saUploadSigBtn').onclick = function () { $('saSigFileInput').click(); };
-    $('saSigFileInput').onchange = function (e) { if (e.target.files.length) loadSaSigImageFile(e.target.files[0]); e.target.value = ''; };
-    $('saClearSigBtn').onclick = clearSaSignaturePad;
-
-    $('saModeDrawBtn').onclick = function () {
-      selfAttestState.sigMode = 'draw';
-      $('saDrawBox').style.display = 'block';
-      $('saUploadBox').style.display = 'none';
-      $('saModeDrawBtn').className = 'py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 shadow-xs';
-      $('saModeUploadBtn').className = 'py-1.5 rounded-lg text-xs font-bold text-slate-600';
-      renderSelfAttestedPreview();
-    };
-    $('saModeUploadBtn').onclick = function () {
-      selfAttestState.sigMode = 'upload';
-      $('saDrawBox').style.display = 'none';
-      $('saUploadBox').style.display = 'block';
-      $('saModeUploadBtn').className = 'py-1.5 rounded-lg text-xs font-black bg-white text-slate-900 shadow-xs';
-      $('saModeDrawBtn').className = 'py-1.5 rounded-lg text-xs font-bold text-slate-600';
-      renderSelfAttestedPreview();
-    };
-    $('saCropPhotoBtn').onclick = function () {
-      if (!selfAttestState.baseCanvas) return;
-      openCropModal({
-        title: 'फोटो क्रॉप करें',
-        baseCanvas: selfAttestState.baseCanvas,
-        corners: selfAttestState.corners,
-        rotation: selfAttestState.rotation,
-        enhanceMode: 'color',
-        aspectHint: selfAttestState.aspectHint || 'free',
-        autoDetected: false,
-        confidence: 0,
-        onSave: function (c, rot, asp) {
-          selfAttestState.corners = c;
-          selfAttestState.rotation = rot;
-          selfAttestState.aspectHint = asp || 'free';
-          renderSelfAttestedPreview();
-        }
-      });
-    };
-    $('saLabelInput').oninput = function () { selfAttestState.labelText = $('saLabelInput').value; renderSelfAttestedPreview(); };
-    $('saDateInput').oninput = function () { selfAttestState.dateText = $('saDateInput').value; renderSelfAttestedPreview(); };
-    $('saTodayBtn').onclick = function () {
-      var dStr = ppFormatTodayDdMmYyyy();
-      $('saDateInput').value = dStr;
-      selfAttestState.dateText = dStr;
-      renderSelfAttestedPreview();
-    };
-    $('saInkBlueBtn').onclick = function () {
-      selfAttestState.inkColor = 'blue';
-      $('saInkBlueBtn').className = 'py-2 rounded-xl font-black bg-blue-600 text-white';
-      $('saInkBlackBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
-      var pad = $('saSigCanvas');
-      if (pad) pad.getContext('2d').strokeStyle = '#1d4ed8';
-      renderSelfAttestedPreview();
-    };
-    $('saInkBlackBtn').onclick = function () {
-      selfAttestState.inkColor = 'black';
-      $('saInkBlackBtn').className = 'py-2 rounded-xl font-black bg-slate-900 text-white';
-      $('saInkBlueBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
-      var pad = $('saSigCanvas');
-      if (pad) pad.getContext('2d').strokeStyle = '#0f172a';
-      renderSelfAttestedPreview();
-    };
-    $('saSizeToggleBtn').onclick = function () {
-      selfAttestState.sizeKey = (selfAttestState.sizeKey === '35x45') ? 'original' : '35x45';
-      $('saSizeToggleBtn').textContent = (selfAttestState.sizeKey === '35x45') ? '35×45 mm' : 'Original साइज़';
-      renderSelfAttestedPreview();
-    };
-    $('saPlaceOverlayBtn').onclick = function () {
-      selfAttestState.placement = 'overlay';
-      $('saPlaceOverlayBtn').className = 'py-2 rounded-xl font-black bg-violet-600 text-white';
-      $('saPlaceBandBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
-      renderSelfAttestedPreview();
-    };
-    $('saPlaceBandBtn').onclick = function () {
-      selfAttestState.placement = 'white_band';
-      $('saPlaceBandBtn').className = 'py-2 rounded-xl font-black bg-violet-600 text-white';
-      $('saPlaceOverlayBtn').className = 'py-2 rounded-xl font-bold bg-slate-100 text-slate-700';
-      renderSelfAttestedPreview();
-    };
-    $('saDownloadJpgBtn').onclick = function () {
-      if (selfAttestState.resultJpgBlob) triggerBlobDownload(selfAttestState.resultJpgBlob, 'self_attested_' + selfAttestState.resultStamp + '.jpg');
-    };
-    $('saDownload2050Btn').onclick = async function () {
-      if (!selfAttestState.lastOutCanvas) return;
-      var out = await E.compressImageToKb(selfAttestState.lastOutCanvas, { minKb: 20, maxKb: 50, targetW: 350, targetH: 450 });
-      var blob = new Blob([out.bytes], { type: 'image/jpeg' });
-      triggerBlobDownload(blob, 'self_attested_20_50kb_' + selfAttestState.resultStamp + '.jpg');
-    };
-    $('saDownloadPdfBtn').onclick = function () {
-      if (selfAttestState.resultPdfBlob) triggerBlobDownload(selfAttestState.resultPdfBlob, 'self_attested_' + selfAttestState.resultStamp + '.pdf');
-    };
-    $('saSendPrintBtn').onclick = function () {
-      if (!selfAttestState.resultPdfBlob || !global.cyberprintQueueFile) return;
-      var file = new File([selfAttestState.resultPdfBlob], 'self_attested_' + selfAttestState.resultStamp + '.pdf', { type: 'application/pdf' });
-      global.cyberprintQueueFile(file, { colorMode: 'color', paper: 'A4' });
-    };
-    $('saSendDropBtn').onclick = function () {
-      if (!selfAttestState.resultJpgBlob || !global.cyberprintDropFile) return;
-      var file = new File([selfAttestState.resultJpgBlob], 'self_attested_' + selfAttestState.resultStamp + '.jpg', { type: 'image/jpeg' });
-      global.cyberprintDropFile(file);
-    };
-
-    // PDF Merge / Reorder / Split events
-    $('pdfToolsPickBtn').onclick = function () { $('pdfToolsFileInput').click(); };
-    $('pdfToolsAddMoreBtn').onclick = function () { $('pdfToolsFileInput').click(); };
-    $('pdfToolsFileInput').onchange = function (e) { if (e.target.files.length) addPdfToolsFiles(e.target.files); e.target.value = ''; };
-    $('pdfToolsSelAllBtn').onclick = function () {
-      pdfToolsState.pages.forEach(function (p) { p.selected = true; });
-      renderPdfToolsList();
-    };
-    $('pdfToolsSelNoneBtn').onclick = function () {
-      pdfToolsState.pages.forEach(function (p) { p.selected = false; });
-      renderPdfToolsList();
-    };
-    $('pdfToolsTargetKbSelect').onchange = function () {
-      pdfToolsState.targetMaxKb = parseInt($('pdfToolsTargetKbSelect').value || '0', 10) || 0;
-    };
-    $('pdfToolsPageModeSelect').onchange = function () {
-      pdfToolsState.pageMode = $('pdfToolsPageModeSelect').value || 'fit';
-    };
-    $('pdfToolsBuildBtn').onclick = buildMergedPdfOutput;
-    $('pdfToolsDownloadBtn').onclick = function () {
-      if (pdfToolsState.resultBlob) triggerBlobDownload(pdfToolsState.resultBlob, pdfToolsState.resultFilename);
-    };
-    $('pdfToolsSendPrintBtn').onclick = function () {
-      if (!pdfToolsState.resultBlob || !global.cyberprintQueueFile) return;
-      var file = new File([pdfToolsState.resultBlob], pdfToolsState.resultFilename, { type: 'application/pdf' });
-      global.cyberprintQueueFile(file, { colorMode: 'color', paper: 'A4' });
-    };
-    $('pdfToolsSendDropBtn').onclick = function () {
-      if (!pdfToolsState.resultBlob || !global.cyberprintDropFile) return;
-      var file = new File([pdfToolsState.resultBlob], pdfToolsState.resultFilename, { type: 'application/pdf' });
-      global.cyberprintDropFile(file);
-    };
-
-    renderIdJoinerUI();
-    renderScannerUI();
+    syncEasyBridgeUi();
   }
 
-  function init() {
+  async function openEasyCropForFile(file, onDone) {
+    if (!file) return;
+    var loaded = await E.loadSourcePages(file, { maxPages: 1, maxDim: 2000, maxImageDim: 2000, destroyDoc: true });
+    destroyPdfDoc(loaded.pdfDoc);
+    var baseCanvas = loaded.canvases[0];
+    if (!baseCanvas) return;
+    var det = E.detectDocumentCorners(baseCanvas);
+    openCropModal({
+      title: 'बॉर्डर काटें और साफ़ करें',
+      baseCanvas: baseCanvas,
+      corners: det.corners,
+      rotation: 0,
+      enhanceMode: 'magic_color',
+      aspectHint: 'auto',
+      autoDetected: det.detected,
+      confidence: det.confidence || 0,
+      onSave: async function (newCorners, newRot, newAspect) {
+        var cropped = E.applyCropAndRotate(baseCanvas, newCorners, newRot, { aspectHint: newAspect || 'auto' });
+        var outCanvas = cropModalState.scanPreview ? E.enhanceDocument(cropped, 'magic_color') : cropped;
+        var blob = await E.canvasToBlob(outCanvas, 'image/jpeg', 0.92);
+        if (outCanvas !== cropped && outCanvas !== baseCanvas) releaseCanvas(outCanvas);
+        if (cropped !== baseCanvas) releaseCanvas(cropped);
+        releaseCanvas(baseCanvas);
+        var stem = String(file.name || 'document').replace(/\.[^.]+$/, '');
+        var outFile = new File([blob], stem + '_cropped.jpg', { type: 'image/jpeg' });
+        if (typeof onDone === 'function') onDone(outFile);
+      }
+    });
+  }
+
+  async function openEasyEditSubTool(subTool, files, onDone) {
+    easyBridge.active = true;
+    easyBridge.onDone = typeof onDone === 'function' ? onDone : null;
+    syncEasyBridgeUi();
+    if (subTool === 'id-joiner') {
+      releaseCardSide(idState.front);
+      releaseCardSide(idState.back);
+      revokeIdPreviewUrl();
+      idState.sideMode = 'dual';
+      idState.front = emptyCardSide();
+      idState.back = emptyCardSide();
+      switchSubTool('id-joiner');
+      renderIdJoinerUI();
+      if (files && files[0]) await loadIdCardSideFile('front', files[0]);
+    } else if (subTool === 'resizer') {
+      revokeResizerPreviewUrl();
+      resizerState.resultBlob = null;
+      switchSubTool('resizer');
+      if (files && files[0]) await loadResizerFile(files[0]);
+    } else if (subTool === 'pdf-tools') {
+      pdfToolsState.pages.forEach(function (p) { releaseCanvas(p.canvas); });
+      pdfToolsState.pages = [];
+      pdfToolsState.resultBlob = null;
+      switchSubTool('pdf-tools');
+      if (files && files.length) await addPdfToolsFiles(files);
+    } else {
+      scanState.pages.forEach(function (p) { releaseCanvas(p.baseCanvas); if (p.enhancedCanvas !== p.baseCanvas) releaseCanvas(p.enhancedCanvas); });
+      scanState.pages = [];
+      scanState.activeIdx = 0;
+      scanState.outputBlob = null;
+      switchSubTool('scanner');
+      renderScannerUI();
+      if (files && files.length) await addScannerFiles(files);
+    }
+    syncEasyBridgeUi();
+  }
+
+  function init(opts) {
     var root = $('toolToolsView');
     if (!root) return;
+    if (uiInitialized && mountedRoot === root) {
+      if (opts && opts.initialTool) switchSubTool(opts.initialTool);
+      return;
+    }
+    mountedRoot = root;
+    mountedSubTools = {};
+    uiInitialized = true;
     root.innerHTML = buildToolsMarkup();
     wireEvents();
+    if (opts && opts.initialTool) {
+      switchSubTool(opts.initialTool);
+    }
   }
 
   global.CyberDocToolsUI = {
@@ -3685,6 +4859,13 @@
     openLiveScanner: openLiveScanner,
     stopLiveScanner: stopLiveScanner,
     setLiveScannerMode: setLiveScannerMode,
+    openEasyCropForFile: openEasyCropForFile,
+    openEasyEditSubTool: openEasyEditSubTool,
+    setEasyEditActive: function (flag, cb) {
+      easyBridge.active = !!flag;
+      easyBridge.onDone = cb || null;
+      syncEasyBridgeUi();
+    },
     getLiveScannerState: function () {
       return {
         open: liveState.open,

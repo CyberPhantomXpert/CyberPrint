@@ -10,37 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="CyberPrint Desk" />
 <link rel="apple-touch-icon" href="icon-192.png" />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com"></script>
-<script>
-tailwind.config = {
-  theme: {
-    extend: {
-      fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'monospace']
-      },
-      colors: {
-        brand: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
-          900: '#1e3a8a',
-        },
-        slate: {
-          850: '#151e2e',
-          900: '#0f172a',
-          950: '#0b1326'
-        }
-      }
-    }
-  }
-}
-</script>
+<link rel="stylesheet" href="styles.css?v=1" />
 <style>
   body {
     -webkit-tap-highlight-color: transparent;
@@ -69,8 +39,8 @@ tailwind.config = {
     to { transform: rotate(360deg); }
   }
 
-:root{--desk-bg:#f5f5f5;--desk-panel:#fff;--desk-sub:#eee;--desk-text:#202020;--desk-muted:#595959;--desk-border:#d5d5d5;--desk-action:#303030;--desk-action-text:#fff;color-scheme:light}
-:root[data-desk-theme="dark"]{--desk-bg:#181818;--desk-panel:#232323;--desk-sub:#2c2c2c;--desk-text:#f1f1f1;--desk-muted:#b5b5b5;--desk-border:#484848;--desk-action:#dedede;--desk-action-text:#181818;color-scheme:dark}
+:root{--desk-bg:#f4f6f9;--desk-panel:#ffffff;--desk-sub:#eef1f5;--desk-text:#141b26;--desk-muted:#546072;--desk-border:#d7dde6;--desk-action:#1d4ed8;--desk-action-text:#ffffff;--desk-accent:#1d4ed8;--desk-success:#15803d;--desk-warn:#b45309;--desk-warn-bg:#fef3c7;--desk-danger:#be123c;color-scheme:light}
+:root[data-desk-theme="dark"]{--desk-bg:#11161f;--desk-panel:#1a2230;--desk-sub:#232e40;--desk-text:#f1f5f9;--desk-muted:#a3b1c6;--desk-border:#314056;--desk-action:#3b82f6;--desk-action-text:#ffffff;--desk-accent:#60a5fa;--desk-success:#4ade80;--desk-warn:#fbbf24;--desk-warn-bg:#422c07;--desk-danger:#fb7185;color-scheme:dark}
 body{background:var(--desk-bg)!important;color:var(--desk-text)!important;font-family:system-ui,"Segoe UI",sans-serif!important}
 body [class*="bg-slate-"],body header{background-color:var(--desk-panel)!important}
 body input:not([type=checkbox]):not([type=radio]),body select,body textarea{background-color:var(--desk-sub)!important;color:var(--desk-text)!important;border-color:var(--desk-border)!important}
@@ -84,16 +54,16 @@ body [class*="bg-gradient-"] .text-white{color:var(--desk-action-text)!important
 body button[class*="bg-brand-600"],body button[class*="bg-indigo-600"],body button[class*="bg-blue-600"]{background:var(--desk-action)!important;color:var(--desk-action-text)!important}
 body button[class*="bg-emerald-600"],body button[class*="bg-rose-600"]{color:white!important}
 body [class*="shadow-"]{box-shadow:none!important}
-body [class*="rounded-xl"],body [class*="rounded-2xl"]{border-radius:6px!important}
-.desk-tool{display:flex;align-items:center;gap:8px;text-align:left;padding:12px;border:1px solid var(--desk-border);background:var(--desk-panel);color:var(--desk-text);border-radius:6px;font-size:13px;font-weight:600}
-.desk-tool:hover{background:var(--desk-sub)}
-.desk-tool:focus-visible{outline:2px solid var(--desk-muted);outline-offset:2px}
+body [class*="rounded-xl"],body [class*="rounded-2xl"]{border-radius:10px!important}
+.desk-tool{display:flex;align-items:center;gap:8px;text-align:left;padding:10px 12px;border:1px solid var(--desk-border);background:var(--desk-panel);color:var(--desk-text);border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;transition:background .12s ease,border-color .12s ease}
+.desk-tool:hover{background:var(--desk-sub);border-color:var(--desk-accent)}
+.desk-tool:focus-visible{outline:2px solid var(--desk-accent);outline-offset:2px}
 #themeSwitch,#deskWorkspaceClose{padding:6px 10px}
 body dialog{background:var(--desk-panel)!important;color:var(--desk-text)!important;border-color:var(--desk-border)!important}
 body dialog::backdrop{background:#0007}
-.desk-modal{position:fixed;inset:0;margin:auto;width:min(95vw,960px);max-height:90vh;padding:16px;border:1px solid var(--desk-border);border-radius:8px;overflow:auto}
+.desk-modal{position:fixed;inset:0;margin:auto;width:min(95vw,960px);max-height:90vh;padding:16px;border:1px solid var(--desk-border);border-radius:14px;overflow:auto}
 .desk-modal-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-#deskFrame{width:100%;height:calc(90vh - 90px);min-height:240px;border:0;background:var(--desk-panel);display:block}
+#deskFrame,#deskReceiptFrame,#deskAltFrame{width:100%;height:calc(90vh - 90px);min-height:240px;border:0;background:var(--desk-panel);display:block}
 #deskLocalContent #pcShareModal{position:fixed;inset:0;z-index:100}
 #deskLocalContent #deskSharePanel{width:100%}
 
@@ -102,28 +72,67 @@ body dialog::backdrop{background:#0007}
 :root[data-desk-theme="light"] body [class*="text-amber-"]{color:#92400e!important}
 :root[data-desk-theme="light"] body [class*="bg-emerald-9"],:root[data-desk-theme="light"] body [class*="bg-rose-9"],:root[data-desk-theme="light"] body [class*="bg-amber-9"]{background-color:var(--desk-sub)!important}
 
-.desk-bar,.desk-actions{display:flex;align-items:center;white-space:nowrap;gap:2px}
-.desk-bar{padding-block:8px;justify-content:space-between;gap:14px;overflow-x:auto;scrollbar-width:thin}
+.desk-bar,.desk-actions{display:flex;align-items:center;white-space:nowrap;gap:4px}
+.desk-bar{padding-block:10px;justify-content:space-between;gap:14px;overflow-x:auto;scrollbar-width:thin}
 .desk-brand,.desk-actions button{flex:none}
+.desk-brand-mark{width:34px;height:34px;border-radius:10px;background:var(--desk-action);color:var(--desk-action-text);display:inline-flex;align-items:center;justify-content:center;flex:none}
 .desk-actions{min-width:0;font-size:12px}
-.desk-status{margin-right:10px;min-width:110px}
-#agenttxt{overflow:hidden;text-overflow:ellipsis;max-width:24vw;min-width:70px}
-.desk-actions button:not([hidden]){display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border:0;border-radius:5px;font-size:12px;font-weight:500;background:transparent!important;color:var(--desk-muted)!important}
-.desk-actions button:hover{background:var(--desk-sub)!important;color:var(--desk-text)!important}
-.desk-actions #installAdminBtn{background:var(--desk-action)!important;color:var(--desk-action-text)!important;margin-left:6px;padding-inline:12px}
-#installAdminBtn:hover{opacity:.88}
-#dash>.desk-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
-.desk-tools .desk-tool{padding:5px 9px;gap:6px;font-size:12px;font-weight:500;color:var(--desk-muted);border-color:transparent}
-.desk-tools .core{padding:7px 11px;font-size:13px;font-weight:600;color:var(--desk-text);border-color:var(--desk-border)}
-.desk-tools svg{width:15px;height:15px}
-.desk-tools .core svg{width:17px;height:17px}
-.desk-tools .desk-tool:hover{background:var(--desk-sub);color:var(--desk-text)}
-.desk-stats{display:grid;grid-template-columns:repeat(4,minmax(154px,1fr));overflow-x:auto;background:var(--desk-panel);border-radius:7px;box-shadow:0 1px 4px #0001;font-variant-numeric:tabular-nums}
-.desk-stat{padding:9px 13px;font-size:12px;color:var(--desk-muted)}
-.desk-stat+.desk-stat{border-left:1px solid var(--desk-sub)}
-.desk-stat strong{font-size:21px;font-weight:600;line-height:1.25;color:var(--desk-text);overflow-wrap:anywhere}
-.desk-stat small{font-size:11px}
-@media(max-width:850px){.desk-brand{display:none}#agenttxt{max-width:140px}}
+.desk-status{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--desk-sub);border:1px solid var(--desk-border);margin-right:4px}
+#agenttxt{overflow:hidden;text-overflow:ellipsis;max-width:20vw;min-width:44px;color:var(--desk-text)!important;font-weight:600;font-size:12px}
+.desk-actions button:not([hidden]){display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid transparent;border-radius:8px;font-size:12px;font-weight:600;background:transparent!important;color:var(--desk-muted)!important;cursor:pointer}
+.desk-actions button:hover{background:var(--desk-sub)!important;color:var(--desk-text)!important;border-color:var(--desk-border)!important}
+.desk-actions #installAdminBtn{background:var(--desk-action)!important;color:var(--desk-action-text)!important;margin-left:4px;padding-inline:12px;border-color:transparent!important}
+#installAdminBtn:hover{opacity:.9}
+
+/* Redesigned Dashboard Layout */
+.desk-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;font-variant-numeric:tabular-nums}
+.desk-stat{padding:14px 16px;border-radius:14px;background:var(--desk-panel);border:1px solid var(--desk-border);color:var(--desk-muted);font-size:12px;text-align:left;transition:border-color .14s ease,transform .12s ease}
+.desk-stat-btn{cursor:pointer;width:100%}
+.desk-stat-btn:hover{border-color:var(--desk-accent)}
+.desk-stat-warn{border-color:var(--desk-warn);background:var(--desk-panel)}
+.desk-stat-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--desk-sub);color:var(--desk-muted)}
+.desk-stat-pill-warn{background:var(--desk-warn-bg);color:var(--desk-warn)}
+.desk-stat strong{font-size:26px;font-weight:700;line-height:1.15;color:var(--desk-text);letter-spacing:-0.02em}
+.desk-stat-val-cash{color:var(--desk-success)!important}
+.desk-stat-link{font-size:12px;font-weight:600;color:var(--desk-accent)}
+
+.cp-action-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.cp-search-wrap{position:relative;flex:1 1 260px;min-width:0}
+.cp-search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--desk-muted);pointer-events:none;display:inline-flex}
+.cp-search-input{width:100%;height:42px;padding:0 12px 0 36px;border-radius:12px;border:1px solid var(--desk-border)!important;background:var(--desk-panel)!important;color:var(--desk-text)!important;font-size:13px;outline:none}
+.cp-search-input:focus{border-color:var(--desk-accent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--desk-accent) 20%,transparent)!important}
+.cp-cta-primary{height:42px;padding:0 16px;border-radius:12px;border:0;background:var(--desk-action)!important;color:var(--desk-action-text)!important;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.cp-cta-primary:hover{opacity:.92}
+.cp-cta-secondary{height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--desk-border);background:var(--desk-panel)!important;color:var(--desk-text)!important;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+.cp-cta-secondary:hover{background:var(--desk-sub)!important}
+.cp-badge-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.22);color:inherit;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
+
+.cp-group{display:flex;flex-direction:column;gap:10px}
+.cp-group-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cp-group-title{font-size:14px;font-weight:700;color:var(--desk-text);margin:0}
+.cp-group-sub{font-size:12px;color:var(--desk-muted);margin:2px 0 0}
+.cp-group-count{font-size:11px;font-weight:600;color:var(--desk-muted);background:var(--desk-sub);padding:2px 9px;border-radius:999px;flex:none}
+.cp-grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cp-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+
+.cp-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;padding:14px;border-radius:14px;border:1px solid var(--desk-border);background:var(--desk-panel);color:var(--desk-text);cursor:pointer;width:100%;transition:border-color .14s ease,background .14s ease,transform .1s ease}
+.cp-card:hover{border-color:var(--desk-accent);background:var(--desk-sub)}
+.cp-card:active{transform:scale(.99)}
+.cp-card:focus-visible{outline:2px solid var(--desk-accent);outline-offset:2px}
+.cp-card-featured{border:2px solid var(--desk-action)}
+.cp-card-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px}
+.cp-icon-box{width:36px;height:36px;border-radius:10px;background:var(--desk-sub);color:var(--desk-text);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.cp-card-featured .cp-icon-box{background:var(--desk-action);color:var(--desk-action-text)}
+.cp-tag{font-size:11px;font-weight:700;color:var(--desk-accent);background:var(--desk-sub);padding:2px 8px;border-radius:999px}
+.cp-card-title{font-size:13.5px;font-weight:700;color:var(--desk-text);line-height:1.25}
+.cp-card-desc{font-size:12px;color:var(--desk-muted);line-height:1.35}
+
+.cp-storage-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:14px;border:1px solid var(--desk-border);background:var(--desk-panel)}
+.cp-lang-btn{padding:5px 10px;border-radius:8px;border:1px solid var(--desk-border);background:var(--desk-panel);color:var(--desk-muted);font-size:12px;font-weight:600;cursor:pointer}
+.cp-lang-btn:hover{color:var(--desk-text);background:var(--desk-sub)}
+
+@media(max-width:960px){.desk-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cp-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}.cp-grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.cp-grid-4,.cp-grid-3{grid-template-columns:1fr}.desk-brand{display:none}#agenttxt{max-width:90px}}
 </style>
 </head>
 <body class="bg-[#0f172a] text-slate-100 min-h-screen font-sans antialiased selection:bg-brand-500 selection:text-white">
@@ -131,16 +140,13 @@ body dialog::backdrop{background:#0007}
   <!-- Top Operator Bar -->
   <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-30 shadow-md">
     <div class="desk-bar max-w-7xl mx-auto px-4 sm:px-6">
-      <div class="desk-brand flex items-center gap-2">
-        <div class="flex items-center">
-          <span data-icon="brandPrint" data-icon-cls="w-5 h-5 text-white" class="inline-flex items-center justify-center"></span>
-        </div>
+      <div class="desk-brand flex items-center gap-2.5">
+        <span class="desk-brand-mark">
+          <span data-icon="brandPrint" data-icon-cls="w-5 h-5" class="inline-flex items-center justify-center"></span>
+        </span>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 id="title" class="text-base font-semibold tracking-tight">CyberPrint Desk</h1>
-
-          </div>
-
+          <h1 id="title" class="text-sm font-bold tracking-tight leading-tight">CyberPrint Desk</h1>
+          <div class="text-[11px] text-slate-400 leading-tight" data-cp-i18n="subtitle">काउंटर ऑपरेटर डैशबोर्ड</div>
         </div>
       </div>
 
@@ -208,72 +214,200 @@ body dialog::backdrop{background:#0007}
     </section>
 
     <!-- Operator Dashboard Screen -->
-    <section id="dash" class="space-y-5" hidden>
-      <h2 class="text-base font-semibold">Tools Dashboard</h2>
-      <div class="desk-tools">
-        <button id="smartPaperBtn" class="desk-tool core" type="button"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Smart Paper Print</button>
-        <button class="desk-tool core" type="button" data-desk-tool="print"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Print & Pay</button>
-        <button class="desk-tool core" type="button" data-desk-tool="passport"><span data-icon="passport" data-icon-cls="w-5 h-5"></span>Passport Photo</button>
-        <button class="desk-tool core" type="button" data-desk-tool="id-joiner"><span data-icon="idCardPair" data-icon-cls="w-5 h-5"></span>ID Card Joiner</button>
-        <button class="desk-tool" type="button" data-desk-tool="self-attested"><span data-icon="selfAttest" data-icon-cls="w-5 h-5"></span>Self-Attested</button>
-        <button class="desk-tool" type="button" data-desk-tool="pdf-tools"><span data-icon="mergePdf" data-icon-cls="w-5 h-5"></span>PDF Tools</button>
-        <button class="desk-tool" type="button" data-desk-tool="scanner"><span data-icon="docScan" data-icon-cls="w-5 h-5"></span>Document Scanner</button>
-        <button class="desk-tool" type="button" data-desk-tool="resizer"><span data-icon="resizer" data-icon-cls="w-5 h-5"></span>KB Resizer</button>
-        <button class="desk-tool" type="button" data-desk-tool="drop"><span data-icon="download" data-icon-cls="w-5 h-5"></span>File Drop</button>
-        <button class="desk-tool" type="button" data-desk-tool="receive"><span data-icon="folderOpen" data-icon-cls="w-5 h-5"></span>Receive File</button>
-        <button class="desk-tool" type="button" data-desk-tool="share"><span data-icon="sendPc" data-icon-cls="w-5 h-5"></span>File Sharing</button>
-        <button class="desk-tool" type="button" data-desk-tool="queue"><span data-icon="print" data-icon-cls="w-5 h-5"></span>Print Jobs</button>
-      </div>
-      <dialog id="deskWorkspace" aria-labelledby="deskWorkspaceTitle" class="desk-modal">
-        <div class="desk-modal-heading"><h2 id="deskWorkspaceTitle" class="font-bold text-lg"></h2><button id="deskWorkspaceClose" type="button" class="desk-tool">Close</button></div>
-        <p id="deskLoading" role="status" class="p-3 text-sm" hidden>Loading tool…</p>
-        <div id="deskLocalContent" class="space-y-3" hidden></div>
-        <iframe id="deskFrame" title="Tool workspace" allow="camera" hidden></iframe>
-      </dialog>
-
-      <!-- KPI Metrics Grid -->
+    <section id="dash" class="space-y-6" hidden>
+      <!-- KPI Metrics Grid (clickable to jump straight to Waiting or File Drops) -->
       <div id="summary" class="desk-stats">
         <!-- Injected via summary() -->
       </div>
 
-      <!-- Storage Bucket & Counter Standee QR Control Center -->
-      <div class="bg-slate-850 border border-slate-800 rounded-2xl p-5 shadow-sm">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-          <div>
-            <h2 class="text-base font-extrabold text-white flex items-center gap-2">
-              <span class="w-7 h-7 rounded-lg bg-brand-500/15 text-brand-400 inline-flex items-center justify-center shrink-0" data-icon="qrScan" data-icon-cls="w-4 h-4"></span>
-              <span>Storage &amp; File Sharing</span>
-            </h2>
-            <p class="text-xs text-slate-400 mt-0.5">Manage storage and send files to customers.</p>
-          </div>
-          
-          <div class="flex flex-wrap items-center gap-3">
-            <!-- Storage Bucket Switcher -->
-            <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-750 p-1 rounded-xl text-xs">
-              <span class="font-bold text-slate-400 pl-2">Storage:</span>
-              <button id="storeCloudBtn" class="bg-brand-600 text-white font-bold px-2.5 py-1.5 rounded-lg shadow-xs transition inline-flex items-center gap-1.5">
-                <span data-icon="cloud" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
-                <span>Supabase</span>
-              </button>
-              <button id="storeLocalBtn" class="text-slate-400 hover:text-white font-semibold px-2.5 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
-                <span data-icon="storeCounter" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
-                <span>Local PC</span>
-              </button>
-            </div>
+      <!-- Quick Search + Primary Counter Actions -->
+      <div class="cp-action-row">
+        <div class="cp-search-wrap">
+          <span class="cp-search-icon" data-icon="search" data-icon-cls="w-4 h-4"></span>
+          <input id="dashQuickSearch" type="search" class="cp-search-input" placeholder="Search tool (passport, aadhaar, unlock, receipt...)" />
+        </div>
+        <button type="button" data-desk-tool="queue" data-desk-title="Print Jobs Queue" class="cp-cta-primary">
+          <span data-icon="print" data-icon-cls="w-4 h-4"></span>
+          <span data-cp-i18n="btnPrintJobs">Print Jobs</span>
+          <span id="dashPendingBadge" class="cp-badge-count">0</span>
+        </button>
+        <button type="button" data-desk-tool="share" data-desk-title="PC → Customer Phone" class="cp-cta-secondary">
+          <span data-icon="sendPc" data-icon-cls="w-4 h-4"></span>
+          <span data-cp-i18n="btnSendFile">Send File</span>
+        </button>
+        <button type="button" id="dashLangToggle" class="cp-lang-btn" title="Switch label language">EN + हिंदी</button>
+      </div>
 
-            <!-- Standee Print Button -->
-            <button hidden id="printStandeeBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition">
-              <span data-icon="print" data-icon-cls="w-4 h-4 text-brand-400" class="inline-flex items-center justify-center"></span>
-              <span>Print Standee Flyer</span>
+      <!-- Grouped Tools (3 easy-to-scan sections) -->
+      <div id="dashToolGroups" class="space-y-6">
+        <!-- Group 1: Print & Customer Files -->
+        <section class="cp-group" data-cp-group="counter">
+          <div class="cp-group-head">
+            <div>
+              <h2 class="cp-group-title" data-cp-i18n="grp1Title">1. प्रिंट और ग्राहक फ़ाइलें (Daily Work)</h2>
+              <p class="cp-group-sub" data-cp-i18n="grp1Sub">रोज़ सबसे ज़्यादा काम आने वाले ऑप्शन</p>
+            </div>
+            <span class="cp-group-count">4 tools</span>
+          </div>
+          <div class="cp-grid-4">
+            <button id="smartPaperBtn" type="button" class="cp-card cp-card-featured" data-cp-search="smart paper print custom size inch mm a4 crop">
+              <div class="cp-card-top">
+                <span class="cp-icon-box" data-icon="print" data-icon-cls="w-5 h-5"></span>
+                <span class="cp-tag">Top Used</span>
+              </div>
+              <div class="cp-card-title">Smart Paper Print</div>
+              <div class="cp-card-desc" data-cp-i18n="tSmartDesc">कस्टम साइज़ (in/mm), A4 पर कई कॉपी व auto-crop</div>
+            </button>
+
+            <button type="button" class="cp-card" data-desk-tool="queue" data-cp-search="print jobs queue pending printing printed clear">
+              <span class="cp-icon-box" data-icon="serviceList" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">Print Jobs Queue</div>
+              <div class="cp-card-desc" data-cp-i18n="tQueueDesc">मंज़ूरी दें, दोबारा प्रिंट करें या साफ़ करें</div>
+            </button>
+
+            <button type="button" class="cp-card" data-desk-tool="share" data-cp-search="pc to phone customer file sharing qr code send">
+              <span class="cp-icon-box" data-icon="sendPc" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">PC → Customer Phone</div>
+              <div class="cp-card-desc" data-cp-i18n="tShareDesc">PC से ग्राहक के फ़ोन पर QR/कोड से भेजें</div>
+            </button>
+
+            <button type="button" class="cp-card" data-desk-tool="drop" data-cp-search="phone to pc drop upload customer whatsapp hd">
+              <span class="cp-icon-box" data-icon="download" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">Phone → PC Drop</div>
+              <div class="cp-card-desc" data-cp-i18n="tDropDesc">बिना WhatsApp के HD फ़ाइल PC में पाएं</div>
             </button>
           </div>
-        </div>
+        </section>
 
-        <!-- Storage Status Banner -->
-        <div id="storageNotice" class="text-xs px-3.5 py-2.5 rounded-xl bg-blue-950/40 border border-blue-800/60 text-blue-300 mt-4 font-medium flex items-center gap-2">
-          <span data-icon="cloud" data-icon-cls="w-4 h-4 shrink-0" class="inline-flex items-center justify-center"></span>
-          <span><b>Active Bucket:</b> <b>Supabase Cloud Bucket ('jobs')</b> &mdash; Customers can upload from anywhere. Files auto-delete after 10 min.</span>
+        <!-- Group 2: Photo & ID Card Studio -->
+        <section class="cp-group" data-cp-group="photo">
+          <div class="cp-group-head">
+            <div>
+              <h2 class="cp-group-title" data-cp-i18n="grp2Title">2. फोटो व ID कार्ड स्टूडियो</h2>
+              <p class="cp-group-sub" data-cp-i18n="grp2Sub">पासपोर्ट फोटो, आधार कार्ड, साइन फोटो और स्कैन</p>
+            </div>
+            <span class="cp-group-count">4 tools</span>
+          </div>
+          <div class="cp-grid-4">
+            <button type="button" class="cp-card" data-desk-tool="passport" data-cp-search="passport photo stamp 4x6 a4 36 ssc date name">
+              <span class="cp-icon-box" data-icon="passport" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">Passport Photo</div>
+              <div class="cp-card-desc" data-cp-i18n="tPassportDesc">4×6 या A4 शीट · 36 फोटो तक</div>
+            </button>
+
+            <button type="button" class="cp-card" data-desk-tool="id-joiner" data-cp-search="id card joiner aadhaar pan voter front back a4 pvc">
+              <span class="cp-icon-box" data-icon="idCardPair" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">ID Card Joiner</div>
+              <div class="cp-card-desc" data-cp-i18n="tIdDesc">आधार आगे-पीछे एक A4 पेज पर</div>
+            </button>
+
+            <button type="button" class="cp-card" data-desk-tool="self-attested" data-cp-search="self attested photo signature sign date form">
+              <span class="cp-icon-box" data-icon="selfAttest" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">Self-Attested Photo</div>
+              <div class="cp-card-desc" data-cp-i18n="tSaDesc">फोटो पर साइन और तारीख जोड़ें</div>
+            </button>
+
+            <button type="button" class="cp-card" data-desk-tool="scanner" data-cp-search="document scanner crop enhance live camera pdf">
+              <span class="cp-icon-box" data-icon="docScan" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">Document Scanner</div>
+              <div class="cp-card-desc" data-cp-i18n="tScanDesc">किनारे काटें, साफ़ करें व PDF बनाएं</div>
+            </button>
+          </div>
+        </section>
+
+        <!-- Group 3: PDF, Resize & Receipts -->
+        <section class="cp-group" data-cp-group="pdf">
+          <div class="cp-group-head">
+            <div>
+              <h2 class="cp-group-title" data-cp-i18n="grp3Title">3. PDF, साइज़ कम करें व रसीद</h2>
+              <p class="cp-group-sub" data-cp-i18n="grp3Sub">लॉक PDF खोलें, JPG बनाएं, KB कम करें व डुप्लीकेट रसीद निकालें</p>
+            </div>
+            <span class="cp-group-count">6 tools</span>
+          </div>
+          <div class="cp-grid-3">
+            <button type="button" class="cp-card" data-desk-tool="unlock" data-cp-search="pdf unlock password remove aadhaar bank">
+              <span class="cp-icon-box" data-icon="shieldLock" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">PDF Unlock</div>
+              <div class="cp-card-desc" data-cp-i18n="tUnlockDesc">लॉक PDF का पासवर्ड हटाएं</div>
+            </button>
+
+            <button type="button" class="cp-card" data-desk-tool="pdf-to-img" data-cp-search="pdf to jpg png image converter dpi">
+              <span class="cp-icon-box" data-icon="fileImage" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">PDF → JPG / PNG</div>
+              <div class="cp-card-desc" data-cp-i18n="tP2iDesc">PDF पेज को फोटो में बदलें</div>
+            </button>
+
+            <button type="button" class="cp-card" data-desk-tool="pdf-tools" data-cp-search="pdf tools merge split rotate extract reorder">
+              <span class="cp-icon-box" data-icon="mergePdf" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">PDF Tools</div>
+              <div class="cp-card-desc" data-cp-i18n="tPdfDesc">जोड़ें, घुमाएं व पेज अलग करें</div>
+            </button>
+
+            <button type="button" class="cp-card" data-desk-tool="resizer" data-cp-search="kb resizer compress photo signature pdf ssc upsc">
+              <span class="cp-icon-box" data-icon="resizer" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">KB Resizer</div>
+              <div class="cp-card-desc" data-cp-i18n="tResizeDesc">20–50 KB / 200 KB सरकारी फॉर्म साइज़</div>
+            </button>
+
+            <button type="button" class="cp-card" data-desk-tool="duplicate-receipt" data-cp-search="duplicate receipt aeps spice relipay fino crop">
+              <span class="cp-icon-box" data-icon="copy" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">Duplicate Receipt</div>
+              <div class="cp-card-desc" data-cp-i18n="tReceiptDesc">Spice · Relipay · Fino टेम्पलेट</div>
+            </button>
+
+            <button type="button" class="cp-card" data-desk-tool="receive" data-cp-search="receive file pickup code download qr">
+              <span class="cp-icon-box" data-icon="folderOpen" data-icon-cls="w-5 h-5"></span>
+              <div class="cp-card-title">Receive File</div>
+              <div class="cp-card-desc" data-cp-i18n="tReceiveDesc">कोड या QR से ग्राहक की फ़ाइल लें</div>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <dialog id="deskWorkspace" aria-labelledby="deskWorkspaceTitle" class="desk-modal">
+        <div class="desk-modal-heading"><h2 id="deskWorkspaceTitle" class="font-bold text-lg"></h2><div class="flex items-center gap-2"><button id="deskClearJobsBtn" type="button" class="desk-tool text-rose-600 border-rose-200 hover:bg-rose-50 inline-flex items-center gap-1.5" hidden><span data-icon="trash" data-icon-cls="w-4 h-4"></span>Clear</button><button id="deskWorkspaceClose" type="button" class="desk-tool">Close</button></div></div>
+        <p id="deskLoading" role="status" class="p-3 text-sm" hidden>Loading tool…</p>
+        <div id="deskLocalContent" class="space-y-3" hidden></div>
+        <iframe id="deskFrame" title="Tool workspace" allow="camera" hidden></iframe>
+        <iframe id="deskReceiptFrame" title="Duplicate Receipt workspace" hidden></iframe>
+        <iframe id="deskAltFrame" title="Drop or Receive workspace" allow="camera" hidden></iframe>
+      </dialog>
+
+      <!-- Compact Storage & Quick Folder Strip -->
+      <div class="cp-storage-bar">
+        <div class="space-y-1 min-w-0 flex-1">
+          <div class="text-sm font-bold flex flex-wrap items-center gap-2">
+            <span>Upload Storage Mode</span>
+          </div>
+          <div id="storageNotice" class="text-xs text-slate-400 font-medium flex items-center gap-2">
+            <span data-icon="cloud" data-icon-cls="w-4 h-4 shrink-0" class="inline-flex items-center justify-center"></span>
+            <span><b>Active Bucket:</b> <b>Supabase Cloud Bucket ('jobs')</b> &mdash; Customers can upload from anywhere. Files auto-delete after 10 min.</span>
+          </div>
         </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <div class="flex items-center gap-1 bg-slate-900 border border-slate-700 p-1 rounded-xl text-xs">
+            <button id="storeCloudBtn" class="bg-brand-600 text-white font-bold px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
+              <span data-icon="cloud" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+              <span>Cloud</span>
+            </button>
+            <button id="storeLocalBtn" class="text-slate-400 hover:text-white font-semibold px-3 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
+              <span data-icon="storeCounter" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
+              <span>Local PC</span>
+            </button>
+          </div>
+          <button id="openDropFolderBtn" type="button" class="cp-lang-btn inline-flex items-center gap-1.5">
+            <span data-icon="folderOpen" data-icon-cls="w-4 h-4"></span>
+            <span>Downloads Folder</span>
+          </button>
+          <button hidden id="printStandeeBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 transition">
+            <span data-icon="print" data-icon-cls="w-4 h-4"></span>
+            <span>Print Standee</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Hidden parking container for Legacy Storage Controls & PC Share Modal Panel -->
+      <div hidden>
 
         <!-- QR Access Network Mode Selector -->
 <div hidden class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 mt-3.5">
@@ -318,30 +452,6 @@ body dialog::backdrop{background:#0007}
 
         <!-- Dual & PC Share QR Codes Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-          
-          <!-- Tool 1: Print & Pay Tool -->
-<div hidden class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
-            <div class="flex items-center gap-2.5 text-left mb-3">
-              <span class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0" data-icon="print" data-icon-cls="w-4 h-4"></span>
-              <div>
-                <div class="text-xs font-extrabold text-white">1. Customer Print &amp; Pay Counter</div>
-                <div class="text-[11px] text-slate-400">Customers upload documents from their phone</div>
-              </div>
-            </div>
-            <div id="printToolQR" class="qr-canvas-holder my-2"></div>
-            <div id="printToolUrl" class="text-[11px] font-mono text-slate-400 truncate bg-slate-950 px-2 py-1 rounded-md mt-2"></div>
-            <div class="grid grid-cols-2 gap-2 mt-3">
-              <button id="copyPrintUrlBtn" class="py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5">
-                <span data-icon="copy" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
-                <span>Copy Link</span>
-              </button>
-              <button id="openPrintToolBtn" class="py-1.5 px-2.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold rounded-lg transition inline-flex items-center justify-center gap-1.5">
-                <span data-icon="search" data-icon-cls="w-3.5 h-3.5" class="inline-flex items-center justify-center"></span>
-                <span>Open (Test)</span>
-              </button>
-            </div>
-          </div>
-
           <!-- Tool 2: Mobile-to-PC File Drop -->
           <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
             <div class="flex items-center gap-2.5 text-left mb-3">
@@ -363,10 +473,7 @@ body dialog::backdrop{background:#0007}
                 <span>Open (Test)</span>
               </button>
             </div>
-            <button id="openDropFolderBtn" class="w-full mt-2 py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold rounded-lg transition flex items-center justify-center gap-1.5">
-              <span data-icon="folderOpen" data-icon-cls="w-4 h-4 text-amber-400" class="inline-flex items-center justify-center"></span>
-              <span>Open Downloads Folder</span>
-            </button>
+            <button hidden id="openDropFolderBtnLegacy" class="hidden"></button>
           </div>
 
           <!-- Tool 3: PC to Mobile File Share -->
@@ -563,105 +670,20 @@ body dialog::backdrop{background:#0007}
         </div>
       </div>
 
-      <!-- Counter Desk Utility: Self-Attested Photo Maker -->
-      <section class="bg-slate-850 border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-        <button type="button" id="adminSaToggleBtn" aria-expanded="false" class="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-slate-800/60 transition">
-          <div class="flex items-center gap-3">
-            <span class="w-9 h-9 rounded-xl bg-violet-500/20 text-violet-400 border border-violet-500/30 inline-flex items-center justify-center shrink-0" data-icon="selfAttest" data-icon-cls="w-5 h-5"></span>
-            <div>
-              <div class="text-sm font-extrabold text-white">Self-Attested Photo Maker (Counter Studio)</div>
-              <div class="text-xs text-slate-400">Make signed Self-Attested photos for walk-in customers — export 20–50 KB JPG, PDF, or queue to printer</div>
-            </div>
+      <!-- Hidden parking container for Print Jobs modal (shown only inside #deskWorkspace) -->
+      <div id="deskQueueHome" hidden>
+        <div id="deskQueueControls" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 pb-2">
+          <!-- Filter Tabs Navigation -->
+          <div id="tabs" class="flex flex-wrap gap-1.5">
+            <!-- Injected via renderTabs() -->
           </div>
-          <span id="adminSaChevron" class="inline-flex items-center text-slate-400 transition-transform duration-200" data-icon="chevronDown" data-icon-cls="w-5 h-5"></span>
-        </button>
-
-        <div id="adminSaPanel" style="display:none" class="p-4 sm:p-5 border-t border-slate-800 bg-slate-900/60 space-y-4">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div class="lg:col-span-7 space-y-3">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button type="button" id="adminSaPickPhotoBtn" class="py-2.5 px-3 bg-violet-600 hover:bg-violet-500 text-white text-xs font-extrabold rounded-xl transition inline-flex items-center justify-center gap-2">
-                  <span data-icon="passport" data-icon-cls="w-4 h-4"></span>
-                  <span id="adminSaPhotoBtnTxt">1. Select Photo / PDF</span>
-                </button>
-                <button type="button" id="adminSaPickSigBtn" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold rounded-xl transition inline-flex items-center justify-center gap-2">
-                  <span data-icon="signature" data-icon-cls="w-4 h-4 text-blue-400"></span>
-                  <span>Or Upload Sign Image</span>
-                </button>
-              </div>
-              <input id="adminSaPhotoInput" type="file" accept="image/*,application/pdf" class="hidden" />
-              <input id="adminSaSigInput" type="file" accept="image/*" class="hidden" />
-
-              <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-bold text-slate-300">2. Draw Signature (Mouse / Touchpad) <span id="adminSaSigModeTag" class="text-blue-400"></span></span>
-                  <button type="button" id="adminSaClearSigBtn" class="text-rose-400 hover:text-rose-300 font-bold">Clear Pad</button>
-                </div>
-                <canvas id="adminSaSigCanvas" width="460" height="130" class="w-full h-28 bg-white rounded-xl border border-slate-700 touch-none cursor-crosshair"></canvas>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input id="adminSaLabelInput" type="text" value="Self Attested" placeholder="Stamp Text (Self Attested)" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white" />
-                <div class="flex items-center gap-1.5">
-                  <input id="adminSaDateInput" type="text" placeholder="Date (DD-MM-YYYY)" class="w-full min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white" />
-                  <button type="button" id="adminSaTodayBtn" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">Today</button>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                <select id="adminSaInkSelect" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 font-bold text-slate-200">
-                  <option value="blue" selected>Blue Ink</option>
-                  <option value="black">Black Ink</option>
-                </select>
-                <select id="adminSaPlaceSelect" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 font-bold text-slate-200">
-                  <option value="overlay" selected>Ink Overlay</option>
-                  <option value="white_band">White Band</option>
-                </select>
-                <select id="adminSaSizeSelect" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 font-bold text-slate-200">
-                  <option value="35x45" selected>35×45 mm</option>
-                  <option value="original">Original Size</option>
-                </select>
-                <select id="adminSaSheetCopies" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 font-bold text-slate-200">
-                  <option value="1" selected>Single Photo</option>
-                  <option value="8">4×6 Sheet (8x)</option>
-                  <option value="12">A4 Sheet (12x)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="lg:col-span-5 bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-3">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-extrabold text-white">Live Preview</span>
-                <span id="adminSaMeta" class="font-mono text-[11px] text-emerald-400">Select a photo to preview</span>
-              </div>
-              <div class="bg-slate-900 border border-slate-800 rounded-xl p-2 flex items-center justify-center min-h-[190px]">
-                <img id="adminSaPreviewImg" style="display:none" class="max-h-52 max-w-full object-contain rounded shadow" alt="Admin Self Attested Preview" />
-                <span id="adminSaEmptyHint" class="text-xs text-slate-500">No photo selected yet</span>
-              </div>
-              <div id="adminSaActions" style="display:none" class="space-y-2">
-                <div class="grid grid-cols-3 gap-1.5">
-                  <button type="button" id="adminSaDlJpgBtn" class="py-2 px-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold rounded-xl transition">JPG</button>
-                  <button type="button" id="adminSaDl2050Btn" class="py-2 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl transition">20–50 KB</button>
-                  <button type="button" id="adminSaDlPdfBtn" class="py-2 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl transition">PDF</button>
-                </div>
-                <button type="button" id="adminSaQueuePrintBtn" class="w-full py-2.5 px-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-extrabold rounded-xl transition inline-flex items-center justify-center gap-2">
-                  <span data-icon="print" data-icon-cls="w-4 h-4"></span>
-                  <span>Send to Counter Print Queue</span>
-                </button>
-              </div>
-            </div>
-          </div>
+          <input id="queueSearchInput" type="search" placeholder="Filter token or file..." class="h-9 px-3 rounded-lg border border-slate-700 text-xs w-full sm:w-48" />
         </div>
-      </section>
 
-      <!-- Filter Tabs Navigation -->
-      <div id="tabs" class="flex flex-wrap gap-2 pt-2">
-        <!-- Injected via renderTabs() -->
-      </div>
-
-      <!-- Live Job Queue List -->
-      <div id="list" class="space-y-3">
-        <!-- Injected via render() -->
+        <!-- Live Job Queue List -->
+        <div id="list" class="space-y-3">
+          <!-- Injected via render() -->
+        </div>
       </div>
 
 
@@ -724,11 +746,8 @@ body dialog::backdrop{background:#0007}
   </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
-<script src="qrcode.min.js"></script>
-<script src="config.js?v=4"></script>
-<script src="icons.js?v=8"></script>
-<script src="doc-engine.js?v=12"></script>
+<script src="config.js?v=5"></script>
+<script src="icons.js?v=9"></script>
 <script>
 (function(){
   var C = window.CYBERPRINT_CONFIG || {};
@@ -742,7 +761,8 @@ body dialog::backdrop{background:#0007}
   var $ = function(id){ return document.getElementById(id); };
   var money = function(n){ return '\u20b9' + (n || 0); };
   var RETAIN = (C.RETENTION_MINUTES || 10);
-  var jobs = [], agent = null, filter = 'pending', timer = null;
+  var jobs = [], agent = null, filter = 'pending', timer = null, pcShareTimer = null;
+  var lastCleanupAt = 0, lastRenderSig = '';
   var lastPendingIds = null;
   var audioCtx = null;
   var soundEnabled = (localStorage.getItem('cyberprint_sound') !== 'off');
@@ -972,18 +992,6 @@ body dialog::backdrop{background:#0007}
     updateQRs();
   };
 
-  function getPrintToolUrl(){
-    var params = ['tool=print'];
-    if(storageMode === 'local') params.push('storage=local');
-    params.push('agent=' + lanIp + ':' + lanPort);
-    var q = '?' + params.join('&');
-    if(qrAccessMode === 'lan'){
-      return 'http://' + lanIp + ':' + lanPort + '/index.html' + q;
-    }
-    var pBase = publicBaseUrl.replace(/\/+$/, '');
-    return pBase + '/index.html' + q;
-  }
-
   function getDropToolUrl(){
     if(qrAccessMode === 'lan'){
       return 'http://' + lanIp + ':' + lanPort + '/index.html?tool=drop';
@@ -1028,24 +1036,10 @@ body dialog::backdrop{background:#0007}
   }
 
   function updateQRs(){
-    var pUrl = getPrintToolUrl();
     var dUrl = getDropToolUrl();
     var tUrl = getToolsUrl();
-
-    $('printToolUrl').textContent = pUrl;
-    $('dropToolUrl').textContent = dUrl;
+    if($('dropToolUrl')) $('dropToolUrl').textContent = dUrl;
     if($('toolsToolUrl')) $('toolsToolUrl').textContent = tUrl;
-
-    if(false && window.QRCode){
-      $('printToolQR').innerHTML = '';
-      $('dropToolQR').innerHTML = '';
-      if($('toolsToolQR')) $('toolsToolQR').innerHTML = '';
-      try {
-        new QRCode($('printToolQR'), { text: pUrl, width: 140, height: 140, correctLevel: QRCode.CorrectLevel.M });
-        new QRCode($('dropToolQR'), { text: dUrl, width: 140, height: 140, correctLevel: QRCode.CorrectLevel.M });
-        if($('toolsToolQR')) new QRCode($('toolsToolQR'), { text: tUrl, width: 120, height: 120, correctLevel: QRCode.CorrectLevel.M });
-      } catch(e){}
-    }
   }
 
   if($('copyToolsUrlBtn')){
@@ -1058,18 +1052,6 @@ body dialog::backdrop{background:#0007}
   if($('openToolsBtn')){
     $('openToolsBtn').onclick = function(){
       window.open(getToolsUrl(), '_blank');
-    };
-  }
-
-  $('copyPrintUrlBtn').onclick = function(){
-    navigator.clipboard.writeText(getPrintToolUrl()).then(function(){
-      alert('Print & Pay link copied!');
-    }).catch(function(){});
-  };
-
-  if($('openPrintToolBtn')){
-    $('openPrintToolBtn').onclick = function(){
-      window.open(getPrintToolUrl(), '_blank');
     };
   }
 
@@ -1180,6 +1162,7 @@ body dialog::backdrop{background:#0007}
   }
 
   async function loadPcSharesStats(){
+    if(document.hidden || $('dash').hidden) return;
     var agentHost = agentBase();
     var fetchedFromAgent = false;
     if(window.location.protocol !== 'https:'){
@@ -1436,11 +1419,6 @@ body dialog::backdrop{background:#0007}
         if($('pcShareQrHint')) $('pcShareQrHint').innerHTML = '<span class="inline-flex items-center justify-center text-emerald-400">' + icon('qrScan', 'w-3 h-3') + '</span><span>Opens CyberPrint portal on phone (code pre-filled)</span>';
       }
 
-      if(false && window.QRCode && pcShareQRHolder){
-        pcShareQRHolder.innerHTML = '';
-        new QRCode(pcShareQRHolder, { text: textToEncode, width: 170, height: 170, correctLevel: QRCode.CorrectLevel.L });
-      }
-
       if(pcShareCopyLinkBtn){
         pcShareCopyLinkBtn.onclick = function(){
           navigator.clipboard.writeText(textToEncode).then(function(){
@@ -1545,9 +1523,7 @@ body dialog::backdrop{background:#0007}
     };
   }
 
-  // Load stats initially and poll every 8 seconds
-  loadPcSharesStats();
-  setInterval(loadPcSharesStats, 8000);
+  // Polling starts in showDash() and stops on logout/hide.
 
   if(pcShareBox && pcShareInput){
     pcShareBox.onclick = function(){ pcShareInput.click(); };
@@ -1586,9 +1562,9 @@ body dialog::backdrop{background:#0007}
 
     // If operator chose Local Wi-Fi mode while viewing dashboard on HTTPS (e.g. GitHub pages)
     if(isLocalMode && isHttps){
-      var goLocal = confirm('Local Wi-Fi Sharing (no cloud) requires opening the Admin Dashboard on the local PC for browser security:\n\nhttp://localhost:8085/admin.html\n\nOpen http://localhost:8085/admin.html now?\n\n(OK = Open Local Dashboard, Cancel = Send via Cloud Mode)');
+      var goLocal = confirm('Local Wi-Fi Sharing (no cloud) requires opening the Admin Dashboard on the local PC for browser security:\n\nhttp://127.0.0.1:8085/admin.html\n\nOpen http://127.0.0.1:8085/admin.html now?\n\n(OK = Open Local Dashboard, Cancel = Send via Cloud Mode)');
       if(goLocal){
-        window.open('http://localhost:8085/admin.html', '_blank');
+        window.open('http://127.0.0.1:8085/admin.html', '_blank');
         return;
       } else {
         pcShareMode = 'cloud';
@@ -1599,7 +1575,7 @@ body dialog::backdrop{background:#0007}
 
     var maxCloudMb = Number(C.MAX_FILE_MB || 50);
     if(!isLocalMode && f.size > maxCloudMb * 1024 * 1024){
-      alert('Cloud Share limit is ' + maxCloudMb + ' MB.\n\nFor larger files (up to 200 MB), use "Local Wi-Fi (No Cloud)" mode on http://localhost:8085/admin.html.');
+      alert('Cloud Share limit is ' + maxCloudMb + ' MB.\n\nFor larger files (up to 200 MB), use "Local Wi-Fi (No Cloud)" mode on http://127.0.0.1:8085/admin.html.');
       return;
     }
 
@@ -1765,47 +1741,6 @@ body dialog::backdrop{background:#0007}
     };
   }
 
-  $('printStandeeBtn').onclick = function(){
-    var shop = C.SHOP_NAME || 'CyberPrint Pay';
-    var qrImg = $('printToolQR').querySelector('img') || $('printToolQR').querySelector('canvas');
-    var qrSrc = qrImg ? (qrImg.src || qrImg.toDataURL()) : '';
-    var printIcon = icon('print', 'icon-print');
-
-    var win = window.open('', '_blank', 'width=600,height=750');
-    win.document.write(
-      '<!doctype html><html><head><title>Print Standee - ' + esc(shop) + '</title>' +
-      '<style>' +
-      'body{font-family:system-ui,sans-serif;text-align:center;padding:30px;background:#fff;color:#0f172a}' +
-      '.box{border:3px dashed #2563eb;border-radius:24px;padding:30px;max-width:440px;margin:0 auto}' +
-      'h1{font-size:26px;color:#2563eb;margin:0 0 6px;display:flex;align-items:center;justify-content:center;gap:8px}' +
-      '.icon-print{width:24px;height:24px;flex-shrink:0;display:inline-block;vertical-align:middle}' +
-      '.print-btn .icon-print{width:18px;height:18px}' +
-      'p.sub{font-size:15px;color:#64748b;margin:0 0 20px}' +
-      '.qr{padding:14px;background:#f8fafc;border-radius:18px;display:inline-block;border:2px solid #e2e8f0}' +
-      '.qr img{width:200px;height:200px;display:block}' +
-      '.steps{text-align:left;margin-top:24px;background:#eff6ff;padding:16px 20px;border-radius:14px;font-size:14px;line-height:1.6}' +
-      '.price{font-size:18px;font-weight:800;color:#16a34a;margin-top:16px}' +
-      '.print-btn{margin-top:20px;padding:12px 28px;background:#2563eb;color:#fff;border:0;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px}' +
-      '@media print{button{display:none}}' +
-      '</style></head><body>' +
-      '<div class="box">' +
-        '<h1>' + printIcon + '<span>' + esc(shop) + '</span></h1>' +
-        '<p class="sub">Self-Service Mobile Print &amp; Pay Counter</p>' +
-        '<div class="qr"><img src="' + esc(qrSrc) + '" /></div>' +
-        '<div class="steps">' +
-          '<b>How to Print:</b><br/>' +
-          '1. Scan this QR code with your phone camera or Google Lens.<br/>' +
-          '2. Upload your document, scan IDs, or resize photos.<br/>' +
-          '3. Collect your prints and pay at the counter.' +
-        '</div>' +
-        '<div class="price">B&amp;W: \u20b9' + (C.PRICE_BW || 5) + '/page &nbsp;|&nbsp; Color: \u20b9' + (C.PRICE_COLOR || 10) + '/page</div>' +
-      '</div>' +
-      '<button class="print-btn" onclick="window.print()">' + printIcon + '<span>Print Standee Page</span></button>' +
-      '</body></html>'
-    );
-    win.document.close();
-  };
-
   var TABS = [
     { k: 'pending',  icon: 'sparkles',    label: 'Pending Queue',        test: function(j){ return j.status === 'pending' && (!j.note || j.note.indexOf('FILE_DROP') === -1); } },
     { k: 'printing', icon: 'print',       label: 'Printing',             test: function(j){ return ['approved','printing','failed'].indexOf(j.status) >= 0 && (!j.note || j.note.indexOf('FILE_DROP') === -1); } },
@@ -1833,8 +1768,50 @@ body dialog::backdrop{background:#0007}
       showLogin();
     }
   }
-  function showLogin(){ closeDeskWorkspace(); $('login').hidden = false; $('dash').hidden = true; $('logout').hidden = true; $('refresh').hidden = true; }
-  function showDash(){ $('login').hidden = true; $('dash').hidden = false; $('logout').hidden = false; $('refresh').hidden = false; updateStorageUI(); load(); if(timer) clearInterval(timer); timer = setInterval(load, 5000); }
+  function stopDashTimers(){
+    if(timer){ clearInterval(timer); timer = null; }
+    if(pcShareTimer){ clearInterval(pcShareTimer); pcShareTimer = null; }
+  }
+  function destroyWarmFrames(){
+    deskWarmReady = false;
+    deskWarmFallbackUsed = false;
+    pendingWarmTool = '';
+    deskReceiptReady = false;
+    if($('deskFrame')) $('deskFrame').removeAttribute('src');
+    if($('deskReceiptFrame')) $('deskReceiptFrame').removeAttribute('src');
+    if($('deskAltFrame')) $('deskAltFrame').removeAttribute('src');
+  }
+  function showLogin(){
+    stopDashTimers();
+    closeDeskWorkspace();
+    destroyWarmFrames();
+    $('login').hidden = false; $('dash').hidden = true; $('logout').hidden = true; $('refresh').hidden = true;
+  }
+  function schedulePrewarmDeskFrame(){
+    if(deskWarmReady || $('deskFrame').getAttribute('src')) return;
+    var launch = function(){
+      if($('dash').hidden || $('deskFrame').getAttribute('src')) return;
+      $('deskFrame').src = buildDocToolUrl('passport');
+    };
+    if(window.requestIdleCallback) window.requestIdleCallback(launch, { timeout: 2500 });
+    else setTimeout(launch, 1200);
+  }
+  function showDash(){
+    $('login').hidden = true; $('dash').hidden = false; $('logout').hidden = false; $('refresh').hidden = false;
+    updateStorageUI();
+    load(true);
+    loadPcSharesStats();
+    stopDashTimers();
+    timer = setInterval(function(){ load(false); }, 5000);
+    pcShareTimer = setInterval(loadPcSharesStats, 8000);
+    schedulePrewarmDeskFrame();
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden && !$('dash').hidden){
+      load(false);
+      loadPcSharesStats();
+    }
+  });
 
   $('signin').onclick = async function(){
     var email = $('email').value.trim();
@@ -1871,37 +1848,120 @@ body dialog::backdrop{background:#0007}
       if(e.key === 'Enter'){ e.preventDefault(); $('signin').click(); }
     });
   });
-  function syncToolTheme(){
-    try{
-      var frame=$('deskFrame'),doc=frame.contentDocument;
-      if(!doc||!doc.head||!frame.getAttribute('src'))return;
-      var style=doc.getElementById('operatorWorkspaceTheme');
-      if(!style){style=doc.createElement('style');style.id='operatorWorkspaceTheme';doc.head.appendChild(style);}
-      var dark=document.documentElement.dataset.deskTheme==='dark';
-      style.textContent=(dark?
-        ':root{color-scheme:dark;--ws-bg:#181818;--ws-panel:#252525;--ws-text:#eee;--ws-muted:#bbb;--ws-border:#484848;--ws-accent:#ddd;--ws-inverse:#181818}':
-        ':root{color-scheme:light;--ws-bg:#f5f5f5;--ws-panel:#fff;--ws-text:#202020;--ws-muted:#555;--ws-border:#d5d5d5;--ws-accent:#333;--ws-inverse:#fff}')+
-        'body{background:var(--ws-bg)!important;color:var(--ws-text)!important;font-family:system-ui,Segoe UI,sans-serif!important}'+
-        'body [class*="bg-white"],body [class*="bg-slate-"],body .glass-header{background-color:var(--ws-panel)!important}'+
-        'body [class*="text-slate-"],body [class*="text-brand-"],body [class*="text-indigo-"],body [class*="text-purple-"],body [class*="text-blue-"],body [class~="text-white"]{color:var(--ws-text)!important}'+
-        'body [class*="bg-brand-"],body [class*="bg-indigo-"],body [class*="bg-purple-"],body [class*="bg-blue-"]{background-color:var(--ws-panel)!important;color:var(--ws-text)!important}'+
-        'body [class*="border-slate-"],body [class*="border-brand-"],body [class*="border-indigo-"],body [class*="border-blue-"]{border-color:var(--ws-border)!important}'+
-        'body [class*="bg-gradient-"]{background-image:none!important;background-color:var(--ws-panel)!important}'+
-        'body input:not([type=checkbox]):not([type=radio]),body select,body textarea{background:var(--ws-panel)!important;color:var(--ws-text)!important;border-color:var(--ws-border)!important}'+
-        'body button[class*="bg-brand-600"],body button[class*="bg-indigo-600"],body button[class*="bg-purple-600"]{background:var(--ws-accent)!important;color:var(--ws-inverse)!important}'+
-        'body [class*="shadow-"]{box-shadow:none!important}body [class*="rounded-2xl"],body [class*="rounded-3xl"]{border-radius:8px!important}';
-    }catch(e){}
+  var DOC_TOOLS = { 'passport':1,'id-joiner':1,'self-attested':1,'pdf-tools':1,'unlock':1,'pdf-to-img':1,'scanner':1,'resizer':1 };
+  var deskWarmReady = false;
+  var deskWarmFallbackUsed = false;
+  var pendingWarmTool = '';
+  var deskReceiptReady = false;
+  var activeDeskKind = '';
+  var resettingDesk = false;
+
+  function currentDeskTheme(){
+    return document.documentElement.dataset.deskTheme === 'dark' ? 'dark' : 'light';
   }
-  $('deskFrame').addEventListener('load',function(){
-    if(!$('deskWorkspace').open||!$('deskFrame').getAttribute('src'))return;
-    var doc=$('deskFrame').contentDocument;
-    if(!doc||!doc.documentElement.hasAttribute('data-operator-tool')){
-      $('deskLoading').textContent='Tool could not load in dashboard mode. Update index.html and refresh CyberPrint.';
-      $('deskLoading').hidden=false;$('deskFrame').hidden=true;return;
+  function buildDocToolUrl(toolKey, useIndexFallback){
+    var url = new URL(useIndexFallback ? 'index.html' : 'tools.html', location.href);
+    url.searchParams.set('operator_tool', '1');
+    url.searchParams.set('tool', toolKey);
+    url.searchParams.set('theme', currentDeskTheme());
+    url.searchParams.set('agent', lanIp + ':' + lanPort);
+    if(storageMode === 'local') url.searchParams.set('storage', 'local');
+    return url.href;
+  }
+  function postToFrame(frame, payload){
+    if(!frame || !frame.contentWindow) return;
+    try { frame.contentWindow.postMessage(payload, location.origin); } catch(e){}
+  }
+  function syncToolTheme(){
+    var t = currentDeskTheme();
+    if(deskWarmReady){
+      postToFrame($('deskFrame'), { type: 'cyberprint:set-theme', theme: t });
     }
-    syncToolTheme();$('deskLoading').hidden=true;$('deskFrame').hidden=false;
+    [$('deskFrame'), $('deskAltFrame')].forEach(function(frame){
+      try{
+        var doc = frame && frame.contentDocument;
+        if(!doc || !doc.documentElement || !frame.getAttribute('src')) return;
+        doc.documentElement.dataset.deskTheme = t;
+      }catch(e){}
+    });
+  }
+  $('deskFrame').addEventListener('load', function(){
+    var frame = $('deskFrame');
+    var src = frame.getAttribute('src') || '';
+    if(!src) return;
+    var doc = null;
+    try { doc = frame.contentDocument; } catch(e){}
+    var isOk = doc && doc.documentElement && doc.documentElement.hasAttribute('data-operator-tool');
+    if(!isOk){
+      if(!deskWarmFallbackUsed && src.indexOf('tools.html') >= 0){
+        deskWarmFallbackUsed = true;
+        var fallbackTool = pendingWarmTool || 'passport';
+        frame.src = buildDocToolUrl(fallbackTool, true);
+        return;
+      }
+      deskWarmReady = false;
+      if($('deskWorkspace').open && activeDeskKind === 'doc'){
+        $('deskLoading').textContent = 'Tool could not load in dashboard mode. Refresh CyberPrint and try again.';
+        $('deskLoading').hidden = false;
+        frame.hidden = true;
+      }
+      return;
+    }
+    deskWarmReady = true;
+    syncToolTheme();
+    if(pendingWarmTool){
+      postToFrame(frame, { type: 'cyberprint:switch-tool', tool: pendingWarmTool, theme: currentDeskTheme() });
+      pendingWarmTool = '';
+    }
+    if($('deskWorkspace').open && activeDeskKind === 'doc'){
+      $('deskLoading').hidden = true;
+      frame.hidden = false;
+    }
   });
-  function applyDeskTheme(t){document.documentElement.dataset.deskTheme=t;syncToolTheme();$('themeSwitch').textContent=t==='dark'?'Light mode':'Dark mode';try{localStorage.setItem('cyberprint_desk_theme',t);}catch(e){}}
+  $('deskReceiptFrame').addEventListener('load', function(){
+    var frame = $('deskReceiptFrame');
+    var src = frame.getAttribute('src') || '';
+    if(!src) return;
+    var doc = null;
+    try { doc = frame.contentDocument; } catch(e){}
+    var ok = doc && doc.body && doc.body.children && doc.body.children.length > 0 && !/404|not found/i.test(doc.title || '');
+    if(!ok){
+      deskReceiptReady = false;
+      if($('deskWorkspace').open && activeDeskKind === 'receipt'){
+        $('deskLoading').textContent = 'Duplicate Receipt could not load.';
+        $('deskLoading').hidden = false;
+        frame.hidden = true;
+      }
+      return;
+    }
+    deskReceiptReady = true;
+    if($('deskWorkspace').open && activeDeskKind === 'receipt'){
+      $('deskLoading').hidden = true;
+      frame.hidden = false;
+    }
+  });
+  $('deskAltFrame').addEventListener('load', function(){
+    var frame = $('deskAltFrame');
+    var src = frame.getAttribute('src') || '';
+    if(!src || !$('deskWorkspace').open || activeDeskKind !== 'alt') return;
+    var doc = null;
+    try { doc = frame.contentDocument; } catch(e){}
+    if(!doc || !doc.documentElement.hasAttribute('data-operator-tool')){
+      $('deskLoading').textContent = 'Tool could not load in dashboard mode. Update index.html and refresh CyberPrint.';
+      $('deskLoading').hidden = false;
+      frame.hidden = true;
+      return;
+    }
+    syncToolTheme();
+    $('deskLoading').hidden = true;
+    frame.hidden = false;
+  });
+  function applyDeskTheme(t){
+    document.documentElement.dataset.deskTheme = t;
+    syncToolTheme();
+    $('themeSwitch').textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+    try { localStorage.setItem('cyberprint_desk_theme', t); } catch(e){}
+  }
   var dt='light';try{dt=localStorage.getItem('cyberprint_desk_theme')||'light';}catch(e){}applyDeskTheme(dt==='dark'?'dark':'light');
   $('themeSwitch').onclick=function(){applyDeskTheme(document.documentElement.dataset.deskTheme==='dark'?'light':'dark');};
   var deskMoved=[];
@@ -1913,65 +1973,154 @@ body dialog::backdrop{background:#0007}
     $('deskLocalContent').appendChild(node);
   }
   function resetDeskWorkspace(){
-    $('deskFrame').hidden=true;$('deskFrame').removeAttribute('src');
-    $('deskLoading').hidden=true;
-    if($('pcShareModal'))$('pcShareModal').style.display='none';
-    deskMoved.reverse().forEach(function(entry){
-      if(entry.anchor.parentNode)entry.anchor.parentNode.replaceChild(entry.node,entry.anchor);
-    });
-    deskMoved=[];$('deskLocalContent').hidden=true;
+    if(resettingDesk) return;
+    resettingDesk = true;
+    try {
+      // Keep warm tools.html (#deskFrame) and duplicate-receipt.html (#deskReceiptFrame) loaded.
+      if(activeDeskKind === 'doc' && deskWarmReady){
+        postToFrame($('deskFrame'), { type: 'cyberprint:workspace-hidden' });
+      }
+      $('deskFrame').hidden = true;
+      $('deskReceiptFrame').hidden = true;
+      $('deskAltFrame').hidden = true;
+      $('deskAltFrame').removeAttribute('src');
+      activeDeskKind = '';
+      $('deskLoading').hidden = true;
+      if($('deskClearJobsBtn')) $('deskClearJobsBtn').hidden = true;
+      if($('pcShareModal')) $('pcShareModal').style.display = 'none';
+      deskMoved.reverse().forEach(function(entry){
+        if(entry.anchor.parentNode) entry.anchor.parentNode.replaceChild(entry.node, entry.anchor);
+      });
+      deskMoved = [];
+      $('deskLocalContent').hidden = true;
+    } finally {
+      resettingDesk = false;
+    }
   }
   function closeDeskWorkspace(){
-    var dlg=$('deskWorkspace');
-    if(!dlg)return;
-    if(dlg.open)dlg.close();
+    var dlg = $('deskWorkspace');
+    if(!dlg) return;
+    if(dlg.open){
+      dlg.close(); // triggers 'close' listener which calls resetDeskWorkspace once
+      return;
+    }
     resetDeskWorkspace();
   }
-  $('deskWorkspaceClose').onclick=closeDeskWorkspace;
-  $('deskWorkspace').addEventListener('cancel',function(e){
+  $('deskWorkspaceClose').onclick = closeDeskWorkspace;
+  $('deskWorkspace').addEventListener('cancel', function(e){
     e.preventDefault();
-    if($('pcShareModal').style.display!=='none'){closePcShareModal();return;}
+    var shareModal = $('pcShareModal');
+    if(shareModal && shareModal.style.display !== 'none'){ closePcShareModal(); return; }
     closeDeskWorkspace();
   });
-  $('deskWorkspace').addEventListener('close',function(){if(!$('deskWorkspace').open)resetDeskWorkspace();});
+  $('deskWorkspace').addEventListener('close', function(){ if(!$('deskWorkspace').open) resetDeskWorkspace(); });
   document.querySelectorAll('[data-desk-tool]').forEach(function(btn){btn.onclick=function(){
-    if($('dash').hidden)return;
-    var k=btn.dataset.deskTool, dlg=$('deskWorkspace');
-    if(dlg.open)closeDeskWorkspace();
-    $('deskWorkspaceTitle').textContent=btn.textContent.trim();
-    if(k==='share'||k==='queue'||k==='self-attested'){
-      if(k==='share'){moveDeskNode($('deskSharePanel'));moveDeskNode($('pcShareModal'));}
-      if(k==='queue'){moveDeskNode($('tabs'));moveDeskNode($('list'));}
-      if(k==='self-attested'){
-        if($('adminSaPanel').style.display==='none')$('adminSaToggleBtn').click();
-        moveDeskNode($('adminSaPanel'));
+    if($('dash').hidden) return;
+    var k = btn.dataset.deskTool, dlg = $('deskWorkspace');
+    if(dlg.open) resetDeskWorkspace();
+    var titleEl = btn.querySelector('.cp-card-title');
+    $('deskWorkspaceTitle').textContent = btn.getAttribute('data-desk-title') || (titleEl ? titleEl.textContent.trim() : btn.textContent.trim());
+    if(k === 'share' || k === 'queue'){
+      activeDeskKind = 'local';
+      if(k === 'share'){ moveDeskNode($('deskSharePanel')); moveDeskNode($('pcShareModal')); }
+      if(k === 'queue'){
+        moveDeskNode($('deskQueueControls')); moveDeskNode($('list'));
+        if($('deskClearJobsBtn')) $('deskClearJobsBtn').hidden = false;
       }
-      $('deskLocalContent').hidden=false;dlg.showModal();return;
+      $('deskLocalContent').hidden = false;
+      if(!dlg.open) dlg.showModal();
+      return;
     }
-    // Load only the existing tool, inside the dialog. Never navigate the operator page.
-    var url=new URL('index.html',location.href);
-    url.searchParams.set('operator_tool','1');
-    url.searchParams.set('tool',k);
-    url.searchParams.set('agent',lanIp+':'+lanPort);
-    if(storageMode==='local')url.searchParams.set('storage','local');
-    $('deskLoading').textContent='Loading tool…';$('deskLoading').hidden=false;
-    $('deskFrame').hidden=true;
-    dlg.showModal();$('deskFrame').src=url.href;
+    if(DOC_TOOLS[k]){
+      activeDeskKind = 'doc';
+      if(deskWarmReady){
+        postToFrame($('deskFrame'), { type: 'cyberprint:switch-tool', tool: k, theme: currentDeskTheme() });
+        $('deskLoading').hidden = true;
+        $('deskFrame').hidden = false;
+        if(!dlg.open) dlg.showModal();
+        return;
+      }
+      pendingWarmTool = k;
+      $('deskLoading').textContent = 'Loading tool…';
+      $('deskLoading').hidden = false;
+      $('deskFrame').hidden = true;
+      if(!dlg.open) dlg.showModal();
+      if(!$('deskFrame').getAttribute('src')){
+        $('deskFrame').src = buildDocToolUrl(k, deskWarmFallbackUsed);
+      }
+      return;
+    }
+    if(k === 'duplicate-receipt'){
+      activeDeskKind = 'receipt';
+      if(deskReceiptReady){
+        $('deskLoading').hidden = true;
+        $('deskReceiptFrame').hidden = false;
+        if(!dlg.open) dlg.showModal();
+        return;
+      }
+      $('deskLoading').textContent = 'Loading Duplicate Receipt…';
+      $('deskLoading').hidden = false;
+      $('deskReceiptFrame').hidden = true;
+      if(!dlg.open) dlg.showModal();
+      if(!$('deskReceiptFrame').getAttribute('src')){
+        var rUrl = new URL('duplicate-receipt.html', location.href);
+        rUrl.searchParams.set('embedded', '1');
+        $('deskReceiptFrame').src = rUrl.href;
+      }
+      return;
+    }
+    // Auxiliary customer flows (drop / receive) load in #deskAltFrame without evicting warm tools.
+    activeDeskKind = 'alt';
+    var url = new URL('index.html', location.href);
+    url.searchParams.set('operator_tool', '1');
+    url.searchParams.set('tool', k);
+    url.searchParams.set('agent', lanIp + ':' + lanPort);
+    if(storageMode === 'local') url.searchParams.set('storage', 'local');
+    $('deskLoading').textContent = 'Loading tool…';
+    $('deskLoading').hidden = false;
+    $('deskAltFrame').hidden = true;
+    if(!dlg.open) dlg.showModal();
+    $('deskAltFrame').src = url.href;
   };});
-  var smartPaper;
+  var smartPaper = null;
+  var pdfJsPromise = null;
+  function loadScriptOnce(src){
+    return new Promise(function(resolve, reject){
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+  function ensurePdfJs(){
+    if(window.pdfjsLib) return Promise.resolve();
+    if(pdfJsPromise) return pdfJsPromise;
+    pdfJsPromise = loadScriptOnce('vendor/pdf.min.js').then(function(){
+      if(window.pdfjsLib){
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+      }
+    }).catch(function(){
+      return loadScriptOnce('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js').then(function(){
+        if(window.pdfjsLib){
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+        }
+      });
+    }).catch(function(){
+      pdfJsPromise = null;
+    });
+    return pdfJsPromise;
+  }
   $('smartPaperBtn').onclick = async function(){
     this.disabled = true;
     try {
-      if (!smartPaper) {
-        if (!window.installSmartPaper) {
-          await new Promise(function(resolve, reject){
-            var script = document.createElement('script');
-            script.src = 'smart-print.js?v=8';
-            script.onload = resolve;
-            script.onerror = reject;
-            document.head.appendChild(script);
-          });
-        }
+      var tasks = [];
+      if(!smartPaper && !window.installSmartPaper){
+        tasks.push(loadScriptOnce('smart-print.js?v=16'));
+      }
+      tasks.push(ensurePdfJs());
+      if(tasks.length) await Promise.all(tasks);
+      if(!smartPaper){
         smartPaper = window.installSmartPaper(async function(){ return (await sb.auth.getSession()).data.session; });
       }
       smartPaper.open();
@@ -1982,8 +2131,8 @@ body dialog::backdrop{background:#0007}
       this.disabled = false;
     }
   };
-  $('logout').onclick = async function(){ if(smartPaper) smartPaper.close(); if(sb) await sb.auth.signOut(); if(timer) clearInterval(timer); showLogin(); };
-  $('refresh').onclick = load;
+  $('logout').onclick = async function(){ stopDashTimers(); if(smartPaper) smartPaper.close(); if(sb) await sb.auth.signOut(); showLogin(); };
+  $('refresh').onclick = function(){ load(true); };
 
   var loading = false;
   function fetchJobs(){
@@ -2008,24 +2157,39 @@ body dialog::backdrop{background:#0007}
     return !u.error;
   }
 
-  async function load(){
+  function computeRenderSignature(){
+    var online = agentOnline() ? '1' : '0';
+    var minuteBucket = Math.floor(Date.now() / 60000);
+    var rowsSig = jobs.map(function(j){
+      return j.id + ':' + j.status + ':' + (j.file_path ? '1' : '0') + ':' + (j.print_error || '') + ':' + (j.total_price || 0) + ':' + (j.copies || 1) + ':' + (j.page_count || 1);
+    }).join('|');
+    return filter + '#' + online + '#' + minuteBucket + '#' + rowsSig;
+  }
+
+  async function load(force){
     if(!sb || loading) return;
+    if(!force && (document.hidden || $('dash').hidden)) return;
     loading = true;
     try {
-      var rj = await fetchJobs();
+      var results = await Promise.all([
+        fetchJobs(),
+        sb.from('agent_status').select('*')
+      ]);
+      var rj = results[0];
+      var ra = results[1];
       if(rj.error){ setConn(false); $('agenttxt').textContent = 'Agent: offline'; return; }
       jobs = rj.data || [];
-      var ra = await sb.from('agent_status').select('*');
       agent = (ra && ra.data && ra.data.length)
         ? ra.data.slice().sort(function(a,b){ return new Date(b.last_seen) - new Date(a.last_seen); })[0]
         : null;
-      var cleaned = await cleanupExpired();
-      if(cleaned){ var r2 = await fetchJobs(); if(!r2.error) jobs = r2.data || []; }
+      if(Date.now() - lastCleanupAt >= 60000){
+        lastCleanupAt = Date.now();
+        var cleaned = await cleanupExpired();
+        if(cleaned){ var r2 = await fetchJobs(); if(!r2.error) jobs = r2.data || []; }
+      }
       var online = agentOnline();
       setConn(online);
-      $('agenttxt').textContent = online
-        ? ('Online' + (agent.printer ? ' \u00b7 ' + agent.printer : ''))
-        : 'Offline';
+      $('agenttxt').textContent = online ? 'Online' : 'Offline';
 
       if(agent && agent.note){
         var m = agent.note.match(/http:\/\/([0-9.]+):([0-9]+)/);
@@ -2045,7 +2209,11 @@ body dialog::backdrop{background:#0007}
       }
       lastPendingIds = new Set(currentPending.map(function(j){ return j.id; }));
 
-      render();
+      var sig = computeRenderSignature();
+      if(force || sig !== lastRenderSig){
+        lastRenderSig = sig;
+        render();
+      }
     } finally {
       loading = false;
     }
@@ -2061,7 +2229,7 @@ body dialog::backdrop{background:#0007}
         '<span class="px-1.5 py-0.5 rounded-full text-[10px] ' + (active ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400') + '">' + n + '</span>' +
       '</button>';
     }).join('');
-    $('tabs').querySelectorAll('button').forEach(function(b){ b.onclick = function(){ filter = b.dataset.k; render(); }; });
+    $('tabs').querySelectorAll('button').forEach(function(b){ b.onclick = function(){ filter = b.dataset.k; lastRenderSig = computeRenderSignature(); render(); }; });
   }
 
   function summary(){
@@ -2076,24 +2244,42 @@ body dialog::backdrop{background:#0007}
     var colorPages = printed.filter(function(j){ return j.color_mode === 'color'; }).reduce(function(a, j){ return a + ((j.page_count || 1) * (j.copies || 1)); }, 0);
 
     var tiles = [
-      { label: 'Incoming Queue', pill: 'Needs Action', val: pendingCount, note: 'orders pending' },
-      { label: "Today's Revenue", pill: 'Cash', val: money(rev), note: printed.length + ' printed' },
-      { label: 'Pages Printed', pill: 'Sheets', val: bwPages + colorPages, note: '(' + bwPages + ' B&W / ' + colorPages + ' Color)' },
-      { label: 'File Drops', pill: 'PC Saved', val: dropJobs.length, note: 'files received' }
+      { label: 'Waiting to Print', pill: pendingCount > 0 ? 'Action Needed' : 'Clear', warn: pendingCount > 0, val: pendingCount, note: 'Open →', tab: 'pending' },
+      { label: "Today's Cash", pill: 'Cash', val: money(rev), note: printed.length + ' printed', cash: true },
+      { label: 'Pages Printed', pill: 'Sheets', val: bwPages + colorPages, note: bwPages + ' B&W · ' + colorPages + ' Color' },
+      { label: 'Customer Files', pill: 'Drops', val: dropJobs.length, note: 'View →', tab: 'drops' }
     ];
 
+    if($('dashPendingBadge')) $('dashPendingBadge').textContent = String(pendingCount);
+
     $('summary').innerHTML = tiles.map(function(tile){
-      return '<div class="desk-stat">' +
-        '<div class="flex items-baseline justify-between gap-1">' +
+      var cls = 'desk-stat' + (tile.tab ? ' desk-stat-btn' : '') + (tile.warn ? ' desk-stat-warn' : '');
+      var pillCls = 'desk-stat-pill' + (tile.warn ? ' desk-stat-pill-warn' : '');
+      var valCls = tile.cash ? ' class="desk-stat-val-cash"' : '';
+      var noteHtml = tile.tab ? '<span class="desk-stat-link">' + esc(tile.note) + '</span>' : '<span>' + esc(tile.note) + '</span>';
+      var openTag = tile.tab ? '<button type="button" data-kpi-tab="' + esc(tile.tab) + '" class="' + cls + '">' : '<div class="' + cls + '">';
+      var closeTag = tile.tab ? '</button>' : '</div>';
+      return openTag +
+        '<div class="flex items-center justify-between gap-2">' +
           '<span class="font-medium">' + esc(tile.label) + '</span>' +
-          '<small class="hidden lg:inline">' + esc(tile.pill) + '</small>' +
+          '<span class="' + pillCls + '">' + esc(tile.pill) + '</span>' +
         '</div>' +
-        '<div class="flex flex-wrap items-baseline gap-x-2 mt-1">' +
-          '<strong>' + esc(tile.val) + '</strong>' +
-          '<span>' + esc(tile.note) + '</span>' +
+        '<div class="flex items-baseline justify-between gap-2 mt-2">' +
+          '<strong' + valCls + '>' + esc(tile.val) + '</strong>' +
+          noteHtml +
         '</div>' +
-      '</div>';
+      closeTag;
     }).join('');
+    $('summary').querySelectorAll('[data-kpi-tab]').forEach(function(b){
+      b.onclick = function(){
+        filter = b.dataset.kpiTab;
+        if($('queueSearchInput')) $('queueSearchInput').value = '';
+        var qBtn = document.querySelector('[data-desk-tool="queue"]');
+        if(qBtn) qBtn.click();
+        lastRenderSig = computeRenderSignature();
+        render();
+      };
+    });
   }
 
   function time(iso){ return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
@@ -2115,6 +2301,7 @@ body dialog::backdrop{background:#0007}
 
   function card(j){
     var isDrop = j.note && j.note.indexOf('FILE_DROP') >= 0;
+    var isDuplex = j.note && j.note.toUpperCase().indexOf('DUPLEX') >= 0;
     var colorLbl = colorBadgeHtml(j.color_mode);
     var isLocal = j.file_path && j.file_path.startsWith('local://');
     var storageBadge = isDrop
@@ -2175,7 +2362,8 @@ body dialog::backdrop{background:#0007}
                '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium inline-flex items-center gap-1">' + icon('copy', 'w-3.5 h-3.5 text-slate-400') + '<span>' + esc(copyCnt) + (Number(copyCnt) === 1 ? ' copy' : ' copies') + '</span></span>' +
                '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium">' + colorLbl + '</span>' +
                '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium">' + esc(j.paper_size || 'A4') + '</span>' +
-               '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium">' + esc(j.orientation || 'portrait') + '</span>')) +
+               '<span class="bg-slate-800 px-2 py-0.5 rounded-md font-medium">' + esc(j.orientation || 'portrait') + '</span>' +
+               (isDuplex ? '<span class="bg-indigo-950/70 text-indigo-300 border border-indigo-700/60 px-2 py-0.5 rounded-md font-bold">2-Sided</span>' : ''))) +
         '</div>' +
         (j.print_error ? '<div class="text-xs text-rose-400 bg-rose-950/40 p-2 rounded-lg font-medium">' + esc(j.print_error) + '</div>' : '') +
         (isDrop ? '' : expiryLine(j)) +
@@ -2259,7 +2447,7 @@ body dialog::backdrop{background:#0007}
           '<span class="w-5 h-5 rounded-md bg-indigo-500/20 text-indigo-300 font-mono text-[10px] font-bold flex items-center justify-center shrink-0">' + (idx + 1) + '</span>' +
           '<span class="shrink-0 text-slate-300 inline-flex items-center justify-center">' + icon(fileIconKey(j.file_name), 'w-4 h-4') + '</span>' +
           '<span class="font-bold text-white truncate" title="' + esc(j.file_name) + '">' + esc(j.file_name) + '</span>' +
-          '<span class="text-slate-400 text-[11px] shrink-0 inline-flex items-center gap-1">' + esc(j.page_count != null ? j.page_count : 1) + ' pg &middot; ' + esc(j.copies != null ? j.copies : 1) + 'c &middot; ' + colorLbl + ' &middot; ' + esc(j.paper_size || 'A4') + '</span>' +
+          '<span class="text-slate-400 text-[11px] shrink-0 inline-flex items-center gap-1">' + esc(j.page_count != null ? j.page_count : 1) + ' pg &middot; ' + esc(j.copies != null ? j.copies : 1) + 'c &middot; ' + colorLbl + ' &middot; ' + esc(j.paper_size || 'A4') + (j.note && j.note.toUpperCase().indexOf('DUPLEX') >= 0 ? ' &middot; <span class="text-indigo-300 font-bold">2-Sided</span>' : '') + '</span>' +
         '</div>' +
         '<div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">' +
           '<span class="font-mono text-emerald-400 font-bold">' + esc(money(j.total_price)) + '</span>' +
@@ -2295,11 +2483,15 @@ body dialog::backdrop{background:#0007}
   function render(){
     renderTabs(); summary();
     var tab = TABS.filter(function(t){ return t.k === filter; })[0];
-    var list = jobs.filter(tab.test);
+    var qFilter = ($('queueSearchInput') && $('queueSearchInput').value || '').trim().toLowerCase();
+    var list = jobs.filter(tab.test).filter(function(j){
+      if(!qFilter) return true;
+      return codeOf(j).toLowerCase().indexOf(qFilter) >= 0 || String(j.file_name || '').toLowerCase().indexOf(qFilter) >= 0;
+    });
     if(!list.length){
       $('list').innerHTML = '<div class="bg-slate-850/60 border border-slate-800/80 rounded-2xl p-8 text-center text-slate-500 text-xs font-medium">' +
         '<div class="w-10 h-10 rounded-xl bg-slate-800/80 text-slate-500 flex items-center justify-center mx-auto mb-2">' + icon('folderOpen', 'w-5 h-5') + '</div>' +
-        '<div>No jobs in this category yet.</div>' +
+        '<div>' + (qFilter ? 'No jobs match your search.' : 'No jobs in this category yet.') + '</div>' +
       '</div>';
       return;
     }
@@ -2321,7 +2513,7 @@ body dialog::backdrop{background:#0007}
 
   async function signedUrl(j, download){
     if(j.file_path && j.file_path.startsWith('local://')){
-      return 'http://' + lanIp + ':' + lanPort + '/api/open-downloads';
+      return null;
     }
     var opts = download ? { download: j.file_name } : undefined;
     var res = await sb.storage.from(B).createSignedUrl(j.file_path, 300, opts);
@@ -2331,12 +2523,20 @@ body dialog::backdrop{background:#0007}
 
   async function openFile(id){
     var j = find(id); if(!j || !j.file_path) return;
+    if(j.file_path.startsWith('local://')){
+      if(typeof window.openDownloadsFolder === 'function') window.openDownloadsFolder();
+      return;
+    }
     try { window.open(await signedUrl(j, false), '_blank'); }
     catch(e){ alert('Could not open file: ' + (e.message || e)); }
   }
 
   async function downloadFile(id){
     var j = find(id); if(!j || !j.file_path) return;
+    if(j.file_path.startsWith('local://')){
+      if(typeof window.openDownloadsFolder === 'function') window.openDownloadsFolder();
+      return;
+    }
     try {
       var url = await signedUrl(j, true);
       var a = document.createElement('a'); a.href = url; a.download = j.file_name || 'document';
@@ -2565,251 +2765,154 @@ body dialog::backdrop{background:#0007}
     }
   };
 
-  // ===========================================================================
-  // ADMIN SELF-ATTESTED PHOTO MAKER (Powered by shared CyberDocEngine)
-  // ===========================================================================
-  (function initAdminSelfAttested(){
-    var E = window.CyberDocEngine;
-    if(!E) return;
-    if(window.pdfjsLib && !window.pdfjsLib.GlobalWorkerOptions.workerSrc){
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-    }
-
-    var p = function(n){ return String(n).padStart(2, '0'); };
-    var todayDdMmYyyy = function(){
-      var d = new Date();
-      return p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear();
-    };
-
-    var sa = {
-      open: false,
-      baseCanvas: null,
-      uploadedSigCanvas: null,
-      sigMode: 'draw',
-      hasDrawn: false,
-      resultJpgBlob: null,
-      resultPdfBlob: null,
-      singleCanvas: null,
-      previewUrl: '',
-      paperMode: 'A4'
-    };
-
-    if($('adminSaDateInput')) $('adminSaDateInput').value = todayDdMmYyyy();
-
-    if($('adminSaToggleBtn')){
-      $('adminSaToggleBtn').onclick = function(){
-        sa.open = !sa.open;
-        $('adminSaPanel').style.display = sa.open ? 'block' : 'none';
-        $('adminSaToggleBtn').setAttribute('aria-expanded', sa.open ? 'true' : 'false');
-        if($('adminSaChevron')) $('adminSaChevron').style.transform = sa.open ? 'rotate(180deg)' : 'rotate(0deg)';
-      };
-    }
-
-    var pad = $('adminSaSigCanvas');
-    if(pad){
-      var ctx = pad.getContext('2d');
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = 3.2;
-      var drawing = false, lastPt = null;
-      var ptOf = function(e){
-        var r = pad.getBoundingClientRect();
-        return { x: (e.clientX - r.left) * (pad.width / Math.max(1, r.width)), y: (e.clientY - r.top) * (pad.height / Math.max(1, r.height)) };
-      };
-      pad.addEventListener('pointerdown', function(e){
-        drawing = true;
-        sa.sigMode = 'draw';
-        sa.hasDrawn = true;
-        if($('adminSaSigModeTag')) $('adminSaSigModeTag').textContent = '(Pad Active)';
-        pad.setPointerCapture && pad.setPointerCapture(e.pointerId);
-        lastPt = ptOf(e);
-        ctx.strokeStyle = ($('adminSaInkSelect').value === 'black') ? '#0f172a' : '#1d4ed8';
-        ctx.beginPath();
-        ctx.moveTo(lastPt.x, lastPt.y);
-        ctx.lineTo(lastPt.x + 0.1, lastPt.y + 0.1);
-        ctx.stroke();
-      });
-      pad.addEventListener('pointermove', function(e){
-        if(!drawing) return;
-        var pt = ptOf(e);
-        ctx.beginPath();
-        ctx.moveTo(lastPt.x, lastPt.y);
-        ctx.lineTo(pt.x, pt.y);
-        ctx.stroke();
-        lastPt = pt;
-      });
-      var endDraw = function(){
-        if(!drawing) return;
-        drawing = false;
-        rebuildAdminSa();
-      };
-      pad.addEventListener('pointerup', endDraw);
-      pad.addEventListener('pointercancel', endDraw);
-    }
-
-    async function rebuildAdminSa(){
-      if(!sa.baseCanvas) return;
-      var ink = $('adminSaInkSelect') ? $('adminSaInkSelect').value : 'blue';
-      var placement = $('adminSaPlaceSelect') ? $('adminSaPlaceSelect').value : 'overlay';
-      var sizeKey = $('adminSaSizeSelect') ? $('adminSaSizeSelect').value : '35x45';
-      var copies = parseInt($('adminSaSheetCopies') ? $('adminSaSheetCopies').value : '1', 10) || 1;
-      var sigSrc = (sa.sigMode === 'upload' && sa.uploadedSigCanvas) ? sa.uploadedSigCanvas : (sa.hasDrawn ? pad : null);
-
-      var single = E.composeSelfAttestedPhoto(sa.baseCanvas, {
-        sizeKey: sizeKey,
-        placement: placement,
-        inkColor: ink,
-        labelText: $('adminSaLabelInput') ? $('adminSaLabelInput').value : 'Self Attested',
-        dateText: $('adminSaDateInput') ? $('adminSaDateInput').value : '',
-        sigCanvas: sigSrc,
-        cleanSigBg: sa.sigMode === 'upload',
-        border: true
-      });
-      sa.singleCanvas = single;
-
-      var finalCanvas = single;
-      if(copies > 1){
-        var sheetPaper = copies <= 8 ? '4x6' : 'a4';
-        sa.paperMode = copies <= 8 ? '4x6' : 'A4';
-        var tileSpecKey = sizeKey === 'original' ? '35x45' : sizeKey;
-        var tile = E.renderPassportTile(single, { sizeKey: tileSpecKey, border: false });
-        var composed = E.composePassportSheet([{ tileCanvas: tile, copies: copies }], { sizeKey: tileSpecKey, paper: sheetPaper });
-        finalCanvas = composed.sheetCanvas;
-      } else {
-        sa.paperMode = 'A4';
+  if($('deskClearJobsBtn')){
+    $('deskClearJobsBtn').onclick = async function(){
+      var tab = TABS.filter(function(t){ return t.k === filter; })[0];
+      if(!tab) return;
+      var list = jobs.filter(tab.test);
+      if(!list.length){
+        alert('No jobs to clear in "' + tab.label + '".');
+        return;
       }
-
-      sa.resultJpgBlob = await E.canvasToBlob(finalCanvas, 'image/jpeg', 0.94);
-      var pdfSrc = (copies > 1 && copies <= 8) ? E.rotateCanvasClockwise(finalCanvas, 90) : finalCanvas;
-      var jpgBytes = await E.canvasToJpegBytes(pdfSrc, 0.94);
-      var pdfBytes = (copies > 1 && copies <= 8)
-        ? E.buildPdfFromJpegPages([{ jpegBytes: jpgBytes, imgW: pdfSrc.width, imgH: pdfSrc.height, pageWpt: 288, pageHpt: 432 }], { pageMode: 'fit' })
-        : E.buildPdfFromJpegPages([{ jpegBytes: jpgBytes, imgW: pdfSrc.width, imgH: pdfSrc.height, dpi: 300 }], { pageMode: 'a4', marginPt: copies > 1 ? 0 : 36 });
-      sa.resultPdfBlob = new Blob([pdfBytes], { type: 'application/pdf' });
-
-      if(sa.previewUrl) URL.revokeObjectURL(sa.previewUrl);
-      sa.previewUrl = URL.createObjectURL(sa.resultJpgBlob);
-      $('adminSaPreviewImg').src = sa.previewUrl;
-      $('adminSaPreviewImg').style.display = 'block';
-      $('adminSaEmptyHint').style.display = 'none';
-      $('adminSaActions').style.display = 'block';
-      $('adminSaMeta').textContent = finalCanvas.width + '×' + finalCanvas.height + 'px · ' + Math.round(sa.resultJpgBlob.size / 1024) + ' KB';
-    }
-
-    if($('adminSaPickPhotoBtn')) $('adminSaPickPhotoBtn').onclick = function(){ $('adminSaPhotoInput').click(); };
-    if($('adminSaPickSigBtn')) $('adminSaPickSigBtn').onclick = function(){ $('adminSaSigInput').click(); };
-    if($('adminSaPhotoInput')) $('adminSaPhotoInput').onchange = async function(e){
-      if(!e.target.files.length) return;
-      try {
-        var f = e.target.files[0];
-        var loaded = await E.loadSourcePages(f);
-        sa.baseCanvas = loaded.canvases[0];
-        if($('adminSaPhotoBtnTxt')) $('adminSaPhotoBtnTxt').textContent = f.name.slice(0, 22);
-        await rebuildAdminSa();
-      } catch(err){ alert('Could not load image: ' + (err.message || err)); }
-      e.target.value = '';
-    };
-    if($('adminSaSigInput')) $('adminSaSigInput').onchange = async function(e){
-      if(!e.target.files.length) return;
-      try {
-        var loaded = await E.loadSourcePages(e.target.files[0]);
-        sa.uploadedSigCanvas = loaded.canvases[0];
-        sa.sigMode = 'upload';
-        if($('adminSaSigModeTag')) $('adminSaSigModeTag').textContent = '(Uploaded Image)';
-        await rebuildAdminSa();
-      } catch(err){ alert('Could not load signature: ' + (err.message || err)); }
-      e.target.value = '';
-    };
-    if($('adminSaClearSigBtn')) $('adminSaClearSigBtn').onclick = function(){
-      if(pad) pad.getContext('2d').clearRect(0, 0, pad.width, pad.height);
-      sa.hasDrawn = false;
-      sa.uploadedSigCanvas = null;
-      sa.sigMode = 'draw';
-      if($('adminSaSigModeTag')) $('adminSaSigModeTag').textContent = '';
-      rebuildAdminSa();
-    };
-    if($('adminSaTodayBtn')) $('adminSaTodayBtn').onclick = function(){
-      $('adminSaDateInput').value = todayDdMmYyyy();
-      rebuildAdminSa();
-    };
-    ['adminSaLabelInput', 'adminSaDateInput'].forEach(function(id){
-      if($(id)) $(id).oninput = rebuildAdminSa;
-    });
-    ['adminSaInkSelect', 'adminSaPlaceSelect', 'adminSaSizeSelect', 'adminSaSheetCopies'].forEach(function(id){
-      if($(id)) $(id).onchange = rebuildAdminSa;
-    });
-
-    function dlBlob(blob, filename){
-      var u = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = u;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(function(){ URL.revokeObjectURL(u); }, 4000);
-    }
-
-    if($('adminSaDlJpgBtn')) $('adminSaDlJpgBtn').onclick = function(){
-      if(sa.resultJpgBlob) dlBlob(sa.resultJpgBlob, 'self_attested_' + todayDdMmYyyy() + '.jpg');
-    };
-    if($('adminSaDlPdfBtn')) $('adminSaDlPdfBtn').onclick = function(){
-      if(sa.resultPdfBlob) dlBlob(sa.resultPdfBlob, 'self_attested_' + todayDdMmYyyy() + '.pdf');
-    };
-    if($('adminSaDl2050Btn')) $('adminSaDl2050Btn').onclick = async function(){
-      if(!sa.singleCanvas) return;
-      var out = await E.compressImageToKb(sa.singleCanvas, { minKb: 20, maxKb: 50, targetW: 350, targetH: 450 });
-      dlBlob(new Blob([out.bytes], { type: 'image/jpeg' }), 'self_attested_20_50kb_' + todayDdMmYyyy() + '.jpg');
-    };
-    if($('adminSaQueuePrintBtn')) $('adminSaQueuePrintBtn').onclick = async function(){
-      if(!sa.resultPdfBlob || !sb) return;
-      var btn = $('adminSaQueuePrintBtn');
+      if(!confirm('Clear all ' + list.length + ' job(s) in "' + tab.label + '"? This will permanently remove them from the queue.')) return;
+      var btn = $('deskClearJobsBtn');
       var orig = btn.innerHTML;
       btn.disabled = true;
-      btn.textContent = 'Queuing...';
+      btn.textContent = 'Clearing...';
       try {
-        var id = genUUID();
-        var fname = 'self_attested_' + todayDdMmYyyy() + '.pdf';
-        var filePath = '';
-        if(storageMode === 'local'){
-          var fd = new FormData();
-          fd.append('file', sa.resultPdfBlob, fname);
-          var resLocal = await fetch('http://' + lanIp + ':' + lanPort + '/local-print-upload?id=' + id, { method: 'POST', body: fd });
-          if(!resLocal.ok) throw new Error('Local upload failed');
-          filePath = (await resLocal.json()).file_path;
-        } else {
-          filePath = id + '.pdf';
-          var upRes = await sb.storage.from(B).upload(filePath, sa.resultPdfBlob, { contentType: 'application/pdf' });
-          if(upRes.error) throw upRes.error;
+        // Delete DB rows FIRST so RLS blocks never leave orphaned rows with missing files.
+        var ids = list.map(function(j){ return j.id; });
+        var deletedRows = [];
+        var chunkSize = 50;
+        for(var i = 0; i < ids.length; i += chunkSize){
+          var batchIds = ids.slice(i, i + chunkSize);
+          var delRes = await sb.from('jobs').delete().in('id', batchIds).select('id,file_path');
+          if(delRes.error) throw delRes.error;
+          if(Array.isArray(delRes.data)) deletedRows = deletedRows.concat(delRes.data);
         }
-        var inRes = await sb.from('jobs').insert({
-          id: id,
-          file_path: filePath,
-          file_name: fname,
-          file_size: sa.resultPdfBlob.size,
-          page_count: 1,
-          page_range: '1',
-          copies: 1,
-          color_mode: 'color',
-          paper_size: sa.paperMode || 'A4',
-          orientation: 'portrait',
-          status: 'pending'
-        });
-        if(inRes.error) throw inRes.error;
-        await load();
+        if(deletedRows.length === 0){
+          throw new Error('No jobs were deleted. Check that the authenticated DELETE RLS policy exists on public.jobs (run updated supabase-setup.sql).');
+        }
+        var deletedPaths = deletedRows
+          .map(function(r){ return r.file_path; })
+          .filter(function(p){ return p && !p.startsWith('local://'); });
+        if(deletedPaths.length){
+          try { await sb.storage.from(B).remove(deletedPaths); } catch(_){}
+        }
+        if(deletedRows.length < ids.length){
+          alert('Cleared ' + deletedRows.length + ' of ' + ids.length + ' job(s). Remaining rows could not be deleted.');
+        }
+        await load(true);
       } catch(err){
-        alert('Print queue failed: ' + (err.message || err));
+        alert('Could not clear jobs: ' + (err && err.message ? err.message : err));
       } finally {
         btn.disabled = false;
         btn.innerHTML = orig;
       }
     };
+  }
+
+  // Redesigned dashboard quick search + EN/HI label toggle + queue filter
+  (function initDashboardEnhancements(){
+    var qSearch = $('dashQuickSearch');
+    if(qSearch){
+      qSearch.oninput = function(){
+        var q = (qSearch.value || '').trim().toLowerCase();
+        document.querySelectorAll('#dashToolGroups .cp-card').forEach(function(card){
+          var hay = (card.textContent + ' ' + (card.getAttribute('data-cp-search') || '')).toLowerCase();
+          card.hidden = !!(q && hay.indexOf(q) === -1);
+        });
+        document.querySelectorAll('#dashToolGroups [data-cp-group]').forEach(function(sec){
+          var anyVis = Array.prototype.some.call(sec.querySelectorAll('.cp-card'), function(c){ return !c.hidden; });
+          sec.hidden = !anyVis;
+        });
+      };
+    }
+
+    var qIn = $('queueSearchInput');
+    if(qIn){
+      qIn.oninput = function(){ render(); };
+    }
+
+    var enDict = {
+      subtitle: 'Counter Operator Dashboard',
+      btnPrintJobs: 'Print Jobs',
+      btnSendFile: 'Send File',
+      grp1Title: '1. Print & Customer Files',
+      grp1Sub: 'Most-used daily counter tasks',
+      grp2Title: '2. Photo & ID Card Studio',
+      grp2Sub: 'Passport photos, Aadhaar cards, signatures & scans',
+      grp3Title: '3. PDF, Resize & Receipts',
+      grp3Sub: 'Unlock locked PDFs, convert images, compress sizes & print receipts',
+      tSmartDesc: 'Custom size (in/mm), multi-doc A4 & auto-crop',
+      tQueueDesc: 'Approve, reprint, filter or clear tabs',
+      tShareDesc: 'Share a file from this PC by QR / code',
+      tDropDesc: 'Get full HD files without WhatsApp',
+      tPassportDesc: '4×6 or A4 sheet · up to 36 photos',
+      tIdDesc: 'Aadhaar front + back on one A4',
+      tSaDesc: 'Add signature & date on photo',
+      tScanDesc: 'Edge crop, enhance & make PDF',
+      tUnlockDesc: 'Remove password from locked PDF',
+      tP2iDesc: 'Convert PDF pages to JPG / PNG',
+      tPdfDesc: 'Merge, rotate & extract pages',
+      tResizeDesc: '20–50 KB / 200 KB form presets',
+      tReceiptDesc: 'Spice · Relipay · Fino templates',
+      tReceiveDesc: 'Download customer file by code'
+    };
+    var hiDict = {
+      subtitle: 'काउंटर ऑपरेटर डैशबोर्ड',
+      btnPrintJobs: 'Print Jobs',
+      btnSendFile: 'Send File',
+      grp1Title: '1. प्रिंट और ग्राहक फ़ाइलें (Daily Work)',
+      grp1Sub: 'रोज़ सबसे ज़्यादा काम आने वाले ऑप्शन',
+      grp2Title: '2. फोटो व ID कार्ड स्टूडियो',
+      grp2Sub: 'पासपोर्ट फोटो, आधार कार्ड, साइन फोटो और स्कैन',
+      grp3Title: '3. PDF, साइज़ कम करें व रसीद',
+      grp3Sub: 'लॉक PDF खोलें, JPG बनाएं, KB कम करें व डुप्लीकेट रसीद निकालें',
+      tSmartDesc: 'कस्टम साइज़ (in/mm), A4 पर कई कॉपी व auto-crop',
+      tQueueDesc: 'मंज़ूरी दें, दोबारा प्रिंट करें या साफ़ करें',
+      tShareDesc: 'PC से ग्राहक के फ़ोन पर QR/कोड से भेजें',
+      tDropDesc: 'बिना WhatsApp के HD फ़ाइल PC में पाएं',
+      tPassportDesc: '4×6 या A4 शीट · 36 फोटो तक',
+      tIdDesc: 'आधार आगे-पीछे एक A4 पेज पर',
+      tSaDesc: 'फोटो पर साइन और तारीख जोड़ें',
+      tScanDesc: 'किनारे काटें, साफ़ करें व PDF बनाएं',
+      tUnlockDesc: 'लॉक PDF का पासवर्ड हटाएं',
+      tP2iDesc: 'PDF पेज को फोटो में बदलें',
+      tPdfDesc: 'जोड़ें, घुमाएं व पेज अलग करें',
+      tResizeDesc: '20–50 KB / 200 KB सरकारी फॉर्म साइज़',
+      tReceiptDesc: 'Spice · Relipay · Fino टेम्पलेट',
+      tReceiveDesc: 'कोड या QR से ग्राहक की फ़ाइल लें'
+    };
+    var lang = 'mix';
+    try { lang = localStorage.getItem('cyberprint_dash_lang') || 'mix'; } catch(_){}
+    function applyDashLang(){
+      var dict = (lang === 'en') ? enDict : hiDict;
+      document.querySelectorAll('[data-cp-i18n]').forEach(function(el){
+        var k = el.getAttribute('data-cp-i18n');
+        if(dict[k]) el.textContent = dict[k];
+      });
+      if($('dashLangToggle')) $('dashLangToggle').textContent = (lang === 'en') ? 'English' : 'EN + हिंदी';
+    }
+    if($('dashLangToggle')){
+      $('dashLangToggle').onclick = function(){
+        lang = (lang === 'en') ? 'mix' : 'en';
+        try { localStorage.setItem('cyberprint_dash_lang', lang); } catch(_){}
+        applyDashLang();
+      };
+    }
+    applyDashLang();
   })();
 
   // PWA Service Worker & Install Prompt for Admin Panel
   if('serviceWorker' in navigator){
     window.addEventListener('load', function(){
-      navigator.serviceWorker.register('sw.js?v=12').catch(function(){});
+      navigator.serviceWorker.register('sw.js?v=29').then(function(){
+        return navigator.serviceWorker.ready;
+      }).then(function(reg){
+        var target = navigator.serviceWorker.controller || (reg && reg.active);
+        if(target) target.postMessage({ type: 'cyberprint:precache-operator' });
+      }).catch(function(){});
     });
   }
 
