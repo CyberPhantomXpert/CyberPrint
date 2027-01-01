@@ -1,5 +1,5 @@
 // CyberPrint Pay - Service Worker (v22)
-const CACHE_NAME = 'cyberprint-v29';
+const CACHE_NAME = 'cyberprint-v30';
 
 // Lean customer + shared core cached on install (per-asset, non-atomic)
 const CORE_ASSETS = [

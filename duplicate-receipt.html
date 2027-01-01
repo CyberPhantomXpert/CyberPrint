@@ -804,6 +804,19 @@ body::before{
   </div>
 </div>
 
+<div class="prompt-overlay" id="deleteReceiptPrompt" role="dialog" aria-modal="true" aria-labelledby="delPromptTitle" hidden>
+  <div class="prompt-box">
+    <p class="prompt-kicker">Print dialog closed</p>
+    <h2 class="prompt-title" id="delPromptTitle">Delete this receipt?</h2>
+    <p class="prompt-file" id="delPromptFile">—</p>
+    <p class="prompt-meta" id="delPromptMeta">Printed successfully? Remove this PDF from your watched Downloads folder so old receipts don't pile up.</p>
+    <div class="prompt-actions">
+      <button type="button" class="btn btn--primary" id="delPromptConfirmBtn">Yes, Delete</button>
+      <button type="button" class="btn btn--ghost" id="delPromptKeepBtn">Keep</button>
+    </div>
+  </div>
+</div>
+
 <script src="vendor/pdf-lib.min.js"></script>
 <script src="vendor/pdf.min.js"></script>
 <script>
@@ -1111,7 +1124,10 @@ body::before{
     watchChip: $('watchChip'), watchChipText: $('watchChipText'),
     autoPrintPrompt: $('autoPrintPrompt'), promptFile: $('promptFile'),
     promptMeta: $('promptMeta'), promptPrintBtn: $('promptPrintBtn'),
-    promptPreviewBtn: $('promptPreviewBtn'), promptSkipBtn: $('promptSkipBtn')
+    promptPreviewBtn: $('promptPreviewBtn'), promptSkipBtn: $('promptSkipBtn'),
+    deleteReceiptPrompt: $('deleteReceiptPrompt'), delPromptFile: $('delPromptFile'),
+    delPromptMeta: $('delPromptMeta'), delPromptConfirmBtn: $('delPromptConfirmBtn'),
+    delPromptKeepBtn: $('delPromptKeepBtn')
   };
 
   var MAX_BYTES = 30 * 1024 * 1024;
@@ -1125,6 +1141,7 @@ body::before{
     doc: null, pageNo: 1, zoom: 1, busy: false, renderSeq: 0, renderTask: null,
     mode: 'sheet', srcDoc: null, crops: [], cropAll: true, scale: 'half',
     cropSeq: 0, cropTask: null, rebuilding: false, rebuildDirty: false, loadSeq: 0,
+    watchedReceiptId: null, watchedReceiptName: '',
     templates: [], defaultTplId: null, activeTplId: null,
     watermark: {
       enabled: true,
@@ -1923,9 +1940,10 @@ body::before{
   }
 
   /* ---------- load pipeline ---------- */
-  async function handleFile(file) {
+  async function handleFile(file, opts) {
     if (!file) return;
     hideAlert();
+    var watchedId = (opts && opts.watchedId) ? String(opts.watchedId) : null;
 
     var isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
     if (!isPdf) {
@@ -1983,6 +2001,8 @@ body::before{
       }
       renderTemplates();
       state.fileName = file.name;
+      state.watchedReceiptId = watchedId;
+      state.watchedReceiptName = watchedId ? file.name : '';
       state.pageNo = 1;
       state.zoom = 1;
 
@@ -2029,6 +2049,8 @@ body::before{
     state.pages = [];
     state.crops = [];
     state.activeTplId = null;
+    state.watchedReceiptId = null;
+    state.watchedReceiptName = '';
     state.pageNo = 1;
     state.zoom = 1;
     state.mode = 'sheet';
@@ -2130,9 +2152,24 @@ body::before{
 
       setBusy(false);
 
+      var printedWatchedId = state.watchedReceiptId;
+      var printedWatchedName = state.watchedReceiptName || state.fileName;
+      var afterPrintDone = false;
+      var triggerDeletePrompt = function () {
+        if (afterPrintDone || !printedWatchedId) return;
+        afterPrintDone = true;
+        showDeleteReceiptPrompt(printedWatchedId, printedWatchedName);
+      };
+      if (printedWatchedId && frame.contentWindow) {
+        try {
+          frame.contentWindow.addEventListener('afterprint', triggerDeletePrompt, { once: true });
+        } catch (e) {}
+      }
+
       try {
         frame.contentWindow.focus();
         frame.contentWindow.print();
+        if (printedWatchedId) setTimeout(triggerDeletePrompt, 350);
       } catch (e) {
         console.warn('Frame print failed, using fallback:', e);
         fallbackPrint(imagesHtml);
@@ -2354,17 +2391,67 @@ body::before{
         ', but no template is saved for this rule yet. Click Preview / Crop to set one and save it!';
     }
     el.autoPrintPrompt.hidden = false;
-    playChime();
-    try {
-      if (document.hidden && window.Notification && Notification.permission === 'granted') {
-        var n = new Notification('New Receipt Ready to Print', { body: fileName });
-        n.onclick = function () { window.focus(); n.close(); };
-      }
-    } catch (e) {}
+    if (!_isEmbedded) {
+      playChime();
+      try {
+        if (document.hidden && window.Notification && Notification.permission === 'granted') {
+          var n = new Notification('New Receipt Ready to Print', { body: fileName });
+          n.onclick = function () { window.focus(); n.close(); };
+        }
+      } catch (e) {}
+    }
   }
 
   function hideAutoPrintPrompt() {
     if (el.autoPrintPrompt) el.autoPrintPrompt.hidden = true;
+  }
+
+  var _pendingDeleteId = null;
+  function showDeleteReceiptPrompt(id, fileName) {
+    if (!el.deleteReceiptPrompt || !id) return;
+    _pendingDeleteId = id;
+    el.delPromptFile.textContent = fileName || 'Receipt PDF';
+    if (el.delPromptMeta) {
+      el.delPromptMeta.textContent = 'Printed successfully? Remove this PDF from your watched Downloads folder so old receipts don\'t pile up.';
+    }
+    el.deleteReceiptPrompt.hidden = false;
+  }
+
+  function hideDeleteReceiptPrompt() {
+    _pendingDeleteId = null;
+    if (el.deleteReceiptPrompt) el.deleteReceiptPrompt.hidden = true;
+  }
+
+  if (el.delPromptKeepBtn) {
+    el.delPromptKeepBtn.addEventListener('click', hideDeleteReceiptPrompt);
+  }
+  if (el.delPromptConfirmBtn) {
+    el.delPromptConfirmBtn.addEventListener('click', function () {
+      var rid = _pendingDeleteId;
+      if (!rid) { hideDeleteReceiptPrompt(); return; }
+      el.delPromptConfirmBtn.disabled = true;
+      fetch('/api/receipt/delete?id=' + encodeURIComponent(rid), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: rid })
+      }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok && d && d.ok, data: d }; }); })
+        .then(function (res) {
+          hideDeleteReceiptPrompt();
+          if (res.ok) {
+            if (state.watchedReceiptId === rid) resetToEmpty();
+            showAlert('Deleted "' + ((res.data && res.data.name) || 'receipt') + '" from Downloads.', 'info');
+          } else {
+            showAlert('Could not delete receipt: ' + ((res.data && res.data.error) || 'file may be open in another app.'));
+          }
+        })
+        .catch(function () {
+          hideDeleteReceiptPrompt();
+          showAlert('Could not reach print agent to delete the receipt.');
+        })
+        .finally(function () {
+          el.delPromptConfirmBtn.disabled = false;
+        });
+    });
   }
 
   if (el.promptPrintBtn) {
@@ -2386,23 +2473,47 @@ body::before{
     _isEmbedded = _sp.get('embedded') === '1' || _sp.get('operator_tool') === '1';
   } catch (e) {}
 
-  function connectWatcher() {
-    if (!IS_LOCAL_SERVER || !window.EventSource || _isEmbedded) return;
-    if (el.watchChip) el.watchChip.hidden = false;
-    try {
-      if (window.Notification && Notification.permission === 'default') {
-        Notification.requestPermission().catch(function () {});
-      }
-    } catch (e) {}
+  var IS_LOOPBACK = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(window.location.origin);
 
-    var es = new EventSource('/events');
+  function loadWatchedReceipt(data) {
+    return fetch('/api/receipt?id=' + encodeURIComponent(data.id))
+      .then(function (r) { if (!r.ok) throw new Error('fetch'); return r.blob(); })
+      .then(function (blob) {
+        var file = new File([blob], data.name, { type: 'application/pdf' });
+        return handleFile(file, { watchedId: data.id }).then(function () {
+          showAutoPrintPrompt(data.name, data.ruleLabel || '');
+        });
+      })
+      .catch(function (err) { console.error('Auto-receipt load error:', err); });
+  }
+
+  function connectWatcher() {
+    if (!IS_LOCAL_SERVER || !IS_LOOPBACK || !window.EventSource) return;
+    if (el.watchChip) el.watchChip.hidden = false;
+    if (!_isEmbedded) {
+      try {
+        if (window.Notification && Notification.permission === 'default') {
+          Notification.requestPermission().catch(function () {});
+        }
+      } catch (e) {}
+    }
+
+    var watchLabel = 'Watching D:\\Downloads';
+    fetch('/api/receipt-status').then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
+      if (st && st.watchDir) {
+        watchLabel = 'Watching ' + st.watchDir;
+        if (el.watchChipText) el.watchChipText.textContent = watchLabel;
+      }
+    }).catch(function () {});
+
+    var es = new EventSource('/api/receipt-events');
     var closeEs = function () { try { es.close(); } catch (e) {} };
     window.addEventListener('pagehide', closeEs);
     window.addEventListener('beforeunload', closeEs);
 
     es.onopen = function () {
       if (el.watchChip) el.watchChip.classList.add('is-live');
-      if (el.watchChipText) el.watchChipText.textContent = 'Watching D:\\Downloads';
+      if (el.watchChipText) el.watchChipText.textContent = watchLabel;
     };
     es.onerror = function () {
       if (el.watchChip) el.watchChip.classList.remove('is-live');
@@ -2412,18 +2523,22 @@ body::before{
       var data;
       try { data = JSON.parse(ev.data); } catch (e) { return; }
       if (!data || !data.id || !data.name) return;
+      if (_isEmbedded && window.parent && window.parent !== window) {
+        try {
+          window.parent.postMessage({
+            type: 'cyberprint:new-receipt',
+            id: data.id,
+            name: data.name,
+            ruleLabel: data.ruleLabel || ''
+          }, window.location.origin);
+        } catch (e) {}
+        if (!state.doc) loadWatchedReceipt(data);
+        return;
+      }
       if (state.doc && !window.confirm('New receipt detected: "' + data.name + '".\nReplace the currently open receipt?')) {
         return;
       }
-      fetch('/api/receipt?id=' + encodeURIComponent(data.id))
-        .then(function (r) { if (!r.ok) throw new Error('fetch'); return r.blob(); })
-        .then(function (blob) {
-          var file = new File([blob], data.name, { type: 'application/pdf' });
-          return handleFile(file).then(function () {
-            showAutoPrintPrompt(data.name, data.ruleLabel || '');
-          });
-        })
-        .catch(function (err) { console.error('Auto-receipt load error:', err); });
+      loadWatchedReceipt(data);
     });
   }
 
@@ -2450,6 +2565,9 @@ body::before{
   }, 160));
 
   document.addEventListener('keydown', function (e) {
+    if (el.deleteReceiptPrompt && !el.deleteReceiptPrompt.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); hideDeleteReceiptPrompt(); return; }
+    }
     if (el.autoPrintPrompt && !el.autoPrintPrompt.hidden) {
       if (e.key === 'Escape') { e.preventDefault(); hideAutoPrintPrompt(); return; }
       if (e.key === 'Enter' && !(e.target && /input|textarea|button/i.test(e.target.tagName))) {

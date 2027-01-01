@@ -28,6 +28,8 @@ import tkinter as tk
 import ctypes
 import gzip
 import email.utils
+import queue
+from collections import deque, OrderedDict
 from pathlib import Path
 
 # Enable High-DPI awareness on Windows so screen coordinates and popup layout are 100% accurate
@@ -171,6 +173,206 @@ _ROOT_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_FILE = _ROOT_DIR / "receipt-templates.json"
 PC_SHARES_DIR = Path(__file__).resolve().parent / "pc_shares"
 PC_SHARES_META_FILE = PC_SHARES_DIR / "shares_meta.json"
+
+
+_RECEIPT_BUILTIN_RULES = (
+    {"type": "starts", "pattern": "aepscashwithdrawal", "label": "starts: aepscashwithdrawal"},
+    {"type": "starts", "pattern": "Cash Withdrawal", "label": "starts: Cash Withdrawal"},
+    {"type": "ends", "pattern": "RECEIPT", "label": "ends: RECEIPT"},
+)
+_RECEIPT_IGNORE_EXT_RE = re.compile(r"\.(crdownload|tmp|part|opdownload)$", re.IGNORECASE)
+_RECEIPT_STEM_STRIP_RE = re.compile(r"(?:\.pdf|\s*\(\d+\))+$", re.IGNORECASE)
+
+
+def clean_receipt_stem(name):
+    return _RECEIPT_STEM_STRIP_RE.sub("", str(name or "")).strip()
+
+
+def match_receipt_rule(file_name, templates=None):
+    name = str(file_name or "")
+    if not name.lower().endswith(".pdf") or _RECEIPT_IGNORE_EXT_RE.search(name):
+        return None
+    stem = clean_receipt_stem(name)
+    rules = []
+    if templates is None:
+        templates = read_templates().get("templates", [])
+    for tpl in templates:
+        rule = tpl.get("rule") if isinstance(tpl, dict) else None
+        if isinstance(rule, dict) and rule.get("type") in ("starts", "ends") and rule.get("pattern"):
+            pat = str(rule["pattern"])
+            rules.append({
+                "type": rule["type"],
+                "pattern": pat,
+                "label": ("starts: " if rule["type"] == "starts" else "ends: ") + pat,
+            })
+    rules.extend(_RECEIPT_BUILTIN_RULES)
+    for r in rules:
+        if r["type"] == "starts":
+            if name.startswith(r["pattern"]) or stem.startswith(r["pattern"]):
+                return r
+        elif r["type"] == "ends":
+            if stem.endswith(r["pattern"]):
+                return r
+    return None
+
+
+class ReceiptWatcher:
+    """Watches a local Downloads directory for matching AEPS/bank receipt PDFs (case-sensitive)."""
+
+    def __init__(self, watch_dir):
+        self.watch_dir = Path(watch_dir).resolve()
+        self._lock = threading.Lock()
+        self._clients = set()
+        self._receipts = OrderedDict()
+        self._pending = deque(maxlen=50)
+        self._seen = set()
+        self._stabilizing = {}  # name -> (last_size, same_count)
+        self._stop = threading.Event()
+        self._thread = None
+
+    def _record_existing(self):
+        try:
+            if self.watch_dir.exists():
+                for entry in os.scandir(self.watch_dir):
+                    if entry.is_file():
+                        self._seen.add(entry.name)
+        except Exception as exc:
+            log(f"[ReceiptWatcher] Could not scan {self.watch_dir}: {exc}")
+
+    def start(self):
+        if self._thread and self._thread.is_alive():
+            return
+        self._record_existing()
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._loop, name="ReceiptWatcher", daemon=True)
+        self._thread.start()
+        log(f"Receipt Watcher active: {self.watch_dir} (case-sensitive rules)")
+
+    def stop(self):
+        self._stop.set()
+
+    def subscribe(self):
+        q = queue.Queue(maxsize=32)
+        with self._lock:
+            self._clients.add(q)
+            while self._pending:
+                try:
+                    q.put_nowait(("new-receipt", self._pending.popleft()))
+                except queue.Full:
+                    break
+        return q
+
+    def unsubscribe(self, q):
+        with self._lock:
+            self._clients.discard(q)
+
+    def status(self):
+        with self._lock:
+            return {
+                "ok": True,
+                "watchDir": str(self.watch_dir),
+                "clients": len(self._clients),
+                "rules": list(_RECEIPT_BUILTIN_RULES),
+            }
+
+    def get_receipt(self, rid):
+        with self._lock:
+            info = self._receipts.get(str(rid or ""))
+            if not info:
+                return None
+            return dict(info)
+
+    def delete_receipt(self, rid):
+        rid = str(rid or "")
+        with self._lock:
+            info = self._receipts.pop(rid, None)
+        if not info:
+            return False, None, "Receipt not found"
+        target = Path(info["fullPath"]).resolve()
+        if not target.is_relative_to(self.watch_dir) or target.suffix.lower() != ".pdf":
+            return False, info["name"], "Blocked unsafe path"
+        try:
+            target.unlink()
+        except FileNotFoundError:
+            pass
+        except Exception as exc:
+            with self._lock:
+                self._receipts[rid] = info
+            return False, info["name"], str(exc)
+        log(f"Deleted printed receipt: {info['name']}")
+        return True, info["name"], ""
+
+    def _broadcast(self, event_name, payload):
+        with self._lock:
+            if not self._clients:
+                self._pending.append(payload)
+                return
+            dead = []
+            for q in self._clients:
+                try:
+                    q.put_nowait((event_name, payload))
+                except queue.Full:
+                    dead.append(q)
+            for q in dead:
+                self._clients.discard(q)
+
+    def scan_once(self):
+        if not self.watch_dir.exists():
+            return
+        try:
+            entries = list(os.scandir(self.watch_dir))
+        except Exception:
+            return
+        templates = read_templates().get("templates", [])
+        for entry in entries:
+            name = entry.name
+            if name in self._seen:
+                continue
+            try:
+                if not entry.is_file():
+                    continue
+                st = entry.stat()
+            except Exception:
+                continue
+            if not name.lower().endswith(".pdf") or _RECEIPT_IGNORE_EXT_RE.search(name):
+                continue
+            rule = match_receipt_rule(name, templates)
+            if not rule:
+                self._seen.add(name)
+                continue
+            last_size, same_count = self._stabilizing.get(name, (-1, 0))
+            if st.st_size > 0 and st.st_size == last_size:
+                same_count += 1
+            else:
+                same_count = 0
+            if same_count >= 1:
+                self._stabilizing.pop(name, None)
+                self._seen.add(name)
+                rid = f"r_{int(time.time() * 1000)}_{random.randint(10000, 99999)}"
+                full_path = str(Path(entry.path).resolve())
+                info = {
+                    "id": rid,
+                    "name": name,
+                    "fullPath": full_path,
+                    "ruleLabel": rule["label"],
+                    "ts": time.time(),
+                }
+                with self._lock:
+                    self._receipts[rid] = info
+                    while len(self._receipts) > 100:
+                        self._receipts.popitem(last=False)
+                log(f"[Receipt Match] {name} ({rule['label']})")
+                self._broadcast("new-receipt", {"id": rid, "name": name, "ruleLabel": rule["label"]})
+            else:
+                self._stabilizing[name] = (st.st_size, same_count)
+
+    def _loop(self):
+        while not self._stop.is_set():
+            try:
+                self.scan_once()
+            except Exception as exc:
+                log(f"[ReceiptWatcher] scan error: {exc}")
+            self._stop.wait(1.0)
 
 
 def _atomic_write_json(path, payload):
@@ -616,6 +818,83 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
             self._json(read_templates(), is_head=is_head, restrict_origin=True)
             return
 
+        if path == "/api/receipt-status":
+            if not self._require_operator_guard():
+                return
+            watcher = getattr(self.agent_ref, "receipt_watcher", None)
+            if not watcher:
+                self._json({"ok": False, "error": "Watcher unavailable"}, status=503, is_head=is_head, restrict_origin=True)
+                return
+            self._json(watcher.status(), is_head=is_head, restrict_origin=True)
+            return
+
+        if path == "/api/receipt":
+            if not self._require_operator_guard():
+                return
+            watcher = getattr(self.agent_ref, "receipt_watcher", None)
+            rid = urllib.parse.parse_qs(query).get("id", [""])[0] if query else ""
+            info = watcher.get_receipt(rid) if watcher else None
+            if not info:
+                self._json({"ok": False, "error": "Receipt not found"}, status=404, is_head=is_head, restrict_origin=True)
+                return
+            fpath = Path(info["fullPath"]).resolve()
+            if not fpath.is_relative_to(watcher.watch_dir) or not fpath.exists() or not fpath.is_file():
+                self._json({"ok": False, "error": "Receipt file missing"}, status=404, is_head=is_head, restrict_origin=True)
+                return
+            size = fpath.stat().st_size
+            self.send_response(200)
+            self.send_cors_headers(restrict_origin=True)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Disposition", _content_disposition_header(info["name"]).replace("attachment;", "inline;"))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(size))
+            self.end_headers()
+            if not is_head:
+                with open(fpath, "rb") as f:
+                    shutil.copyfileobj(f, self.wfile, length=64 * 1024)
+            return
+
+        if path == "/api/receipt-events":
+            if not self._require_operator_guard():
+                return
+            watcher = getattr(self.agent_ref, "receipt_watcher", None)
+            if is_head:
+                self.send_response(200 if watcher else 503)
+                self.send_cors_headers(restrict_origin=True)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if not watcher:
+                self._json({"ok": False, "error": "Watcher unavailable"}, status=503, restrict_origin=True)
+                return
+            self.close_connection = True
+            self.send_response(200)
+            self.send_cors_headers(restrict_origin=True)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            sub = watcher.subscribe()
+            try:
+                self.wfile.write(b": connected\n\n")
+                self.wfile.flush()
+                while True:
+                    try:
+                        ev_name, payload = sub.get(timeout=15)
+                        msg = f"event: {ev_name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n".encode("utf-8")
+                        self.wfile.write(msg)
+                        self.wfile.flush()
+                    except queue.Empty:
+                        self.wfile.write(b": ping\n\n")
+                        self.wfile.flush()
+            except Exception:
+                pass
+            finally:
+                watcher.unsubscribe(sub)
+            return
+
         if path == "/api/open-downloads":
             if not self._require_operator_guard():
                 return
@@ -853,6 +1132,28 @@ class DropHttpHandler(http.server.BaseHTTPRequestHandler):
             content_length = 0
 
         if self._handle_delete_routes(path, query, content_length):
+            return
+
+        if path == "/api/receipt/delete":
+            if not self._require_operator_guard():
+                return
+            watcher = getattr(self.agent_ref, "receipt_watcher", None)
+            rid = urllib.parse.parse_qs(query).get("id", [""])[0].strip() if query else ""
+            raw_body = self.rfile.read(content_length) if 0 < content_length <= 65536 else b""
+            if not rid and raw_body:
+                try:
+                    rid = str(json.loads(raw_body.decode("utf-8")).get("id", "")).strip()
+                except Exception:
+                    pass
+            if not watcher or not rid:
+                self._json({"ok": False, "error": "Invalid receipt id"}, status=400, restrict_origin=True)
+                return
+            ok, fname, err = watcher.delete_receipt(rid)
+            if not ok:
+                status_code = 404 if err == "Receipt not found" else 400
+                self._json({"ok": False, "error": err, "name": fname}, status=status_code, restrict_origin=True)
+                return
+            self._json({"ok": True, "deleted": rid, "name": fname}, restrict_origin=True)
             return
 
         if path == "/api/templates":
@@ -1159,6 +1460,9 @@ class PrintAgent:
         self.downloads_dir = self.config_path.parent / "downloads"
         self.downloads_dir.mkdir(exist_ok=True)
 
+        default_watch = r"D:\Downloads" if Path(r"D:\Downloads").exists() else str(Path.home() / "Downloads")
+        watch_dir = cfg.get("receipt_watch_dir") or os.environ.get("RECEIPT_WATCH_DIR") or default_watch
+        self.receipt_watcher = ReceiptWatcher(watch_dir)
         self.http_port = int(cfg.get("http_port", 8085))
         self.lan_ip = get_lan_ip()
         self.httpd = None
@@ -1199,6 +1503,8 @@ class PrintAgent:
             srv_thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
             srv_thread.start()
             log(f"Local Drop Server active: http://{self.lan_ip}:{self.http_port}/ (Mobile-to-PC File Drop)")
+            if os.environ.get("NO_RECEIPT_WATCHER") != "1" and getattr(self, "receipt_watcher", None):
+                self.receipt_watcher.start()
             if os.environ.get("NO_OPEN_BROWSER") != "1":
                 admin_url = f"http://127.0.0.1:{self.http_port}/admin.html"
                 try:
